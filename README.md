@@ -4,7 +4,7 @@ A care plan that does not stop at the clinic door. The doctor's advice becomes a
 
 **Independent assignment prototype by Kunal Kapoor. Not a ForLife product or service. All people and data are invented. Not for medical use.**
 
-Live demo: https://br-quiet-poetry-bijdtsil-saathi.compute.c-5.ap-southeast-1.aws.neon.tech/
+Live demo: https://for-life-saathi-ai-healthcare.vercel.app/
 
 | Clinic: who needs a call today | Doctor: check the draft against the note | Patient: one thing at a time |
 |---|---|---|
@@ -26,10 +26,10 @@ One rule for AI: the model may choose, only approved words speak. A doctor appro
 |---|---|---|
 | Drafting tasks from a note, with the source words | Patients, clinic, phone numbers | Sending WhatsApp messages. Staff copy a drafted text today |
 | Doctor approval, patient link, printed card | The clock, which you can move forward | Any link with ClinicOS. We have not seen inside it |
-| Tracking, phone answers, worklist, numbers | Staff sign-in: a visitor gets both roles | An outside language model. The code is there, no key is set |
+| Tracking, phone answers, worklist, numbers | Staff sign-in: a visitor gets both roles | A clinically validated AI assistant |
 | Family access that the patient can end at once | | A pilot. See [docs/pilot_and_metrics.md](docs/pilot_and_metrics.md) |
 | Report reading, off until a doctor switches it on | | |
-| Patient questions, as a marked trial | | |
+| Patient questions, as a marked trial with optional live Claude intent classification | | |
 
 ## Run it
 
@@ -53,6 +53,10 @@ With Docker: `docker build -t saathi . && docker run -p 8787:8787 -e DATABASE_UR
 Tables are created on first use. All settings are in [.env.example](.env.example).
 
 `release/index.mjs` is the built app in one file, with its checksum beside it. It exports `{ fetch }` for serverless hosts and needs only `DATABASE_URL` and `APP_SECRET`. `npm run release` rebuilds it.
+
+## Vercel deployment
+
+The public synthetic-data demo runs on Vercel in Singapore with Prisma Postgres. The server prefers `SAATHI_DB_DATABASE_URL_POOLED`, then `SAATHI_DB_DATABASE_URL`, then `DATABASE_URL`. Keep database credentials, `APP_SECRET` and `ANTHROPIC_API_KEY` in server-side environment variables, never in the repository or browser. Set `LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-haiku-5-5`, `LLM_QA_SECOND_PASS=true` and a suitable `LLM_DAILY_CAP` to enable the optional live Ask Saathi classifier. Approved text and deterministic emergency handling remain in control.
 
 ## Tests
 
