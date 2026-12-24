@@ -139,6 +139,7 @@ export function Home({ ctx, notice, setNotice, open }: { ctx: PatientCtx; notice
         </List>
       )}
 
+      {!caregiver && <PatientTools ctx={ctx} />}
       {!caregiver && (
         <nav aria-label={t('allTasks')} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3">
           <Row icon="file" onClick={() => open('reports')} count={home.reports.length}>{t('reports')}</Row>
@@ -184,4 +185,141 @@ function StatusRow({ task, t, busy, onUndo }: { task: PatientTask; t: PatientCtx
       {task.allowed.includes('undo') && <button className="btn mt-3 min-h-14 px-5" disabled={busy} onClick={onUndo}>{t('undo')}</button>}
     </li>
   );
+}
+
+
+
+const COPY = {
+  en: {
+    title: 'My care tools', subtitle: 'Use this demo to review tasks, keep a short symptom diary, and set your own appointment reminders.',
+    schedule: 'Care timeline', noTasks: 'No scheduled care tasks.', date: 'Choose reminder date', time: 'Choose time',
+    remind: 'Download calendar reminder', choose: 'Select care task', calendarNote: 'Import this generic reminder into your calendar and confirm the date and notification there. It contains no task or patient details. No message is sent.',
+    journal: 'Symptom journal', symptom: 'What would you like to record?', severity: 'How do you feel?',
+    options: ['Fever', 'Cough', 'Headache', 'Tiredness', 'Stomach upset', 'Other'],
+    levels: ['Mild', 'Moderate', 'Severe'], save: 'Add entry', clear: 'Clear journal', remove: 'Remove',
+    journalNote: 'Demo entries stay in this page only. They are not sent to the clinic and disappear when you leave. Do not enter real patient information.',
+    urgent: 'If you think this may be an emergency, call 112 now. Do not wait to record a symptom.',
+    entries: 'Your entries', due: 'Due', overdue: 'Overdue', pending: 'To do', arranged: 'Arranged', followup: 'See task details', reports: 'Shared reports', task: 'Care reminder', description: 'Saathi demo reminder; confirm the care plan date with your clinic.'
+  },
+  hi: {
+    title: 'मेरी देखभाल के साधन', subtitle: 'देखभाल के काम देखें, लक्षण दर्ज करें और अपनी याद दिलाने की तारीख चुनें।',
+    schedule: 'देखभाल की समयरेखा', noTasks: 'अभी कोई निर्धारित काम नहीं है।', date: 'याद दिलाने की तारीख', time: 'समय चुनें',
+    remind: 'कैलेंडर रिमाइंडर डाउनलोड करें', choose: 'देखभाल का काम चुनें', calendarNote: 'सामान्य रिमाइंडर कैलेंडर में जोड़ें और तारीख व सूचना की पुष्टि करें। काम या रोगी की जानकारी शामिल नहीं है। कोई संदेश नहीं भेजा जाता।',
+    journal: 'लक्षण डायरी', symptom: 'क्या दर्ज करना चाहते हैं?', severity: 'कैसा महसूस हो रहा है?',
+    options: ['बुखार', 'खाँसी', 'सिरदर्द', 'थकान', 'पेट की तकलीफ़', 'अन्य'],
+    levels: ['हल्का', 'मध्यम', 'गंभीर'], save: 'दर्ज करें', clear: 'डायरी साफ़ करें', remove: 'हटाएँ',
+    journalNote: 'डेमो की डायरी केवल इस पेज पर रहती है। क्लिनिक को नहीं भेजी जाती और पेज छोड़ने पर मिट जाती है। असली रोगी की जानकारी न डालें।',
+    urgent: 'अगर आपात स्थिति हो सकती है तो अभी 112 पर फ़ोन करें। लक्षण दर्ज करने का इंतज़ार न करें।',
+    entries: 'आपकी प्रविष्टियाँ', due: 'समय', overdue: 'देरी हुई', pending: 'करना है', arranged: 'व्यवस्था हुई', followup: 'काम की जानकारी देखें', reports: 'साझा रिपोर्ट', task: 'देखभाल रिमाइंडर', description: 'साथी डेमो रिमाइंडर; तारीख की पुष्टि क्लिनिक से करें।'
+  },
+  kn: {
+    title: 'ನನ್ನ ಆರೈಕೆ ಸಾಧನಗಳು', subtitle: 'ಆರೈಕೆ ಕೆಲಸಗಳನ್ನು ನೋಡಿ, ಲಕ್ಷಣಗಳನ್ನು ದಾಖಲಿಸಿ ಮತ್ತು ನಿಮ್ಮ ಕ್ಯಾಲೆಂಡರ್ ನೆನಪನ್ನು ಹೊಂದಿಸಿ.',
+    schedule: 'ಆರೈಕೆ ವೇಳಾಪಟ್ಟಿ', noTasks: 'ಯಾವುದೇ ಆರೈಕೆ ಕೆಲಸ ನಿಗದಿಯಾಗಿಲ್ಲ.', date: 'ನೆನಪಿನ ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ', time: 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ',
+    remind: 'ಕ್ಯಾಲೆಂಡರ್ ನೆನಪು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ', choose: 'ಆರೈಕೆ ಕೆಲಸ ಆಯ್ಕೆ ಮಾಡಿ', calendarNote: 'ಸಾಮಾನ್ಯ ನೆನಪನ್ನು ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಿ ದಿನಾಂಕ ಮತ್ತು ಅಧಿಸೂಚನೆ ಖಚಿತಪಡಿಸಿ. ಕೆಲಸ ಅಥವಾ ರೋಗಿಯ ವಿವರಗಳಿಲ್ಲ. ಸಂದೇಶ ಕಳುಹಿಸುವುದಿಲ್ಲ.',
+    journal: 'ಲಕ್ಷಣಗಳ ದಿನಚರಿ', symptom: 'ಏನನ್ನು ದಾಖಲಿಸಬೇಕು?', severity: 'ಹೇಗೆ ಅನಿಸುತ್ತಿದೆ?',
+    options: ['ಜ್ವರ', 'ಕೆಮ್ಮು', 'ತಲೆನೋವು', 'ಆಯಾಸ', 'ಹೊಟ್ಟೆ ತೊಂದರೆ', 'ಇತರೆ'],
+    levels: ['ಸೌಮ್ಯ', 'ಮಧ್ಯಮ', 'ತೀವ್ರ'], save: 'ದಾಖಲಿಸಿ', clear: 'ದಿನಚರಿ ಅಳಿಸಿ', remove: 'ತೆಗೆದುಹಾಕಿ',
+    journalNote: 'ಡೆಮೊ ದಿನಚರಿ ಈ ಪುಟದಲ್ಲಿ ಮಾತ್ರ ಇರುತ್ತದೆ. ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸುವುದಿಲ್ಲ; ಪುಟ ಬಿಟ್ಟಾಗ ಅಳಿಯುತ್ತದೆ. ನಿಜವಾದ ರೋಗಿಯ ಮಾಹಿತಿ ನಮೂದಿಸಬೇಡಿ.',
+    urgent: 'ತುರ್ತು ಪರಿಸ್ಥಿತಿ ಇರಬಹುದು ಎಂದೆನಿಸಿದರೆ ಈಗಲೇ 112 ಗೆ ಕರೆ ಮಾಡಿ. ಲಕ್ಷಣ ದಾಖಲಿಸಲು ಕಾಯಬೇಡಿ.',
+    entries: 'ನಿಮ್ಮ ದಾಖಲೆಗಳು', due: 'ಸಮಯ', overdue: 'ತಡವಾಗಿದೆ', pending: 'ಮಾಡಬೇಕಿದೆ', arranged: 'ವ್ಯವಸ್ಥೆ ಆಗಿದೆ', followup: 'ಕೆಲಸದ ವಿವರ ನೋಡಿ', reports: 'ಹಂಚಿದ ವರದಿಗಳು', task: 'ಆರೈಕೆ ನೆನಪು', description: 'ಸಾಥಿ ಡೆಮೊ ನೆನಪು; ದಿನಾಂಕವನ್ನು ಕ್ಲಿನಿಕ್‌ನೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿ.'
+  }
+} as const;
+type JournalItem = { id: string; symptom: number; severity: number; date: string };
+
+// Calendar uses the date and time entered by the user, not an inferred clinical recommendation.
+function calendarReminder(title: string, description: string, day: string, time: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) return;
+  const local = new Date(day + 'T' + time);
+  if (!Number.isFinite(local.getTime())) return;
+  const escape = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d+/g, '');
+  const alarm = ['BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + escape(title), 'END:VALARM'];
+  const fold = (line: string) => {
+    const encoder = new TextEncoder();
+    let output = '', bytes = 0;
+    for (const ch of line) {
+      const size = encoder.encode(ch).length;
+      if (bytes + size > 75) { output += '\r\n '; bytes = 1; }
+      output += ch; bytes += size;
+    }
+    return output;
+  };
+  const payload = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Saathi//Care Tools Demo//EN','BEGIN:VEVENT', 'UID:' + crypto.randomUUID() + '@saathi.demo', 'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(local), 'DTEND:' + stamp(new Date(local.getTime() + 15 * 60000)), 'SUMMARY:' + escape(title), 'DESCRIPTION:' + escape(description), ...alarm, 'END:VEVENT','END:VCALENDAR',''].map(fold).join('\r\n');
+  const url = URL.createObjectURL(new Blob([payload], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'saathi-reminder.ics'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function PatientTools({ ctx }: { ctx: PatientCtx }) {
+  const { lang, home } = ctx;
+  const c = COPY[lang];
+  const [symptom, setSymptom] = useState('0');
+  const [severity, setSeverity] = useState('0');
+  const [journal, setJournal] = useState<JournalItem[]>([]);
+  const [taskId, setTaskId] = useState('');
+  const [day, setDay] = useState('');
+  const [time, setTime] = useState('09:00');
+  const tasks = [...home.tasks].sort((a, b) => (a.dueOn || '9999').localeCompare(b.dueOn || '9999'));
+  const status = (t: (typeof tasks)[number]) => t.overdue ? c.overdue : t.step === 'to_do' ? c.pending : t.step === 'arranged' ? c.arranged : c.followup;
+  const task = tasks.find((x) => x.id === taskId);
+  const locale = lang === 'hi' ? 'hi-IN' : lang === 'kn' ? 'kn-IN' : 'en-IN';
+  return <section className="mt-6 mb-8 rounded-2xl border-2 border-line bg-white p-4">
+    <h2 className="mt-0 text-[1.35rem]">{c.title}</h2>
+    <p>{c.subtitle}</p>
+    <details className="my-4 rounded-xl bg-wash p-3">
+      <summary className="cursor-pointer font-bold text-[1.15rem]">{c.schedule}</summary>
+      {tasks.length === 0 ? <p>{c.noTasks}</p> : <ol className="mt-3 space-y-2">
+        {tasks.map((t) => <li key={t.id} className="rounded-lg border border-line bg-white p-3">
+          <strong>{t.title}</strong>
+          <p className="mt-1 mb-0">{c.due}: {t.dueText}</p>
+          <p className="mt-1 mb-0 text-soft">{status(t)}</p>
+        </li>)}
+      </ol>}
+      <p>{c.reports}: {home.reports.length}</p>
+      {tasks.length > 0 && <form className="mt-4 grid gap-3" onSubmit={(event) => {
+        event.preventDefault();
+        if (task) calendarReminder(c.task, c.description, day, time);
+      }}>
+        <label className="block font-semibold">{c.choose}
+          <select className="field mt-2 w-full" required value={taskId} onChange={(event) => setTaskId(event.target.value)}>
+            <option value="">{c.choose}</option>
+            {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+        </label>
+        <label className="block font-semibold">{c.date}
+          <input className="field mt-2 w-full" type="date" required value={day} onChange={(event) => setDay(event.target.value)}/>
+        </label>
+        <label className="block font-semibold">{c.time}
+          <input className="field mt-2 w-full" type="time" required value={time} onChange={(event) => setTime(event.target.value)}/>
+        </label>
+        <button className="btn btn-xl w-full" disabled={!task || !day || !time}>{c.remind}</button>
+        <p className="text-soft">{c.calendarNote}</p>
+      </form>}
+    </details>
+    <details className="my-4 rounded-xl bg-wash p-3">
+      <summary className="cursor-pointer font-bold text-[1.15rem]">{c.journal}</summary>
+      <p>{c.journalNote}</p>
+      <p className="rounded-lg bg-marigold-wash p-2 text-marigold-ink">{c.urgent} <a href="tel:112">112</a></p>
+      <form className="grid gap-3" onSubmit={(event) => {
+        event.preventDefault();
+        setJournal((items) => [{ id: crypto.randomUUID(), symptom: Number(symptom), severity: Number(severity), date: new Date().toISOString() }, ...items].slice(0, 20));
+      }}>
+        <label className="block font-semibold">{c.symptom}<select className="field mt-2 w-full" value={symptom} onChange={(event) => setSymptom(event.target.value)}>{c.options.map((item, index) => <option key={item} value={index}>{item}</option>)}</select></label>
+        <label className="block font-semibold">{c.severity}<select className="field mt-2 w-full" value={severity} onChange={(event) => setSeverity(event.target.value)}>{c.levels.map((item, index) => <option key={item} value={index}>{item}</option>)}</select></label>
+        <button className="btn btn-xl btn-pen w-full">{c.save}</button>
+      </form>
+      {journal.length > 0 && <div aria-live="polite" className="mt-4">
+        <h3>{c.entries}</h3>
+        <ul className="space-y-3">
+          {journal.map((entry) => <li key={entry.id} className="rounded-xl bg-white p-3">
+            <p><strong>{c.options[entry.symptom]}</strong> · {c.levels[entry.severity]}</p>
+            <p className="text-soft">{new Date(entry.date).toLocaleString(locale)}</p>
+            <button className="btn w-full" onClick={() => setJournal((items) => items.filter((item) => item.id !== entry.id))}>{c.remove}</button>
+          </li>)}
+        </ul>
+        <button className="btn mt-3 w-full" onClick={() => setJournal([])}>{c.clear}</button>
+      </div>}
+    </details>
+  </section>;
 }
