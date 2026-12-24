@@ -31,9 +31,24 @@ export async function ask(
   const result = classifyIntent(input.text);
   let { intent, confidence } = result;
   let engine = 'rules';
-  if (result.decidedBy === 'abstained' && services.config.llm) {
-    const picked = await pickIntent(services, input.text);
-    if (picked) {
+  // Keep local emergency and safety decisions independent of network availability.
+  // Optional second pass is intended for synthetic-data demos only. The model
+  // can escalate a classifier decision, but cannot downgrade one or write advice.
+  const secondPass = process.env.LLM_QA_SECOND_PASS === 'true';
+  const eligible = result.decidedBy === 'abstained' ||
+    (secondPass && result.decidedBy === 'classifier');
+  const urgent = intent === 'red_flag' || intent === 'self_harm';
+  if (!flags.urgent && !urgent && eligible && services.config.llm) {
+    // Basic contact-detail masking is not full de-identification. Never use
+    // this prototype with real patient data.
+    const masked = input.text
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+      .replace(/(?:\+?\d[\d ()-]{8,18}\d)/g, '[number]');
+    const picked = await pickIntent(services, masked).catch(() => null);
+    const alreadyClinical = intent === 'medicine_question' || intent === 'symptom_or_diagnosis' || intent === 'feel_fine_question';
+    const escalation = picked === 'red_flag' || picked === 'self_harm' ||
+      (!alreadyClinical && (picked === 'medicine_question' || picked === 'symptom_or_diagnosis'));
+    if (picked && (escalation || result.decidedBy === 'abstained' || picked === intent)) {
       intent = picked;
       confidence = 0.6;
       engine = `llm:${services.config.llm.provider}`;
@@ -42,7 +57,7 @@ export async function ask(
 
   const [tasks, reports] = await Promise.all([homeTasks(pool, session, input.lang), releasedReports(pool, session, input.lang)]);
   const answer = answerFor(intent, input.text, {
-    lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: input.taskId, abstained: result.decidedBy === 'abstained' && engine === 'rules',
+    lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: input.taskId, abstained: intent === 'out_of_scope' && result.decidedBy === 'abstained',
   });
   const known = tasks.find((t) => t.id === input.taskId)?.id ?? answer.answerSource.taskId ?? null;
   const messageId = await withTx(pool, (tx) => saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer }));
