@@ -1,0 +1,52 @@
+import { expect, test, type Page } from '@playwright/test';
+import { LANG_NAME, ui } from '../../shared/i18n.ts';
+import { expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
+
+async function expectTwoColumns(page: Page) {
+  const cards = page.locator('.patient-action');
+  await expect(cards).toHaveCount(6);
+  await page.evaluate(() => document.fonts.ready);
+  const positions = await cards.evaluateAll(elements => elements.map(element => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return { left, right, top, bottom, fits: element.scrollWidth <= element.clientWidth };
+  }));
+  for (let i = 0; i < positions.length; i += 2) {
+    const left = positions[i]!;
+    const right = positions[i + 1]!;
+    expect(left.top).toBe(right.top);
+    expect(left.bottom).toBe(right.bottom);
+    expect(left.right).toBeLessThan(right.left);
+    expect(left.fits && right.fits).toBe(true);
+    if (i > 0) expect(left.top).toBeGreaterThan(positions[i - 2]!.bottom);
+  }
+  await expectNoOverflow(page);
+}
+
+test('the patient dashboard keeps the desktop card grid on phones', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find(entry => entry.language === 'en') ?? demo.demoPatients[0]!;
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  await expect(page.locator('.patient-action')).toHaveText([
+    'My care plan', 'My appointments', 'My reminders', 'Ask Saathi', 'Your reports', 'Call clinic',
+  ]);
+
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectTwoColumns(page);
+  }
+
+  await page.getByRole('button', { name: `A++ ${ui('en', 'textSizeLargest')}` }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-size', 'xlarge');
+  await expectTwoColumns(page);
+
+  let current: 'en' | 'hi' | 'kn' = 'en';
+  for (const language of ['hi', 'kn'] as const) {
+    await page.getByRole('button', { name: new RegExp(LANG_NAME[current]) }).click();
+    await page.getByRole('button', { name: LANG_NAME[language], exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('html')).toHaveAttribute('data-size', 'xlarge');
+    await expectTwoColumns(page);
+    current = language;
+  }
+});

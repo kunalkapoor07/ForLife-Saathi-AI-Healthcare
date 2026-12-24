@@ -144,7 +144,24 @@
 .clinic-nav a:hover { background:var(--color-paper); color:var(--color-pen); }
 .clinic-nav a[aria-current='page'] { background:var(--color-wash); color:var(--color-pen-deep); font-weight:700; }
 .clinic-stat { border:1px solid var(--color-line); border-radius:14px; background:white; padding:17px; min-width:0; }
-.patient-action { display:flex; min-height:120px; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px; border:2px solid var(--color-line); background:white; padding:14px; border-radius:16px; text-align:left; text-decoration:none; font-weight:650; color:var(--color-ink); }
+.patient-action {
+  display: flex;
+  min-width: 0;
+  min-height: 120px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 9px;
+  border: 2px solid var(--color-line);
+  background: white;
+  padding: clamp(10px, 3.5vw, 14px);
+  border-radius: 16px;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  color: var(--color-ink);
+}
 .patient-action:hover { background:var(--color-wash); border-color:var(--color-pen); }
 .patient-action.primary { color:white; border-color:var(--color-pen); background:var(--color-pen); }
 .patient-action.primary:hover { background:var(--color-pen-deep); }
