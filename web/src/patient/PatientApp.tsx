@@ -3,6 +3,10 @@ import type { PatientReport } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
 import { useView } from '../lib/router.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { PhoneVerification } from '../clinic/PhoneVerification.tsx';
+import { call } from '../lib/http.ts';
+import { go } from '../lib/router.tsx';
+import { PATIENT_KEY } from '../lib/account.ts';
 import { ContactPreferences } from './ContactPreferences.tsx';
 import { Ask } from './Ask.tsx';
 import { Family } from './Family.tsx';
@@ -41,7 +45,7 @@ function PatientInner({ token }: { token: string }) {
         <main className="mx-auto max-w-[560px] px-4 py-10">
           <h1 className="text-[1.6rem]">{t('linkBadTitle')}</h1>
           <p>{t('linkBadSub')}</p>
-          <a className="btn btn-xl" href="/">ForLife Saathi</a>
+          <a className="btn btn-xl" href="/login">Sign in / साइन इन / ಸೈನ್ ಇನ್</a>
         </main>
       </>
     );
@@ -62,6 +66,7 @@ function PatientInner({ token }: { token: string }) {
   }
 
   const home = load.data;
+  const account=sessionStorage.getItem(PATIENT_KEY)===token;
   const ctx: PatientCtx = { api: p.api, token, home, lang, size: p.size, t, reload, setLang: p.setLang, setSize: p.setSize };
   const toHome = (n?: Notice) => { setView('home'); void reload().then(() => setNotice(n ?? null)); };
   const next = home.tasks.filter((x) => x.step === 'to_do' || x.step === 'arranged').sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9'))[0];
@@ -80,7 +85,7 @@ function PatientInner({ token }: { token: string }) {
         {view !== 'home' && (
           <button className="btn btn-xl mt-4 px-4" onClick={() => toHome()}><Icon name="back" />{t('back')}</button>
         )}
-        {view === 'home' && <><Home ctx={ctx} notice={notice} setNotice={setNotice} open={setView} /><ContactPreferences ctx={ctx} /></>}
+        {view === 'home' && <><Home ctx={ctx} notice={notice} setNotice={setNotice} open={setView} /><ContactPreferences ctx={ctx} />{account&&<><PhoneVerification token={token}/><button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{lang==='hi'?'साइन आउट':lang==='kn'?'ಸೈನ್ ಔಟ್':'Sign out'}</button></>}</>}
         {view === 'ask' && <Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} />}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && <Reports reports={home.reports} ctx={ctx} />}

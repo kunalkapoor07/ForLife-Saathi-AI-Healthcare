@@ -36,7 +36,7 @@ export function PatientPage({ id }: { id: string }) {
         <div>
           <h1 className="m-0 text-3xl">{patient.name}</h1>
           <p className="mt-1 mb-0">{patient.age} years. Reads {LANG_EN[patient.language]}. {patient.about || `${LIVES[patient.livesWith]}.`}</p>
-          <p className="m-0"><a href={`tel:${patient.phone}`}>{patient.phone}</a> <span className="text-soft">(demo number)</span></p>
+          <p className="m-0"><a href={`tel:${patient.phone}`}>{patient.phone}</a> <span className="text-soft">({patient.phoneVerified?'verified':'unverified'})</span></p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen min-h-11">New plan</Link>

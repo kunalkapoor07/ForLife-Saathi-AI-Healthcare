@@ -10,6 +10,7 @@ import { version } from './embedded.ts';
 import { AppError } from './errors.ts';
 import { log } from './log.ts';
 import { clientIpHash, LIMITS, limitRequests, takeToken } from './rateLimit.ts';
+import { accountRoutes } from './routes/accounts.ts';
 import { workspaceRoutes, operationsRoutes, patientOperationsRoutes } from './routes/operations.ts';
 import { clinicRoutes } from './routes/clinic.ts';
 import { patientRoutes } from './routes/patient.ts';
@@ -88,11 +89,12 @@ export function createApp(services: Services) {
       (await takeToken(pool, 'demo:all', LIMITS.sandboxesPerHour, 3600));
     if (!allowed) throw new AppError('rate_limited', 'Too many demos were started from here. Please try again in an hour.');
     // Clean up here, so the demo needs no scheduled job.
-    await pool.query('delete from sandboxes where expires_at < now()');
+    await pool.query('delete from sandboxes where not persistent and expires_at < now()');
     await pool.query(`delete from rate_limits where window_start < now() - interval '1 day'`);
     return c.json(await withTx(pool, (tx) => createSandbox(tx, ip)), 201);
   });
 
+  app.route('/api/accounts',accountRoutes(services));
   app.route('/api/workspace', workspaceRoutes(services));
   app.use('/api/*', requireSession(services));
   app.use('/api/*', limitRequests(services));

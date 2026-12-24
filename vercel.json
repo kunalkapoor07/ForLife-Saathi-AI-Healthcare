@@ -36,6 +36,18 @@
     {
       "source": "/login",
       "destination": "/index.html"
+    },
+    {
+      "source": "/signup",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/recover",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo-login",
+      "destination": "/index.html"
     }
   ],
   "headers": [

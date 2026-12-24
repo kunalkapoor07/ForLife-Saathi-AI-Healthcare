@@ -22,7 +22,8 @@ export function PrintCard() {
   const token = useToken();
   const p = usePatient(token);
   const { load, t, lang } = p;
-  const [link] = useState(() => `${window.location.origin}/p#t=${token}`);
+  const account=sessionStorage.getItem('saathi.patient.account')===token;
+  const [link] = useState(() => account?`${window.location.origin}/login`:`${window.location.origin}/p#t=${token}`);
   useEffect(() => { document.title = `${t('printTitle')} | ForLife Saathi`; }, [t]);
 
   if (!load.data) {
@@ -44,7 +45,7 @@ export function PrintCard() {
         <PrototypeLabel lang={lang} />
         <EmergencyBar lang={lang} />
         <div className="mx-auto flex max-w-[794px] flex-wrap items-center gap-3 px-4 py-4" style={{ fontSize: 18 }}>
-          <a className="btn min-h-14" href={`/p#t=${token}`}><Icon name="back" />{t('back')}</a>
+          <a className="btn min-h-14" href={account?'/p':`/p#t=${token}`}><Icon name="back" />{t('back')}</a>
           <button className="btn btn-pen min-h-14" onClick={() => window.print()}><Icon name="print" />{t('printButton')}</button>
           <div role="group" aria-label={t('changeLanguage')} className="flex flex-wrap gap-2">
             {UI_LANGS.map((l: UiLang) => <button key={l} lang={l} aria-pressed={l === lang} className={`btn min-h-14 ${l === lang ? 'border-pen bg-wash' : ''}`} onClick={() => p.setLang(l)}>{LANG_NAME[l]}</button>)}

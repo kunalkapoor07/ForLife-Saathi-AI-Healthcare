@@ -186,6 +186,13 @@ export interface PatientSummary {
   id: string;
   name: string;
   phone: string;
+  phoneVerified?: boolean;
+  birthDate?: string|null;
+  gender?: ''|'female'|'male'|'other'|'prefer_not_to_say';
+  address?: string;
+  emergencyName?: string;
+  emergencyPhone?: string;
+  assignedDoctorId?: string|null;
   age: number;
   language: Lang;
   textSize: TextSize;

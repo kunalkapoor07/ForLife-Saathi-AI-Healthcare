@@ -338,3 +338,92 @@ create table if not exists callback_requests (
 create unique index if not exists callback_open_idx on callback_requests(patient_id) where resolved_at is null;
 
 alter table reminder_jobs add column if not exists next_attempt_on date;
+
+-- Persistent identity layer, independent of the expiring synthetic demo.
+alter table sandboxes add column if not exists persistent boolean not null default false;
+alter table clinics add column if not exists email text not null default '';
+alter table clinics add column if not exists address text not null default '';
+alter table clinics add column if not exists hours text not null default '';
+alter table clinics add column if not exists registration_number text not null default '';
+alter table clinics add column if not exists phone_verified_at timestamptz;
+alter table patients add column if not exists phone_verified_at timestamptz;
+alter table patients add column if not exists contact_permission boolean not null default false;
+alter table patients add column if not exists contact_permission_at timestamptz;
+create table if not exists accounts (
+  id uuid primary key default gen_random_uuid(),
+  sandbox_id uuid not null references sandboxes(id) on delete cascade,
+  clinic_id uuid references clinics(id) on delete cascade,
+  staff_id uuid unique,
+  patient_id uuid unique,
+  role text not null check (role in ('admin','doctor','coordinator','patient')),
+  username text not null unique check (username = lower(username)),
+  password_hash text not null,
+  recovery_hash text not null unique,
+  name text not null,
+  email text not null default '',
+  phone text not null,
+  phone_verified_at timestamptz,
+  created_at timestamptz not null default now(),
+  disabled_at timestamptz,
+  foreign key (staff_id,clinic_id) references staff(id,clinic_id) on delete cascade,
+  foreign key (patient_id,clinic_id) references patients(id,clinic_id) on delete cascade,
+  check ((role='admin' and staff_id is null and patient_id is null and clinic_id is null)
+    or (role in ('doctor','coordinator') and staff_id is not null and patient_id is null and clinic_id is not null)
+    or (role='patient' and patient_id is not null and staff_id is null and clinic_id is not null))
+);
+create index if not exists accounts_sandbox_idx on accounts(sandbox_id);
+create table if not exists account_sessions (
+  token_hash text primary key,
+  account_id uuid not null references accounts(id) on delete cascade,
+  expires_at timestamptz not null,
+  revoked_at timestamptz
+);
+alter table sessions add column if not exists account_id uuid references accounts(id) on delete cascade;
+alter table sessions add column if not exists expires_at timestamptz;
+create index if not exists sessions_account_idx on sessions(account_id);
+create table if not exists account_invites (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text unique not null,
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  staff_id uuid,
+  patient_id uuid,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  foreign key (staff_id,clinic_id) references staff(id,clinic_id) on delete cascade,
+  foreign key (patient_id,clinic_id) references patients(id,clinic_id) on delete cascade,
+  check ((staff_id is null) <> (patient_id is null))
+);
+create index if not exists invites_patient_idx on account_invites(patient_id);
+create table if not exists admin_clinic_staff (
+  account_id uuid not null references accounts(id) on delete cascade,
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  staff_id uuid not null unique,
+  primary key(account_id,clinic_id),
+  foreign key(staff_id,clinic_id) references staff(id,clinic_id) on delete cascade
+);
+create table if not exists identity_audit (
+  id bigint generated always as identity primary key,
+  sandbox_id uuid not null references sandboxes(id) on delete cascade,
+  account_id uuid references accounts(id) on delete set null,
+  action text not null,
+  at timestamptz not null default now()
+);
+create index if not exists identity_audit_sandbox_idx on identity_audit(sandbox_id,at desc);
+create table if not exists phone_challenges (
+  account_id uuid primary key references accounts(id) on delete cascade,
+  phone text not null,
+  provider_id text not null,
+  clinic_id uuid references clinics(id) on delete cascade,
+  expires_at timestamptz not null
+);
+alter table patients add column if not exists birth_date date;
+alter table patients add column if not exists gender text not null default '' check (gender in ('','female','male','other','prefer_not_to_say'));
+alter table patients add column if not exists address text not null default '';
+alter table patients add column if not exists emergency_name text not null default '';
+alter table patients add column if not exists emergency_phone text not null default '';
+alter table patients add column if not exists assigned_doctor_id uuid;
+do $$ begin
+ if not exists (select 1 from pg_constraint where conname='patient_assigned_doctor_clinic' and conrelid='patients'::regclass) then
+  alter table patients add constraint patient_assigned_doctor_clinic foreign key(assigned_doctor_id,clinic_id) references staff(id,clinic_id);
+ end if;
+end $$;

@@ -144,7 +144,7 @@ export function Home({ ctx, notice, setNotice, open }: { ctx: PatientCtx; notice
         <nav aria-label={t('allTasks')} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3">
           <Row icon="file" onClick={() => open('reports')} count={home.reports.length}>{t('reports')}</Row>
           <Row icon="people" onClick={() => open('family')}>{t('familyTitle')}</Row>
-          <a className="btn btn-xl justify-start" href={`/p/print#t=${ctx.token}`}><Icon name="print" />{t('print')}</a>
+          <a className="btn btn-xl justify-start" href={sessionStorage.getItem('saathi.patient.account')===ctx.token?'/p/print':`/p/print#t=${ctx.token}`}><Icon name="print" />{t('print')}</a>
         </nav>
       )}
 

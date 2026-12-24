@@ -8,7 +8,7 @@ import { useClinic } from './ctx.tsx';
 import { LANG_EN, LIVES } from './words.ts';
 
 export function Patients() {
-  const { api, tick } = useClinic();
+  const { api, tick, demo } = useClinic();
   const { data, error, reload } = useLoad(() => api.patients(), [api, tick]);
   const [q, setQ] = useState('');
   const [edit,setEdit]=useState('');
@@ -17,7 +17,7 @@ export function Patients() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="m-0 text-3xl">Patients</h1><p className="mt-1 mb-0">All made up for this demo.</p></div>
+        <div><h1 className="m-0 text-3xl">Patients</h1><p className="mt-1 mb-0">{demo.persistent?'Manage fictional care records and authorized contact numbers.':'All made up for this demo.'}</p></div>
         <label className="font-semibold">Find by name<input type="search" className="field mt-1 font-normal" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       <PatientRegistration onSaved={()=>void reload()} />
@@ -27,7 +27,7 @@ export function Patients() {
           <li key={p.id} className="grid items-center gap-x-4 gap-y-1 border-b border-line px-3 py-3 md:grid-cols-[1.4fr_1.6fr_1fr_auto]">
             <div>
               <Link to={`/clinic/patients/${p.id}`} className="text-lg font-bold">{p.name}</Link>
-              <p className="m-0 text-[0.95rem] text-soft">{p.age} years, {LANG_EN[p.language]}, {LIVES[p.livesWith].toLowerCase()}</p>
+              <p className="m-0 text-[0.95rem] text-soft">{demo.persistent&&<span>{p.phone} · {p.phoneVerified?'Verified':'Unverified'} · </span>}{p.age} years, {LANG_EN[p.language]}, {LIVES[p.livesWith].toLowerCase()}</p>
             </div>
             <p className="m-0">{p.about}</p>
             <p className="m-0">

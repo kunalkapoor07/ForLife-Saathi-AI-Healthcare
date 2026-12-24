@@ -16,6 +16,7 @@ import { PhoneCall } from './PhoneCall.tsx';
 import { Patients } from './Patients.tsx';
 import { ReportPage } from './ReportPage.tsx';
 import { Switches } from './Switches.tsx';
+import { PhoneVerification } from './PhoneVerification.tsx';
 import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
 
@@ -113,7 +114,7 @@ function Shell() {
               return <Link key={n.to} to={n.to} aria-current={on ? 'page' : undefined} className={`flex min-h-11 items-center border-b-4 px-1.5 whitespace-nowrap sm:px-3 no-underline ${on ? 'border-marigold font-bold text-ink' : 'border-transparent text-pen'}`}>{n.label}</Link>;
             })}
           </nav>
-          {me.data && (
+          {me.data && !demo.persistent && (
             <div role="group" aria-label="Demo clock" className="flex w-full items-center gap-2 pb-2 text-[0.95rem] md:w-auto">
               <span className="mr-auto">Demo clock: <strong>{longDate(me.data.today)}</strong></span>
               <button className="btn px-2.5" disabled={clock.busy} onClick={() => move(1)}>+1 day</button>
@@ -128,8 +129,8 @@ function Shell() {
         {me.error && !me.data && <ErrorNote error={me.error} onRetry={() => void me.reload()} title="The clinic could not open" />}
         {!ctx && !me.error && <p role="status">Opening the clinic…</p>}
         {ctx && <ClinicProvider value={ctx}>{page()}</ClinicProvider>}
-        <footer className="mt-14 border-t border-line pt-2">
-          <button className="btn btn-plain -ml-3" onClick={() => { if(demo.authenticated) void call('POST','/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{}); endDemo(); go(demo.authenticated ? '/login' : '/clinic'); }}>{demo.authenticated ? 'Sign out' : 'Start over with a new copy'}</button>
+        <footer className="mt-14 border-t border-line pt-2">{demo.persistent&&<PhoneVerification token={demo.sessions[role]}/> }
+          <button className="btn btn-plain -ml-3" onClick={() => { if(demo.authenticated) void call('POST',demo.persistent?'/api/accounts/logout':'/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{}); endDemo(); go(demo.authenticated ? '/login' : '/clinic'); }}>{demo.authenticated ? 'Sign out' : 'Start over with a new copy'}</button>
         </footer>
       </main>
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">

@@ -17,6 +17,7 @@ interface SessionInput {
   staffId?: string;
   patientId?: string;
   caregiverId?: string;
+  accountId?: string;
 }
 
 /** Creates a session and returns its token. This is the only time it can be read. */
@@ -24,9 +25,9 @@ export async function createSession(db: Db, input: SessionInput): Promise<string
   const token = newToken();
   await one(
     db,
-    `insert into sessions (token_hash, clinic_id, role, staff_id, patient_id, caregiver_id)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null],
+    `insert into sessions (token_hash, clinic_id, role, staff_id, patient_id, caregiver_id, account_id, expires_at)
+     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then now()+interval '12 hours' when b.persistent then now()+interval '24 hours' else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
+    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null],
   );
   return token;
 }
@@ -36,7 +37,7 @@ export async function renewPatientLink(db: Db, clinicId: string, patientId: stri
   await one(
     db,
     `update sessions set revoked_at = now()
-     where clinic_id = $1 and patient_id = $2 and role = 'patient' and revoked_at is null`,
+     where clinic_id = $1 and patient_id = $2 and role = 'patient' and account_id is null and revoked_at is null`,
     [clinicId, patientId],
   );
   const token = await createSession(db, { clinicId, role: 'patient', patientId });
@@ -82,7 +83,7 @@ export async function findSession(db: Db, token: string): Promise<Session | null
     db,
     `select s.id, s.role, s.clinic_id, c.name as clinic_name, c.phone as clinic_phone,
             c.feature_plan_drafter, c.feature_report_explainer, c.feature_patient_qa,
-            b.clock_offset_days, b.expires_at,
+            b.clock_offset_days, least(b.expires_at,coalesce(s.expires_at,b.expires_at)) as expires_at,
             st.id as staff_id, st.name as staff_name,
             p.id as patient_id, p.name as patient_name, p.language as patient_language, p.text_size as patient_text_size,
             g.id as caregiver_id, g.name as caregiver_name, g.relation, g.can_act,
@@ -90,12 +91,15 @@ export async function findSession(db: Db, token: string): Promise<Session | null
      from sessions s
      join clinics c on c.id = s.clinic_id
      join sandboxes b on b.id = c.sandbox_id
+     left join accounts a on a.id=s.account_id
      left join staff st on st.id = s.staff_id
      left join patients p on p.id = s.patient_id
      left join caregivers g on g.id = s.caregiver_id
      where s.token_hash = $1
        and s.revoked_at is null
        and b.expires_at > now()
+       and (s.expires_at is null or s.expires_at>now())
+       and (s.account_id is null or (a.disabled_at is null and a.sandbox_id=b.id))
        and (s.patient_id is null or not p.archived)
        and (s.role <> 'caregiver' or (g.revoked_at is null and exists (
              select 1 from consents k

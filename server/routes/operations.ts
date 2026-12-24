@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { adminWorkspace, clinicForm, identityAudit, issueInvite, phoneSchema } from './accounts.ts';
+import { audit } from '../audit.ts';
 import { timingSafeEqual } from 'node:crypto';
 import * as z from 'zod';
 import { guessIntent, THRESHOLD } from '../ai/classifier.ts';
@@ -7,20 +9,21 @@ import { createSession, hashToken, homeOf, newToken, renewPatientLink, staffOf }
 import { many, one, withTx, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clientIpHash, takeToken } from '../rateLimit.ts';
-import { idParam, readBody, zDate, zLang, zTitle } from '../validate.ts';
+import { idParam, readBody, zDate, zLang, zTitle, zUuid } from '../validate.ts';
 const code = z.string().regex(/^[\w-]{43}$/);
-const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge'])});
+const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge']),phone:phoneSchema.optional(),contactPermission:z.boolean().optional(),birthDate:zDate.nullable().optional(),gender:z.enum(['','female','male','other','prefer_not_to_say']).optional(),address:z.string().trim().max(300).optional(),emergencyName:z.string().trim().max(120).optional(),emergencyPhone:z.union([phoneSchema,z.literal('')]).optional(),assignedDoctorId:zUuid.nullable().optional()});
 const preferences = z.strictObject({consent:z.boolean(), window:z.enum(['morning','afternoon','evening'])});
+type PatientForm=z.infer<typeof patientForm>;
+async function putPatientDetails(db:Db,clinicId:string,patientId:string,b:PatientForm){
+  if(b.assignedDoctorId&&!await one(db,"select id from staff where id=$1 and clinic_id=$2 and role='doctor'",[b.assignedDoctorId,clinicId])) throw notFound('Doctor');
+  if(b.birthDate&&b.birthDate>new Date().toISOString().slice(0,10)) throw new AppError('bad_request','Birth date cannot be in the future.');
+  if(!!b.emergencyName!==!!b.emergencyPhone) throw new AppError('bad_request','Enter both emergency contact name and number, or leave both blank.');
+  await db.query('update patients set birth_date=$3,gender=$4,address=$5,emergency_name=$6,emergency_phone=$7,assigned_doctor_id=$8 where id=$1 and clinic_id=$2',[patientId,clinicId,b.birthDate??null,b.gender??'',b.address??'',b.emergencyName??'',b.emergencyPhone??'',b.assignedDoctorId??null]);
+}
 const openStates = "('approved','understood','arranged','needs_help')";
 
 export function workspaceRoutes({pool,config}:Services) {
   const app = new Hono<AppEnv>();
-  const admin = async (authorization:string|undefined) => {
-    const token = /^Bearer ([\w-]{43})$/.exec(authorization ?? '')?.[1];
-    const row = token && await one<{id:string}>(pool, 'select b.id from workspace_admins a join sandboxes b on b.id=a.sandbox_id where a.key_hash=$1 and b.expires_at>now()', [hashToken(token)]);
-    if (!row) throw new AppError('unauthorized','Workspace access code is invalid or expired.');
-    return row.id;
-  };
   app.use('*',async(c,next)=>{
     if (!await takeToken(pool,'workspace:'+clientIpHash(c,config.secret),90,60)) throw new AppError('rate_limited','Please wait a minute.');
     await next();
@@ -45,7 +48,7 @@ export function workspaceRoutes({pool,config}:Services) {
     if (!await takeToken(pool,'workspace-start:'+ip,10,3600) || !await takeToken(pool,'workspace-start:all',1000,3600)) throw new AppError('rate_limited','Too many workspaces.');
     const token=newToken();
     const workspace=await withTx(pool,async tx=>{
-      await tx.query('delete from sandboxes where expires_at<now()');
+      await tx.query('delete from sandboxes where not persistent and expires_at<now()');
       const b=await one<{id:string;expires_at:Date}>(tx,"insert into sandboxes(ip_hash,expires_at) values($1,now()+interval '24 hours') returning id,expires_at",[ip]);
       await tx.query('insert into workspace_admins(sandbox_id,key_hash) values($1,$2)',[b!.id,hashToken(token)]);
       return b!;
@@ -56,7 +59,7 @@ export function workspaceRoutes({pool,config}:Services) {
     const body=await readBody(c,z.strictObject({code}));
     const result=await withTx(pool,async tx=>{
       const row=await one<{id:string;clinic_id:string;role:'doctor'|'coordinator';sandbox_id:string;expires_at:Date}>(tx,
-        'select s.id,s.clinic_id,s.role,b.id as sandbox_id,b.expires_at from staff_access a join staff s on s.id=a.staff_id join clinics cl on cl.id=s.clinic_id join sandboxes b on b.id=cl.sandbox_id where a.key_hash=$1 and b.expires_at>now() for update of a',[hashToken(body.code)]);
+        'select s.id,s.clinic_id,s.role,b.id as sandbox_id,b.expires_at from staff_access a join staff s on s.id=a.staff_id join clinics cl on cl.id=s.clinic_id join sandboxes b on b.id=cl.sandbox_id where a.key_hash=$1 and not b.persistent and b.expires_at>now() for update of a',[hashToken(body.code)]);
       if(!row) throw new AppError('unauthorized','Staff access code is invalid or expired.');
       const token=await createSession(tx,{clinicId:row.clinic_id,staffId:row.id,role:row.role});
       return {sandboxId:row.sandbox_id,expiresAt:row.expires_at.toISOString(),sessions:{doctor:row.role==='doctor'?token:'',coordinator:row.role==='coordinator'?token:''},demoPatients:[],role:row.role,authenticated:true};
@@ -64,23 +67,36 @@ export function workspaceRoutes({pool,config}:Services) {
     return c.json(result);
   });
   app.get('/clinics',async c=>{
-    const id=await admin(c.req.header('authorization'));
-    const clinics=await many(pool,'select cl.id,cl.name,(select count(*)::int from patients p where p.clinic_id=cl.id and not p.archived) as patients from clinics cl where sandbox_id=$1 order by name',[id]);
-    const staff=await many(pool,'select s.id,s.clinic_id,s.name,s.role,(a.staff_id is not null) as enabled from staff s join clinics cl on cl.id=s.clinic_id left join staff_access a on a.staff_id=s.id where cl.sandbox_id=$1 order by s.name',[id]);
-    return c.json({clinics,staff});
+    const w=await adminWorkspace(pool,c.req.header('authorization'));
+    const clinics=await many(pool,'select cl.id,cl.name,cl.phone,cl.email,cl.address,cl.hours,cl.registration_number,(cl.phone_verified_at is not null) as phone_verified,(select count(*)::int from patients p where p.clinic_id=cl.id and not p.archived) as patients from clinics cl where sandbox_id=$1 order by name',[w.id]);
+    const staff=await many(pool,`select s.id,s.clinic_id,s.name,s.role,(a.staff_id is not null or (ac.id is not null and ac.disabled_at is null) or exists(select 1 from account_invites i where i.staff_id=s.id and i.used_at is null and i.expires_at>now())) as enabled
+      from staff s join clinics cl on cl.id=s.clinic_id left join staff_access a on a.staff_id=s.id left join accounts ac on ac.staff_id=s.id where cl.sandbox_id=$1 and not exists(select 1 from admin_clinic_staff m where m.staff_id=s.id) order by s.name`,[w.id]);
+    return c.json({clinics,staff,persistent:w.persistent});
   });
   app.post('/clinics',async c=>{
-    const id=await admin(c.req.header('authorization'));
-    const b=await readBody(c,z.strictObject({name:zTitle}));
+    const w=await adminWorkspace(pool,c.req.header('authorization'));
+    const b=await readBody(c,w.persistent?clinicForm:z.strictObject({name:zTitle}));
     return c.json(await withTx(pool,async tx=>{
-      await tx.query('select id from sandboxes where id=$1 for update',[id]);
-      const count=await one<{n:number}>(tx,'select count(*)::int as n from clinics where sandbox_id=$1',[id]);
-      if(count!.n>=10) throw new AppError('rate_limited','Maximum ten clinics per demo workspace.');
-      return one(tx,"insert into clinics(sandbox_id,name,phone) values($1,$2,'0000000000') returning id,name",[id,b.name]);
+      await tx.query('select id from sandboxes where id=$1 for update',[w.id]);
+      const count=await one<{n:number}>(tx,'select count(*)::int as n from clinics where sandbox_id=$1',[w.id]);
+      if(count!.n>=10) throw new AppError('rate_limited','Maximum ten clinics per workspace.');
+      const cl=await one(tx,'insert into clinics(sandbox_id,name,phone,email,address,hours,registration_number) values($1,$2,$3,$4,$5,$6,$7) returning id,name',[w.id,b.name,'phone' in b?b.phone:'0000000000','email' in b?b.email:'','address' in b?b.address:'','hours' in b?b.hours:'','registrationNumber' in b?b.registrationNumber:'']);
+      if(w.persistent) await identityAudit(tx,w.id,w.account_id,'clinic.created');
+      return cl;
     }),201);
   });
+  app.put('/clinics/:id',async c=>{
+    const w=await adminWorkspace(pool,c.req.header('authorization')),id=idParam(c);
+    if(!w.persistent) throw new AppError('forbidden','Use a persistent account.');
+    const b=await readBody(c,clinicForm);
+    await withTx(pool,async tx=>{
+      if(!await one(tx,'update clinics set name=$3,phone_verified_at=case when phone=$4 then phone_verified_at else null end,phone=$4,email=$5,address=$6,hours=$7,registration_number=$8 where id=$1 and sandbox_id=$2 returning id',[id,w.id,b.name,b.phone,b.email,b.address,b.hours,b.registrationNumber])) throw notFound('Clinic');
+      await identityAudit(tx,w.id,w.account_id,'clinic.updated');
+    });
+    return c.json({ok:true});
+  });
   app.post('/clinics/:id/staff',async c=>{
-    const sandbox=await admin(c.req.header('authorization')), id=idParam(c);
+    const w=await adminWorkspace(pool,c.req.header('authorization')), sandbox=w.id, id=idParam(c);
     const b=await readBody(c,z.strictObject({name:zTitle,role:z.enum(['doctor','coordinator'])}));
     const key=newToken();
     return c.json(await withTx(pool,async tx=>{
@@ -88,16 +104,20 @@ export function workspaceRoutes({pool,config}:Services) {
       const n=await one<{n:number}>(tx,'select count(*)::int as n from staff where clinic_id=$1',[id]);
       if(n!.n>=20) throw new AppError('rate_limited','Maximum twenty staff per clinic.');
       const s=await one<{id:string}>(tx,'insert into staff(clinic_id,name,role) values($1,$2,$3) returning id',[id,b.name,b.role]);
+      if(w.persistent){const invite=await issueInvite(tx,id,s!.id,null);await identityAudit(tx,w.id,w.account_id,'staff.invited');return {id:s!.id,code:invite};}
       await tx.query('insert into staff_access(staff_id,clinic_id,key_hash) values($1,$2,$3)',[s!.id,id,hashToken(key)]);
       return {id:s!.id,code:key};
     }),201);
   });
   app.post('/staff/:id/revoke',async c=>{
-    const sandbox=await admin(c.req.header('authorization')), id=idParam(c);
+    const w=await adminWorkspace(pool,c.req.header('authorization')), sandbox=w.id, id=idParam(c);
     await readBody(c,z.strictObject({}));
     await withTx(pool,async tx=>{
       if(!await one(tx,'select s.id from staff s join clinics cl on cl.id=s.clinic_id where s.id=$1 and cl.sandbox_id=$2',[id,sandbox])) throw notFound('Staff');
       await tx.query('delete from staff_access where staff_id=$1',[id]);
+      await tx.query('update account_invites set used_at=now() where staff_id=$1 and used_at is null',[id]);
+      await tx.query('update accounts set disabled_at=now() where staff_id=$1 and disabled_at is null',[id]);
+      if(w.persistent) await identityAudit(tx,w.id,w.account_id,'staff.revoked');
       await tx.query('update sessions set revoked_at=now() where staff_id=$1 and revoked_at is null',[id]);
     });
     return c.json({ok:true});
@@ -121,20 +141,47 @@ export async function schedule(db:Db,clinicId:string,today:string) {
 
 export function operationsRoutes({pool}:Services) {
   const app=new Hono<AppEnv>();
+  app.get('/doctors',async c=>{const s=staffOf(c.get('session'));return c.json({doctors:await many(pool,"select st.id,st.name from staff st where st.clinic_id=$1 and st.role='doctor' and not exists(select 1 from accounts a where a.staff_id=st.id and a.disabled_at is not null) order by st.name",[s.clinicId])});});
   app.post('/patients',async c=>{
     const s=staffOf(c.get('session')), b=await readBody(c,patientForm);
     return c.json(await withTx(pool,async tx=>{
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
+      const w=await one<{persistent:boolean}>(tx,'select b.persistent from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$1',[s.clinicId]);
+      if(w?.persistent&&(!b.phone||!b.contactPermission)) throw new AppError('consent_required','A phone number and permission to store it are required.');
       const count=await one<{n:number}>(tx,'select count(*)::int as n from patients where clinic_id=$1',[s.clinicId]);
       if(count!.n>=100) throw new AppError('rate_limited','Maximum 100 fictional patients per clinic.');
-      const p=await one<{id:string}>(tx,"insert into patients(clinic_id,name,phone,age,language,lives_with,about,text_size) values($1,$2,'0000000000',$3,$4,$5,$6,$7) returning id",[s.clinicId,b.name,b.age,b.language,b.livesWith,b.about,b.textSize]);
+      const p=await one<{id:string}>(tx,"insert into patients(clinic_id,name,phone,age,language,lives_with,about,text_size) values($1,$2,$8,$3,$4,$5,$6,$7) returning id",[s.clinicId,b.name,b.age,b.language,b.livesWith,b.about,b.textSize,w?.persistent?b.phone:'0000000000']);
+      await audit(tx,s,'patient.registered',{patientId:p!.id});
+      if(w?.persistent){await putPatientDetails(tx,s.clinicId,p!.id,b);await tx.query('update patients set contact_permission=true,contact_permission_at=now() where id=$1',[p!.id]);return {id:p!.id,invite:await issueInvite(tx,s.clinicId,null,p!.id)};}
       return {id:p!.id,...await renewPatientLink(tx,s.clinicId,p!.id)};
     }),201);
   });
   app.put('/patients/:id',async c=>{
     const s=staffOf(c.get('session')), id=idParam(c),b=await readBody(c,patientForm);
-    if(!await one(pool,'update patients set name=$3,age=$4,language=$5,lives_with=$6,about=$7,text_size=$8 where clinic_id=$1 and id=$2 and not archived returning id',[s.clinicId,id,b.name,b.age,b.language,b.livesWith,b.about,b.textSize])) throw notFound('Patient');
+    await withTx(pool,async tx=>{
+      const w=await one<{persistent:boolean}>(tx,'select b.persistent from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$1',[s.clinicId]);
+      if(w?.persistent&&(!b.phone||!b.contactPermission)) throw new AppError('consent_required','Phone and contact permission required.');
+      const old=await one<{phone:string}>(tx,'select phone from patients where clinic_id=$1 and id=$2 and not archived for update',[s.clinicId,id]);
+      if(!old) throw notFound('Patient');
+      const phone=w?.persistent?b.phone!:old.phone;
+      await tx.query('update patients set name=$3,age=$4,language=$5,lives_with=$6,about=$7,text_size=$8,phone_verified_at=case when phone=$9 then phone_verified_at else null end,phone=$9,reminder_consent=case when phone=$9 then reminder_consent else false end where clinic_id=$1 and id=$2',[s.clinicId,id,b.name,b.age,b.language,b.livesWith,b.about,b.textSize,phone]);
+      if(w?.persistent){await putPatientDetails(tx,s.clinicId,id,b);await tx.query('update patients set contact_permission=true,contact_permission_at=now() where id=$1',[id]);}
+      if(phone!==old.phone) await tx.query('update accounts set phone=$2,phone_verified_at=null where patient_id=$1',[id,phone]);
+      await audit(tx,s,'patient.updated',{patientId:id});
+    });
     return c.json({ok:true});
+  });
+  app.post('/patients/:id/invite',async c=>{
+    const s=staffOf(c.get('session')),id=idParam(c);
+    await readBody(c,z.strictObject({}));
+    return c.json(await withTx(pool,async tx=>{
+      const p=await one(tx,'select p.id from patients p join clinics cl on cl.id=p.clinic_id join sandboxes b on b.id=cl.sandbox_id where p.id=$1 and p.clinic_id=$2 and b.persistent and not p.archived for update of p',[id,s.clinicId]);
+      if(!p) throw notFound('Patient');
+      if(await one(tx,'select id from accounts where patient_id=$1',[id])) throw new AppError('conflict','This patient has an account. Use their recovery code.');
+      const invite=await issueInvite(tx,s.clinicId,null,id);
+      await audit(tx,s,'patient.invited',{patientId:id});
+      return {invite};
+    }));
   });
   app.post('/patients/:id/archive',async c=>{
     const s=staffOf(c.get('session')), id=idParam(c);
@@ -143,6 +190,9 @@ export function operationsRoutes({pool}:Services) {
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
       if(!await one(tx,'update patients set archived=true,reminder_consent=false where id=$1 and clinic_id=$2 returning id',[id,s.clinicId])) throw notFound('Patient');
       await tx.query('update sessions set revoked_at=now() where patient_id=$1 and clinic_id=$2 and revoked_at is null',[id,s.clinicId]);
+      await tx.query('update accounts set disabled_at=now() where patient_id=$1 and disabled_at is null',[id]);
+      await tx.query('update account_invites set used_at=now() where patient_id=$1 and used_at is null',[id]);
+      await audit(tx,s,'patient.archived',{patientId:id});
       await tx.query("update reminder_jobs set status='cancelled' where patient_id=$1 and clinic_id=$2 and status in ('queued','ready')",[id,s.clinicId]);
       await tx.query('update callback_requests set resolved_at=now() where patient_id=$1 and clinic_id=$2 and resolved_at is null',[id,s.clinicId]);
     });
@@ -206,6 +256,7 @@ export function patientOperationsRoutes({pool}:Services) {
     await withTx(pool,async tx=>{
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
       await tx.query('update patients set reminder_consent=$3,reminder_window=$4 where id=$1 and clinic_id=$2',[s.patientId,s.clinicId,b.consent,b.window]);
+      await audit(tx,s,'reminder.consent',{patientId:s.patientId},{granted:b.consent});
       if(b.consent) await schedule(tx,s.clinicId,s.today);
       if(!b.consent) await tx.query("update reminder_jobs set status='cancelled' where patient_id=$1 and clinic_id=$2 and status in ('queued','ready')",[s.patientId,s.clinicId]);
     });

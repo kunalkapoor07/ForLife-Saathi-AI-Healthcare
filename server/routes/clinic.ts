@@ -271,7 +271,7 @@ export function clinicRoutes(services: Services) {
     const row = await one<{ clock_offset_days: number; today: string }>(
       pool,
       `update sandboxes set clock_offset_days = clock_offset_days + $2
-       where id = (select sandbox_id from clinics where id = $1) and clock_offset_days + $2 <= 365
+       where id = (select sandbox_id from clinics where id = $1) and not persistent and clock_offset_days + $2 <= 365
        returning clock_offset_days, ((now() + make_interval(days => clock_offset_days)) at time zone 'Asia/Kolkata')::date as today`,
       [session.clinicId, days],
     );
@@ -287,7 +287,7 @@ export function clinicRoutes(services: Services) {
 
 async function patientList(db: Db, session: StaffSession, patientId?: string): Promise<PatientSummary[]> {
   const rows = await many<{
-    id: string; name: string; phone: string; age: number; language: PatientSummary['language']; text_size: PatientSummary['textSize'];
+    id: string; name: string; phone: string; phone_verified_at: Date|null; birth_date:string|null; gender:PatientSummary['gender']; address:string; emergency_name:string; emergency_phone:string; assigned_doctor_id:string|null; age: number; language: PatientSummary['language']; text_size: PatientSummary['textSize'];
     lives_with: PatientSummary['livesWith']; about: string; open: number; confirmed: number; overdue: number; next_due: string | null;
   }>(
     db,
@@ -302,7 +302,7 @@ async function patientList(db: Db, session: StaffSession, patientId?: string): P
     [session.clinicId, session.today, patientId ?? null],
   );
   return rows.map((r) => ({
-    id: r.id, name: r.name, phone: r.phone, age: r.age, language: r.language, textSize: r.text_size, livesWith: r.lives_with, about: r.about,
+    id: r.id, name: r.name, phone: r.phone, phoneVerified:!!r.phone_verified_at,birthDate:r.birth_date,gender:r.gender,address:r.address,emergencyName:r.emergency_name,emergencyPhone:r.emergency_phone,assignedDoctorId:r.assigned_doctor_id, age: r.age, language: r.language, textSize: r.text_size, livesWith: r.lives_with, about: r.about,
     synthetic: true, openTasks: r.open, confirmedTasks: r.confirmed, overdueTasks: r.overdue, nextDueOn: r.next_due,
   }));
 }

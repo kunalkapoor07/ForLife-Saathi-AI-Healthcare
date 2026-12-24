@@ -3,14 +3,14 @@ import type { DemoStart, StaffRole } from '../../../shared/types.ts';
 import { startDemo } from './api.ts';
 
 /** The demo sandbox this browser is using. Synthetic data only; it expires after 24 hours. */
-export interface DemoSession extends DemoStart { role: StaffRole; authenticated?: boolean }
+export interface DemoSession extends DemoStart { role: StaffRole; authenticated?: boolean; persistent?: boolean }
 
 const KEY = 'saathi.demo';
 const listeners = new Set<() => void>();
 let raw: string | null = read();
 let parsed: DemoSession | null = parse(raw);
 
-function read() { try { return localStorage.getItem(KEY); } catch { return null; } }
+function read() { try { return sessionStorage.getItem(KEY)??localStorage.getItem(KEY); } catch { return null; } }
 function parse(s: string | null): DemoSession | null {
   if (!s) return null;
   try {
@@ -21,11 +21,11 @@ function parse(s: string | null): DemoSession | null {
 function set(d: DemoSession | null) {
   parsed = d;
   raw = d ? JSON.stringify(d) : null;
-  try { if (raw) localStorage.setItem(KEY, raw); else localStorage.removeItem(KEY); } catch { /* private mode: keep it in memory */ }
+  try { if(d?.persistent&&raw){sessionStorage.setItem(KEY,raw);localStorage.removeItem(KEY);}else{sessionStorage.removeItem(KEY);if(raw)localStorage.setItem(KEY,raw);else localStorage.removeItem(KEY);} } catch { /* private mode: keep it in memory */ }
   listeners.forEach((l) => l());
 }
 window.addEventListener('storage', (e) => {
-  if (e.key === KEY) { raw = e.newValue; parsed = parse(raw); listeners.forEach((l) => l()); }
+  if (e.key === KEY && !parsed?.persistent) { raw = e.newValue; parsed = parse(raw); listeners.forEach((l) => l()); }
 });
 
 export function useDemo(): DemoSession | null {

@@ -47,7 +47,8 @@ export function Landing() {
             <p className="mt-5 mb-7 max-w-[54ch] text-xl">Saathi turns a doctor’s note into a short plan that a patient over 60 can read or hear in their own language, and shows the clinic every task that is not finished.</p>
             <div className="flex flex-wrap gap-3">
               <Link to="/admin" className="btn btn-pen min-h-14 px-6 text-lg">Multi-clinic workspace</Link>
-              <Link to="/login" className="btn min-h-14 px-6 text-lg">Staff sign in</Link>
+              <Link to="/login" className="btn min-h-14 px-6 text-lg">Sign in</Link>
+              <Link to="/signup" className="btn min-h-14 px-6 text-lg">Create account</Link>
               <button className="btn btn-pen min-h-14 px-6 text-lg" disabled={act.busy} onClick={() => open('clinic')}>{act.busy && which === 'clinic' ? 'Opening…' : 'Open the clinic view'}</button>
               <button className="btn min-h-14 border-2 border-pen px-6 text-lg text-pen" disabled={act.busy} onClick={() => open('patient')}>{act.busy && which === 'patient' ? 'Opening…' : 'Open a patient view'}</button>
             </div>

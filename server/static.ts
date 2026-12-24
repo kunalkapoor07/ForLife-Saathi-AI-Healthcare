@@ -4,7 +4,7 @@ import { staticFiles, type StaticFile } from './embedded.ts';
 import { AppError } from './errors.ts';
 
 /** Pages of the single-page app. Anything else without a file is a 404. */
-const SPA_ROUTES = /^\/(?:$|clinic(?:\/|$)|p(?:\/|$)|(?:about|admin|login)\/?$)/;
+const SPA_ROUTES = /^\/(?:$|clinic(?:\/|$)|p(?:\/|$)|(?:about|admin|login|signup|recover|demo-login)\/?$)/;
 
 const decoded = new Map<string, Buffer>();
 

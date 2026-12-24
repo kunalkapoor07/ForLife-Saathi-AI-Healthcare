@@ -1,3 +1,4 @@
+import { PATIENT_KEY } from '../lib/account.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ui, type UiKey } from '../../../shared/i18n.ts';
 import type { Lang, PatientHome, TextSize } from '../../../shared/types.ts';
@@ -20,7 +21,7 @@ export interface PatientCtx {
 }
 
 export function tokenFromHash(): string {
-  return new URLSearchParams(window.location.hash.replace(/^#/, '')).get('t') ?? '';
+  return new URLSearchParams(window.location.hash.replace(/^#/, '')).get('t') ?? sessionStorage.getItem(PATIENT_KEY) ?? '';
 }
 export function useToken(): string {
   const [token, setToken] = useState(tokenFromHash);
