@@ -96,6 +96,7 @@ export async function findSession(db: Db, token: string): Promise<Session | null
      where s.token_hash = $1
        and s.revoked_at is null
        and b.expires_at > now()
+       and (s.patient_id is null or not p.archived)
        and (s.role <> 'caregiver' or (g.revoked_at is null and exists (
              select 1 from consents k
              where k.caregiver_id = g.id and k.purpose = 'caregiver_share' and k.revoked_at is null)))`,

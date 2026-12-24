@@ -10,6 +10,7 @@ import { version } from './embedded.ts';
 import { AppError } from './errors.ts';
 import { log } from './log.ts';
 import { clientIpHash, LIMITS, limitRequests, takeToken } from './rateLimit.ts';
+import { workspaceRoutes, operationsRoutes, patientOperationsRoutes } from './routes/operations.ts';
 import { clinicRoutes } from './routes/clinic.ts';
 import { patientRoutes } from './routes/patient.ts';
 import { createSandbox } from './seed.ts';
@@ -92,6 +93,7 @@ export function createApp(services: Services) {
     return c.json(await withTx(pool, (tx) => createSandbox(tx, ip)), 201);
   });
 
+  app.route('/api/workspace', workspaceRoutes(services));
   app.use('/api/*', requireSession(services));
   app.use('/api/*', limitRequests(services));
 
@@ -115,6 +117,8 @@ export function createApp(services: Services) {
     return c.json(me);
   });
 
+  app.route('/api/clinic/operations', operationsRoutes(services));
+  app.route('/api/p/operations', patientOperationsRoutes(services));
   app.route('/api/clinic', clinicRoutes(services));
   app.route('/api/p', patientRoutes(services));
   app.all('/api/*', () => {

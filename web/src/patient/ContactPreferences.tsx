@@ -1,0 +1,22 @@
+import { useState } from 'react';
+import { call } from '../lib/http.ts';
+import { useAction,useLoad } from '../lib/useLoad.ts';
+import type { PatientCtx } from './usePatient.ts';
+const words={
+ en:{heading:'Reminders and help',consent:'Allow reminder calls (demo only)',time:'Preferred time',morning:'Morning',afternoon:'Afternoon',evening:'Evening',save:'Save my choice',callback:'Ask the clinic to call me',saved:'Your choice is saved.',sent:'Your request was sent to the clinic.',error:'Could not save. Try again.'},
+ hi:{heading:'याद दिलाना और मदद',consent:'याद दिलाने वाली कॉल की अनुमति (केवल डेमो)',time:'पसंदीदा समय',morning:'सुबह',afternoon:'दोपहर',evening:'शाम',save:'मेरी पसंद सहेजें',callback:'क्लिनिक से मुझे फ़ोन करने को कहें',saved:'आपकी पसंद सहेज ली गई है।',sent:'आपका अनुरोध क्लिनिक को भेज दिया गया है।',error:'सहेजा नहीं जा सका। फिर कोशिश करें।'},
+ kn:{heading:'ಜ್ಞಾಪನೆಗಳು ಮತ್ತು ಸಹಾಯ',consent:'ಜ್ಞಾಪನೆ ಕರೆಗಳಿಗೆ ಅನುಮತಿ (ಡೆಮೊ ಮಾತ್ರ)',time:'ಆದ್ಯತೆಯ ಸಮಯ',morning:'ಬೆಳಿಗ್ಗೆ',afternoon:'ಮಧ್ಯಾಹ್ನ',evening:'ಸಂಜೆ',save:'ನನ್ನ ಆಯ್ಕೆ ಉಳಿಸಿ',callback:'ನನಗೆ ಕರೆ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೇಳಿ',saved:'ನಿಮ್ಮ ಆಯ್ಕೆಯನ್ನು ಉಳಿಸಲಾಗಿದೆ.',sent:'ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.',error:'ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'}
+};
+type Pref={consent:boolean;window:'morning'|'afternoon'|'evening'};
+export function ContactPreferences({ctx}:{ctx:PatientCtx}){
+ const w=words[ctx.lang],base='/api/p/operations',token=ctx.token;
+ const load=useLoad(()=>call<Pref>('GET',base+'/preferences',token),[token]);
+ const [draft,setDraft]=useState<Pref|null>(null),[message,setMessage]=useState('');
+ const p=draft??load.data,action=useAction();
+ return <section className="mt-5 rounded-2xl border-2 border-pen bg-white p-4" lang={ctx.lang}>
+ <h2 className="mt-0 text-xl">{w.heading}</h2>
+ {ctx.home.role==='patient'&&p&&<><label className="flex min-h-14 items-center gap-3 text-lg"><input type="checkbox" className="h-7 w-7" checked={p.consent} onChange={e=>setDraft({...p,consent:e.target.checked})}/>{w.consent}</label><label className="block mt-3 text-lg">{w.time}<select className="field min-h-14" value={p.window} onChange={e=>setDraft({...p,window:e.target.value as Pref['window']})}><option value="morning">{w.morning}</option><option value="afternoon">{w.afternoon}</option><option value="evening">{w.evening}</option></select></label>
+ <button className="btn btn-xl mt-3 w-full" disabled={action.busy} onClick={()=>void action.run(async()=>{await call('PUT',base+'/preferences',token,p);setMessage(w.saved);await load.reload();})}>{w.save}</button></>}
+ <button className="btn btn-xl btn-pen mt-3 w-full" disabled={action.busy} onClick={()=>void action.run(async()=>{await call('POST',base+'/callback',token,{});setMessage(w.sent);})}>{w.callback}</button>
+ <p role="status" className="mb-0">{action.error||load.error?w.error:message}</p></section>;
+}

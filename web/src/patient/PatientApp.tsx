@@ -3,6 +3,7 @@ import type { PatientReport } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
 import { useView } from '../lib/router.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ContactPreferences } from './ContactPreferences.tsx';
 import { Ask } from './Ask.tsx';
 import { Family } from './Family.tsx';
 import { Home } from './Home.tsx';
@@ -79,7 +80,7 @@ function PatientInner({ token }: { token: string }) {
         {view !== 'home' && (
           <button className="btn btn-xl mt-4 px-4" onClick={() => toHome()}><Icon name="back" />{t('back')}</button>
         )}
-        {view === 'home' && <Home ctx={ctx} notice={notice} setNotice={setNotice} open={setView} />}
+        {view === 'home' && <><Home ctx={ctx} notice={notice} setNotice={setNotice} open={setView} /><ContactPreferences ctx={ctx} /></>}
         {view === 'ask' && <Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} />}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && <Reports reports={home.reports} ctx={ctx} />}

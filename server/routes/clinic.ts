@@ -11,6 +11,7 @@ import { ANSWER_STATE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
 import { messageDraft, patientCaregivers } from '../services/home.ts';
 import { buildMetrics } from '../services/metrics.ts';
+import { schedule } from './operations.ts';
 import { addManualTask, approvePlan, assertPatient, discardDraft, saveDraft } from '../services/plans.ts';
 import { addReport, patientReports, releaseReport } from '../services/reports.ts';
 import { addContact, clinicTask, clinicTasks, lockTask, moveTask } from '../services/tasks.ts';
@@ -42,7 +43,7 @@ export function clinicRoutes(services: Services) {
     }
     const patientId = idParam(c);
     const { noteText } = await readBody(c, z.strictObject({ noteText: zNoteText.min(1, 'cannot be empty') }));
-    const patient = await one<{ name: string }>(pool, 'select name from patients where id = $1 and clinic_id = $2', [patientId, session.clinicId]);
+    const patient = await one<{ name: string }>(pool, 'select name from patients where id = $1 and clinic_id = $2 and not archived', [patientId, session.clinicId]);
     if (!patient) throw notFound('This patient');
     const draft = await draftPlan(services, noteText, session.today, patient.name);
     return c.json(await withTx(pool, (tx) => saveDraft(tx, session, patientId, { noteText, ...draft })), 201);
@@ -73,7 +74,12 @@ export function clinicRoutes(services: Services) {
     const session = doctorOf(c.get('session'));
     const ids = z.array(zUuid).max(50);
     const body = await readBody(c, z.strictObject({ taskIds: ids, removedTaskIds: ids.default([]) }));
-    return c.json(await withTx(pool, (tx) => approvePlan(tx, session, idParam(c), body)));
+    return c.json(await withTx(pool, async tx => {
+      await tx.query('select id from clinics where id=$1 for update',[session.clinicId]);
+      const result=await approvePlan(tx,session,idParam(c),body);
+      await schedule(tx,session.clinicId,session.today);
+      return result;
+    }));
   });
 
   app.post('/plans/:id/discard', async (c) => {
@@ -291,7 +297,7 @@ async function patientList(db: Db, session: StaffSession, patientId?: string): P
             count(t.id) filter (where t.state in ('approved', 'understood', 'arranged', 'needs_help') and t.due_on < $2)::int as overdue,
             min(t.due_on) filter (where t.state in ('approved', 'understood', 'arranged', 'needs_help')) as next_due
      from patients p left join tasks t on t.patient_id = p.id
-     where p.clinic_id = $1 and ($3::uuid is null or p.id = $3)
+     where p.clinic_id = $1 and not p.archived and ($3::uuid is null or p.id = $3)
      group by p.id order by p.name`,
     [session.clinicId, session.today, patientId ?? null],
   );

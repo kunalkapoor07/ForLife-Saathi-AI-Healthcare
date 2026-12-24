@@ -1,3 +1,4 @@
+import { PatientRegistration } from './PatientRegistration.tsx';
 import { useState } from 'react';
 import { longDate } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
@@ -10,6 +11,7 @@ export function Patients() {
   const { api, tick } = useClinic();
   const { data, error, reload } = useLoad(() => api.patients(), [api, tick]);
   const [q, setQ] = useState('');
+  const [edit,setEdit]=useState('');
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="Patients could not load" /> : <p role="status">Loading patients…</p>;
   const rows = data.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -18,6 +20,7 @@ export function Patients() {
         <div><h1 className="m-0 text-3xl">Patients</h1><p className="mt-1 mb-0">All made up for this demo.</p></div>
         <label className="font-semibold">Find by name<input type="search" className="field mt-1 font-normal" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
+      <PatientRegistration onSaved={()=>void reload()} />
       {error && <ErrorNote error={error} onRetry={() => void reload()} />}
       <ul className="m-0 list-none border-t-2 border-pen bg-white p-0">
         {rows.map((p) => (
@@ -32,7 +35,8 @@ export function Patients() {
               {p.openTasks} open, {p.confirmedTasks} confirmed
               {p.nextDueOn && <span className="block text-[0.95rem] text-soft">Next due {longDate(p.nextDueOn)}</span>}
             </p>
-            <Link to={`/clinic/patients/${p.id}/plan`} className="btn">New plan</Link>
+            <div><Link to={`/clinic/patients/${p.id}/plan`} className="btn">New plan</Link><button className="btn" onClick={()=>setEdit(edit===p.id?'':p.id)}>Manage</button></div>
+            {edit===p.id&&<div className="md:col-span-4"><PatientRegistration key={p.id} patient={p} onSaved={()=>{setEdit('');void reload();}}/></div>}
           </li>
         ))}
         {rows.length === 0 && <li className="p-4">No patient has that name.</li>}

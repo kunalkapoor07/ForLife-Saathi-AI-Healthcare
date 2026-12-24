@@ -101,3 +101,14 @@ The perfect v2 score did not hold on new sentences. So patient questions are off
 | `docs/` | [PRD](docs/PRD.md), [prioritisation](docs/prioritisation.md), [research](docs/research_synthesis.md), [pilot](docs/pilot_and_metrics.md), [API](docs/API.md), [database](docs/DATABASE.md), [AI](docs/AI.md), [security](docs/SECURITY_PRIVACY.md) |
 
 Built with AI coding agents. MIT licence.
+
+## Multi-clinic operations prototype
+
+- Open `/admin` to create a private 24-hour workspace, add clinics, and issue staff access codes. Each code is restricted to one clinic and one role; revocation invalidates existing staff sessions.
+- Open `/login` with a staff code. Register or manage fictional patients from Patients. The patient link is created at registration; existing link rotation and caregiver features remain available. Archiving revokes patient links and pending reminders.
+- In the patient portal, select English, Hindi or Kannada, choose large text, opt in to reminder calls and select a preferred time, or request a clinic callback.
+- Approved tasks with a due date and opted-in patients are queued one day before the task is due (or today when overdue). The Reminders centre refreshes the queue, presents a localized greeting, and supports simulated responses or text intent classification. Attempts are capped at three; unanswered calls retry the next day, and unresolved responses become staff callback requests. No AI outcome confirms a clinical task.
+- The optional **simulator-only** worker endpoint is `GET /api/workspace/reminder-worker`. Configure `CRON_SECRET` and invoke it from a trusted scheduler using `Authorization: Bearer <CRON_SECRET>`. The queue also refreshes when clinic staff view it. No scheduler is provisioned by default.
+- This is **not a production healthcare deployment**. Credentials are random, hashed access codes rather than a managed identity provider; demo records expire. There is no real telephone integration, outbound dialling, call recording or real patient information. A live deployment requires a separately authorized telephony account and verified number, consent, provider webhooks, secure long-lived identities, clinical safety review and appropriate privacy/compliance review.
+
+The operations API integration test covers multi-clinic isolation, registration, portal authorization, approved-task scheduling, idempotence, retries, callbacks, archiving and staff revocation.

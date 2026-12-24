@@ -3,7 +3,7 @@ import type { DemoStart, StaffRole } from '../../../shared/types.ts';
 import { startDemo } from './api.ts';
 
 /** The demo sandbox this browser is using. Synthetic data only; it expires after 24 hours. */
-export interface DemoSession extends DemoStart { role: StaffRole }
+export interface DemoSession extends DemoStart { role: StaffRole; authenticated?: boolean }
 
 const KEY = 'saathi.demo';
 const listeners = new Set<() => void>();
@@ -37,10 +37,12 @@ export async function newDemo(): Promise<DemoSession> {
   return d;
 }
 export async function currentOrNewDemo(): Promise<DemoSession> { return parsed ?? newDemo(); }
-export function setRole(role: StaffRole) { if (parsed) set({ ...parsed, role }); }
+export function setRole(role: StaffRole) { if (parsed && !parsed.authenticated) set({ ...parsed, role }); }
 /** A new link switches the older ones off, so keep the newest for the demo's own "see what they see" buttons. */
 export function rememberPatientLink(patientId: string, link: string) {
   const token = new URLSearchParams(link.split('#')[1] ?? '').get('t');
   if (parsed && token) set({ ...parsed, demoPatients: parsed.demoPatients.map((p) => (p.id === patientId ? { ...p, patientToken: token } : p)) });
 }
 export function endDemo() { set(null); }
+
+export function adoptStaffSession(d: DemoSession) { set(d); }

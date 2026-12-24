@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { StaffRole } from '../../../shared/types.ts';
+import { call } from '../lib/http.ts';
 import { clinicApi } from '../lib/api.ts';
 import { longDate } from '../lib/dates.ts';
 import { go, Link, usePath } from '../lib/router.tsx';
@@ -15,6 +16,7 @@ import { PhoneCall } from './PhoneCall.tsx';
 import { Patients } from './Patients.tsx';
 import { ReportPage } from './ReportPage.tsx';
 import { Switches } from './Switches.tsx';
+import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
 
 const NAV = [
@@ -22,6 +24,7 @@ const NAV = [
   { to: '/clinic/patients', label: 'Patients' },
   { to: '/clinic/switches', label: 'AI switches' },
   { to: '/clinic/numbers', label: 'Numbers' },
+  { to: '/clinic/reminders', label: 'Reminders' },
 ];
 
 export function ClinicApp() {
@@ -74,6 +77,7 @@ function Shell() {
   const page = () => {
     if (!parts[0]) return <Today />;
     if (parts[0] === 'switches') return <Switches />;
+    if (parts[0] === 'reminders') return <Reminders />;
     if (parts[0] === 'numbers') return <Numbers />;
     if (parts[0] === 'patients' && !parts[1]) return <Patients />;
     if (parts[0] === 'patients' && parts[1] && !parts[2]) return <PatientPage id={parts[1]} />;
@@ -94,16 +98,16 @@ function Shell() {
           <div className="flex items-center gap-x-4">
           <Wordmark to="/clinic" />
           <span className="hidden text-soft md:inline">{me.data?.clinic.name}</span>
-          <div role="group" aria-label="Demo: who are you?" className="ml-auto flex overflow-hidden rounded-lg border-[1.5px] border-pen">
+          {demo.authenticated ? <div className="ml-auto">{role} · <Link to="/admin">Workspace</Link></div> : <div role="group" aria-label="Demo: who are you?" className="ml-auto flex overflow-hidden rounded-lg border-[1.5px] border-pen">
             {(['doctor', 'coordinator'] as StaffRole[]).map((r) => (
               <button key={r} aria-pressed={role === r} onClick={() => setRole(r)} className={`min-h-10 border-0 px-2 text-[0.95rem] font-semibold sm:px-3 ${role === r ? 'bg-pen text-white' : 'bg-white text-pen'}`}>
                 {r === 'doctor' ? 'Doctor' : 'Coordinator'}
               </button>
             ))}
-          </div>
+          </div>}
           </div>
           <div className="mt-2 flex flex-wrap items-end gap-x-4">
-          <nav aria-label="Clinic" className="order-last flex w-full justify-between sm:justify-start md:order-none md:w-auto md:flex-1">
+          <nav aria-label="Clinic" className="order-last flex w-full flex-wrap justify-between sm:justify-start md:order-none md:w-auto md:flex-1">
             {NAV.map((n) => {
               const on = n.to === '/clinic' ? path === '/clinic' : path.startsWith(n.to);
               return <Link key={n.to} to={n.to} aria-current={on ? 'page' : undefined} className={`flex min-h-11 items-center border-b-4 px-1.5 whitespace-nowrap sm:px-3 no-underline ${on ? 'border-marigold font-bold text-ink' : 'border-transparent text-pen'}`}>{n.label}</Link>;
@@ -125,7 +129,7 @@ function Shell() {
         {!ctx && !me.error && <p role="status">Opening the clinic…</p>}
         {ctx && <ClinicProvider value={ctx}>{page()}</ClinicProvider>}
         <footer className="mt-14 border-t border-line pt-2">
-          <button className="btn btn-plain -ml-3" onClick={() => { endDemo(); go('/clinic'); }}>Start over with a new copy</button>
+          <button className="btn btn-plain -ml-3" onClick={() => { if(demo.authenticated) void call('POST','/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{}); endDemo(); go(demo.authenticated ? '/login' : '/clinic'); }}>{demo.authenticated ? 'Sign out' : 'Start over with a new copy'}</button>
         </footer>
       </main>
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">

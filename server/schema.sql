@@ -295,3 +295,46 @@ create table if not exists llm_calls (
   at            timestamptz not null default now()
 );
 create index if not exists llm_calls_at_idx on llm_calls (at);
+
+-- A workspace may own multiple isolated clinics. All data remains synthetic and expires.
+alter table clinics drop constraint if exists clinics_sandbox_id_key;
+create index if not exists clinics_sandbox_idx on clinics(sandbox_id);
+create table if not exists workspace_admins (
+  sandbox_id uuid primary key references sandboxes(id) on delete cascade,
+  key_hash text not null unique
+);
+create table if not exists staff_access (
+  staff_id uuid primary key,
+  clinic_id uuid not null,
+  key_hash text not null unique,
+  foreign key (staff_id, clinic_id) references staff(id, clinic_id) on delete cascade
+);
+alter table patients add column if not exists reminder_consent boolean not null default false;
+alter table patients add column if not exists archived boolean not null default false;
+alter table patients add column if not exists reminder_window text not null default 'morning' check (reminder_window in ('morning','afternoon','evening'));
+create table if not exists reminder_jobs (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  patient_id uuid not null,
+  task_id uuid not null,
+  scheduled_on date not null,
+  status text not null default 'queued' check (status in ('queued','ready','answered','cancelled','handoff')),
+  attempts integer not null default 0 check (attempts between 0 and 3),
+  outcome text,
+  updated_at timestamptz not null default now(),
+  unique(task_id, scheduled_on),
+  foreign key (patient_id, clinic_id) references patients(id, clinic_id) on delete cascade,
+  foreign key (task_id, clinic_id) references tasks(id, clinic_id) on delete cascade
+);
+create index if not exists reminder_clinic_idx on reminder_jobs(clinic_id, status, scheduled_on);
+create table if not exists callback_requests (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  patient_id uuid not null,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  foreign key (patient_id, clinic_id) references patients(id, clinic_id) on delete cascade
+);
+create unique index if not exists callback_open_idx on callback_requests(patient_id) where resolved_at is null;
+
+alter table reminder_jobs add column if not exists next_attempt_on date;

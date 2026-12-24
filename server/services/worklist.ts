@@ -37,14 +37,14 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
       db,
       `select t.*, ${PATIENT_SQL}, ${CONTACTS_SQL} as contacts
        from tasks t join patients p on p.id = t.patient_id
-       where t.clinic_id = $1 and t.state not in ('suggested', 'confirmed', 'cancelled')`,
+       where t.clinic_id = $1 and not p.archived and t.state not in ('suggested', 'confirmed', 'cancelled')`,
       [clinicId],
     ),
     many<PatientColumns & { id: string; body: string | null; intent: Intent; urgent: boolean; at: Date; task_id: string | null }>(
       db,
       `select m.id, m.body, m.intent, m.urgent, m.at, m.task_id, ${PATIENT_SQL}
        from messages m join patients p on p.id = m.patient_id
-       where m.clinic_id = $1 and m.handoff and m.resolved_at is null`,
+       where m.clinic_id = $1 and not p.archived and m.handoff and m.resolved_at is null`,
       [clinicId],
     ),
     many<PatientColumns & { id: string; created_at: Date; tasks: number }>(
@@ -52,7 +52,7 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
       `select pl.id, pl.created_at, ${PATIENT_SQL},
               (select count(*)::int from tasks t where t.plan_id = pl.id and t.state = 'suggested') as tasks
        from plans pl join patients p on p.id = pl.patient_id
-       where pl.clinic_id = $1 and pl.status = 'draft'`,
+       where pl.clinic_id = $1 and not p.archived and pl.status = 'draft'`,
       [clinicId],
     ),
   ]);

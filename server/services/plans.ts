@@ -29,7 +29,7 @@ interface NewTask {
 }
 
 export async function assertPatient(db: Db, session: StaffSession, patientId: string): Promise<void> {
-  if (!(await one(db, 'select 1 from patients where id = $1 and clinic_id = $2', [patientId, session.clinicId]))) {
+  if (!(await one(db, 'select 1 from patients where id = $1 and clinic_id = $2 and not archived', [patientId, session.clinicId]))) {
     throw notFound('This patient');
   }
 }

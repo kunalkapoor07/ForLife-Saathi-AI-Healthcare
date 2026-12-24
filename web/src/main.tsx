@@ -1,5 +1,6 @@
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Workspace } from './clinic/Workspace.tsx';
 import { About } from './About.tsx';
 import { ClinicApp } from './clinic/ClinicApp.tsx';
 import { Landing } from './Landing.tsx';
@@ -11,6 +12,7 @@ import './styles.css';
 function App() {
   const path = usePath();
   if (path === '/') return <Landing />;
+  if (path === '/admin' || path === '/login') return <Workspace />;
   if (path === '/about') return <About />;
   if (path === '/clinic' || path.startsWith('/clinic/')) return <ClinicApp />;
   if (path === '/p/print') return <PrintCard />;
