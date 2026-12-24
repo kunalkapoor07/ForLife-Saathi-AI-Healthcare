@@ -82,7 +82,7 @@ export function createApp(services: Services) {
   });
 
   app.post('/api/demo/start', async (c) => {
-    await readBody(c, z.strictObject({}));
+    const body=await readBody(c,z.strictObject({showcase:z.boolean().optional()}));
     const ip = clientIpHash(c, config.secret);
     const allowed =
       (await takeToken(pool, `demo:${ip}`, LIMITS.sandboxesPerIpPerHour, 3600)) &&
@@ -91,7 +91,7 @@ export function createApp(services: Services) {
     // Clean up here, so the demo needs no scheduled job.
     await pool.query('delete from sandboxes where not persistent and expires_at < now()');
     await pool.query(`delete from rate_limits where window_start < now() - interval '1 day'`);
-    return c.json(await withTx(pool, (tx) => createSandbox(tx, ip)), 201);
+    return c.json(await withTx(pool, (tx) => createSandbox(tx, ip, body.showcase)), 201);
   });
 
   app.route('/api/accounts',accountRoutes(services));

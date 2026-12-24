@@ -139,7 +139,7 @@ Triglycerides 148 mg/dL (up to 150)
 HDL Cholesterol 44 mg/dL (above 40)
 LDL Cholesterol 140 mg/dL (up to 100)`;
 
-export async function createSandbox(tx: pg.PoolClient, ipHash: string): Promise<DemoStart> {
+export async function createSandbox(tx: pg.PoolClient, ipHash: string, showcase=false): Promise<DemoStart> {
   const now = new Date();
   const today = toIsoDate(now);
   const at = (daysAgo: number, order = 0) => new Date(now.getTime() - daysAgo * 24 * HOUR - 2 * HOUR + order * 60_000);
@@ -251,6 +251,14 @@ export async function createSandbox(tx: pg.PoolClient, ipHash: string): Promise<
     demoPatients.push({ id: patientId, name: seed.name, language: seed.language, patientToken: await createSession(tx, { clinicId, role: 'patient', patientId }) });
   }
 
+  if(showcase){
+    // Only the explicitly selected fictional showcase has preloaded consent and bookings.
+    const sample=demoPatients.filter(p=>p.language==='en'||p.language==='hi').slice(0,3);
+    for(const [i,p] of sample.entries()){
+      await tx.query("update patients set reminder_consent=true where id=$1 and clinic_id=$2",[p.id,clinicId]);
+      await tx.query("insert into appointments(clinic_id,patient_id,day,slot,purpose) values($1,$2,$3,$4,'follow_up')",[clinicId,p.id,addDays(today,i),`10:${i}0`]);
+    }
+  }
   return {
     sandboxId: sandbox!.id,
     expiresAt: sandbox!.expires_at.toISOString(),

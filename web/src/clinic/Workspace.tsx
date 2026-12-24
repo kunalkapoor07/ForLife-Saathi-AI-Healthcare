@@ -5,6 +5,7 @@ import { adoptStaffSession, endDemo, type DemoSession } from '../lib/session.ts'
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
 import { ClinicFields,emptyClinic,type ClinicInput } from './AccountPages.tsx';
+import { AccountProfile } from './AccountProfile.tsx';
 import { PhoneVerification } from './PhoneVerification.tsx';
 
 type Clinic={id:string;name:string;patients:number;phone:string;email:string;address:string;hours:string;registration_number:string;phone_verified:boolean};
@@ -44,7 +45,7 @@ export function Workspace(){
       <form className="mt-5" onSubmit={e=>{e.preventDefault();run(async()=>{await call('GET',base+'/clinics',entry.trim());save(entry.trim());});}}><label className="block font-semibold">Existing admin access code<input required type="password" autoComplete="off" className="field mt-1" value={entry} onChange={e=>setEntry(e.target.value)}/></label><button className="btn mt-3" disabled={action.busy}>Open workspace</button></form></details>
     </section>:<>
       <button className="btn" onClick={signout}>Sign out</button>
-      {persistent&&<PhoneVerification token={token}/>}
+      {persistent&&<><AccountProfile token={token}/><PhoneVerification token={token}/></>}
       {created&&<section className="my-4 border-2 border-pen rounded-xl bg-white p-4"><h2 className="mt-0">Save your demo admin access code</h2><input className="field" aria-label="Admin access code" readOnly value={created} onFocus={e=>e.target.select()}/><button className="btn mt-2" onClick={()=>setCreated('')}>I have saved it</button></section>}
       {directory.error&&<ErrorNote error={directory.error} onRetry={()=>void directory.reload()}/>}
       <section className="mt-5 grid gap-4 md:grid-cols-2">

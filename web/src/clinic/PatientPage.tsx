@@ -40,7 +40,7 @@ export function PatientPage({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen min-h-11">New plan</Link>
-          <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link>
+          <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>{!demo.persistent&&demoToken&&<Link to={`/p?showcase=1#t=${demoToken}`} className="btn min-h-11">Patient dashboard</Link>}
         </div>
       </div>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="This page may be out of date" />}

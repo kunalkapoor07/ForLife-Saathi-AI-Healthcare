@@ -4,6 +4,8 @@ import type { PatientReport } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
 import { useView } from '../lib/router.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
+import { AccountProfile } from '../clinic/AccountProfile.tsx';
+import { PatientReminders,reminderTitle } from './PatientReminders.tsx';
 import { PhoneVerification } from '../clinic/PhoneVerification.tsx';
 import { call } from '../lib/http.ts';
 import { go } from '../lib/router.tsx';
@@ -16,7 +18,7 @@ import { LanguageFirst, ListenButton, PatientError, PatientTop, SizeControl } fr
 import type { Notice } from './TaskActions.tsx';
 import { isDeadLink, usePatient, useToken, type PatientCtx } from './usePatient.ts';
 
-type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 'settings';
+type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 'settings' | 'reminders';
 
 export function PatientApp() {
   const token = useToken();
@@ -68,8 +70,10 @@ function PatientInner({ token }: { token: string }) {
 
   const home = load.data;
   const account=sessionStorage.getItem(PATIENT_KEY)===token;
+  const showcase=new URLSearchParams(location.search).get('showcase')==='1';
+  const dashboard=account||showcase;
   const ctx: PatientCtx = { api: p.api, token, home, lang, size: p.size, t, reload, setLang: p.setLang, setSize: p.setSize };
-  const toHome = (n?: Notice) => { setView(n&&account?'care':'home'); void reload().then(() => setNotice(n ?? null)); };
+  const toHome = (n?: Notice) => { setView(n&&dashboard?'care':'home'); void reload().then(() => setNotice(n ?? null)); };
   const next = home.tasks.filter((x) => x.step === 'to_do' || x.step === 'arranged').sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9'))[0];
 
   return (
@@ -86,17 +90,19 @@ function PatientInner({ token }: { token: string }) {
         {view !== 'home' && (
           <button className="btn btn-xl mt-4 px-4" onClick={() => toHome()}><Icon name="back" />{t('back')}</button>
         )}
-        {view === 'home' && (account ? <PatientOverview ctx={ctx} open={setView} /> : <><Home ctx={ctx} notice={notice} setNotice={setNotice} open={setView} /><ContactPreferences ctx={ctx} /></>)}
-        {view === 'care' && <Home ctx={ctx} compact={account} notice={notice} setNotice={setNotice} open={setView}/>}
+        {showcase&&<a className="btn mt-4" href="/clinic"><Icon name="back"/> Clinic demo</a>}
+        {view === 'home' && (dashboard ? <PatientOverview ctx={ctx} open={setView} /> : <><Home ctx={ctx} notice={notice} setNotice={setNotice} open={setView} /><ContactPreferences ctx={ctx} /></>)}
+        {view === 'care' && <Home ctx={ctx} compact={dashboard} notice={notice} setNotice={setNotice} open={setView}/>}
         {view === 'appointments' && <PatientAppointments ctx={ctx}/>}
-        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>setView('reports')}><Icon name="file"/>{t('reports')}</button><button className="btn btn-xl justify-start" onClick={()=>setView('family')}><Icon name="people"/>{t('familyTitle')}</button><a className="btn btn-xl justify-start" href="/p/print"><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/><PhoneVerification token={token}/></details><button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{patientWords(lang).signout}</button></>}
+        {view === 'reminders' && <PatientReminders ctx={ctx}/>}
+        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>setView('reports')}><Icon name="file"/>{t('reports')}</button><button className="btn btn-xl justify-start" onClick={()=>setView('family')}><Icon name="people"/>{t('familyTitle')}</button><a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={token}/><PhoneVerification token={token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{patientWords(lang).signout}</button>}</>}
         {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} />:<div className="sheet mt-4 p-4"><p>{patientWords(lang).askDisabled}</p><a className="btn btn-xl" href={`tel:${home.clinic.phone}`}>{t('callClinic')}</a></div>)}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && <Reports reports={home.reports} ctx={ctx} />}
       </main>
-      {!(account && view==='home') && <footer className={`border-t-2 border-pen bg-white px-3 py-2 ${view === 'ask' ? '' : 'sticky bottom-0'}`}>
-        <div className={`mx-auto grid max-w-[576px] gap-2 ${view === 'ask' || !home.qaEnabled || (account && view==='home') ? '' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
-          {view !== 'ask' && home.qaEnabled && !(account && view==='home') && (
+      {!(dashboard && view==='home') && <footer className={`border-t-2 border-pen bg-white px-3 py-2 ${view === 'ask' ? '' : 'sticky bottom-0'}`}>
+        <div className={`mx-auto grid max-w-[576px] gap-2 ${view === 'ask' || !home.qaEnabled || (dashboard && view==='home') ? '' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
+          {view !== 'ask' && home.qaEnabled && !(dashboard && view==='home') && (
             <button className="btn btn-xl btn-pen min-w-0 flex-col gap-1 px-1 py-1.5 text-[0.95rem]" onClick={() => { setNotice(null); setView('ask'); }}><span className="flex items-center gap-2"><Icon name="mic" /><span className="rounded bg-marigold px-1.5 text-[0.8rem] text-ink">{t('trial')}</span></span>{t('askSaathi')}</button>
           )}
           <a className="btn btn-xl min-w-0 flex-col gap-1 px-1 py-1.5 text-[0.95rem]" href={`tel:${home.clinic.phone}`}><Icon name="phone" />{t('callClinic')}</a>
@@ -143,7 +149,7 @@ function PatientOverview({ctx,open}:{ctx:PatientCtx;open:(v:View)=>void}){
  const action=(view:View,icon:IconName,label:string,primary=false)=> <button className={`patient-action ${primary?'primary':''}`} onClick={()=>open(view)}><Icon name={icon} size={30}/>{label}</button>;
  return <><h1 className="mt-6 mb-1 text-[1.5rem]">{w.hello}, {home.patient.name}</h1><p className="mt-0 text-soft">{home.clinic.name}</p>
  <section className="rounded-2xl border-2 border-line bg-white p-4 mb-5"><h2 className="mt-0 mb-1 text-[1.1rem]">{w.next}</h2>{load.error?<PatientError error={load.error} t={t} onRetry={()=>void load.reload()}/>:!load.data?<p role="status">{w.loading}</p>:next?<><p className="m-0 font-bold">{patientDate(next.day,next.slot,lang)}</p><p className="m-0 text-soft">{w.purposes[next.purpose]}</p></>:<p className="m-0">{w.none}</p>}</section>
- <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{action('care','list',w.care,true)}{action('appointments','calendar',w.appointments)}{action('ask','mic',t('askSaathi'))}<a className="patient-action" href={`tel:${home.clinic.phone}`}><Icon name="phone" size={30}/>{t('callClinic')}</a></div>
+ <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{action('care','list',w.care,true)}{action('appointments','calendar',w.appointments)}{action('reminders','bell',reminderTitle(lang))}{action('ask','mic',t('askSaathi'))}{action('reports','file',t('reports'))}<a className="patient-action" href={`tel:${home.clinic.phone}`}><Icon name="phone" size={30}/>{t('callClinic')}</a></div>
  <p className="text-soft">{w.pending}: <strong>{count}</strong></p><button className="btn btn-xl w-full justify-start" onClick={()=>open('settings')}><Icon name="settings"/>{w.settings}</button></>;
 }
 function PatientAppointments({ctx}:{ctx:PatientCtx}){

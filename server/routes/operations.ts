@@ -251,7 +251,8 @@ export function operationsRoutes({pool}:Services) {
       await schedule(tx,s.clinicId,s.today);
       const jobs=await many(tx,'select j.*,p.name,p.language,p.reminder_window,t.template_key,t.custom_title from reminder_jobs j join patients p on p.id=j.patient_id join tasks t on t.id=j.task_id where j.clinic_id=$1 order by j.scheduled_on,j.id',[s.clinicId]);
       const callbacks=await many(tx,'select r.id,r.patient_id,p.name,r.created_at from callback_requests r join patients p on p.id=r.patient_id where r.clinic_id=$1 and r.resolved_at is null order by r.created_at',[s.clinicId]);
-      return {jobs,callbacks};
+      const history=await many(tx,'select a.job_id,a.attempt,a.at,a.outcome,a.classification,a.status from reminder_attempts a join reminder_jobs j on j.id=a.job_id where j.clinic_id=$1 order by a.at desc limit 500',[s.clinicId]);
+      return {jobs,callbacks,history};
     });
     return c.json(data);
   });
@@ -273,6 +274,8 @@ export function operationsRoutes({pool}:Services) {
       const retry=b.outcome==='no_answer' && j.attempts<2;
       const status=retry?'queued':b.outcome==='understood'?'answered':b.outcome==='stop'?'cancelled':'handoff';
       await tx.query("update reminder_jobs set status=$3,attempts=attempts+1,outcome=$4,updated_at=now(),next_attempt_on=case when $3='queued' then $5::date+1 else null end where id=$1 and clinic_id=$2",[id,s.clinicId,status,b.outcome,s.today]);
+      await tx.query('insert into reminder_attempts(job_id,attempt,outcome,classification,status) values($1,$2,$3,$4,$5)',[id,j.attempts+1,b.outcome,classification,status]);
+      await audit(tx,s,'reminder.simulated',{patientId:j.patient_id},{outcome:b.outcome,status});
       if(b.outcome==='stop'){ await tx.query('update patients set reminder_consent=false where id=$1 and clinic_id=$2',[j.patient_id,s.clinicId]); await schedule(tx,s.clinicId,s.today); }
       if(status==='handoff') await tx.query('insert into callback_requests(clinic_id,patient_id) values($1,$2) on conflict do nothing',[s.clinicId,j.patient_id]);
       return {status,mode:'simulation',classification};
@@ -290,6 +293,15 @@ export function patientOperationsRoutes({pool}:Services) {
   app.get('/appointments',async c=>{
     const s=homeOf(c.get('session'));
     return c.json({appointments:await many(pool,`select ${appointmentFields} from appointments a where a.clinic_id=$1 and a.patient_id=$2 order by a.day,a.slot,a.id`,[s.clinicId,s.patientId])});
+  });
+  app.get('/reminders',async c=>{
+    const s=homeOf(c.get('session'));
+    return c.json(await withTx(pool,async tx=>{
+      await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
+      await schedule(tx,s.clinicId,s.today);
+      const jobs=await many(tx,'select j.id,j.scheduled_on::text,j.next_attempt_on::text,j.status,j.attempts,j.outcome,t.template_key,t.custom_title from reminder_jobs j join tasks t on t.id=j.task_id and t.clinic_id=j.clinic_id where j.clinic_id=$1 and j.patient_id=$2 order by j.scheduled_on desc,j.id',[s.clinicId,s.patientId]);
+      return {jobs};
+    }));
   });
   app.get('/preferences',async c=>{
     const s=homeOf(c.get('session'));

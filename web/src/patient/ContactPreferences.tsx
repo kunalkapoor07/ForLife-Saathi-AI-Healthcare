@@ -8,7 +8,7 @@ const words={
  kn:{heading:'ಜ್ಞಾಪನೆಗಳು ಮತ್ತು ಸಹಾಯ',consent:'ಜ್ಞಾಪನೆ ಕರೆಗಳಿಗೆ ಅನುಮತಿ (ಡೆಮೊ ಮಾತ್ರ)',time:'ಆದ್ಯತೆಯ ಸಮಯ',morning:'ಬೆಳಿಗ್ಗೆ',afternoon:'ಮಧ್ಯಾಹ್ನ',evening:'ಸಂಜೆ',save:'ನನ್ನ ಆಯ್ಕೆ ಉಳಿಸಿ',callback:'ನನಗೆ ಕರೆ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೇಳಿ',saved:'ನಿಮ್ಮ ಆಯ್ಕೆಯನ್ನು ಉಳಿಸಲಾಗಿದೆ.',sent:'ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.',error:'ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'}
 };
 type Pref={consent:boolean;window:'morning'|'afternoon'|'evening'};
-export function ContactPreferences({ctx}:{ctx:PatientCtx}){
+export function ContactPreferences({ctx,onSaved}:{ctx:PatientCtx;onSaved?:()=>void}){
  const w=words[ctx.lang],base='/api/p/operations',token=ctx.token;
  const load=useLoad(()=>call<Pref>('GET',base+'/preferences',token),[token]);
  const [draft,setDraft]=useState<Pref|null>(null),[message,setMessage]=useState('');
@@ -16,7 +16,7 @@ export function ContactPreferences({ctx}:{ctx:PatientCtx}){
  return <section className="mt-5 rounded-2xl border-2 border-pen bg-white p-4" lang={ctx.lang}>
  <h2 className="mt-0 text-xl">{w.heading}</h2>
  {ctx.home.role==='patient'&&p&&<><label className="flex min-h-14 items-center gap-3 text-lg"><input type="checkbox" className="h-7 w-7" checked={p.consent} onChange={e=>setDraft({...p,consent:e.target.checked})}/>{w.consent}</label><label className="block mt-3 text-lg">{w.time}<select className="field min-h-14" value={p.window} onChange={e=>setDraft({...p,window:e.target.value as Pref['window']})}><option value="morning">{w.morning}</option><option value="afternoon">{w.afternoon}</option><option value="evening">{w.evening}</option></select></label>
- <button className="btn btn-xl mt-3 w-full" disabled={action.busy} onClick={()=>void action.run(async()=>{await call('PUT',base+'/preferences',token,p);setMessage(w.saved);await load.reload();})}>{w.save}</button></>}
+ <button className="btn btn-xl mt-3 w-full" disabled={action.busy} onClick={()=>void action.run(async()=>{await call('PUT',base+'/preferences',token,p);setMessage(w.saved);setDraft(null);await load.reload();onSaved?.();})}>{w.save}</button></>}
  <button className="btn btn-xl btn-pen mt-3 w-full" disabled={action.busy} onClick={()=>void action.run(async()=>{await call('POST',base+'/callback',token,{});setMessage(w.sent);})}>{w.callback}</button>
  <p role="status" className="mb-0">{action.error||load.error?w.error:message}</p></section>;
 }

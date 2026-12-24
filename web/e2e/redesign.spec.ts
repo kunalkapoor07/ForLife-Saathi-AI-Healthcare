@@ -8,8 +8,8 @@ test('homepage only presents the two account actions and signup offers two exper
  await expect(page.getByRole('link',{name:'Open the clinic view'})).toHaveCount(0);
  await page.getByRole('link',{name:'Create account',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Create account'})).toBeVisible();
- await expect(page.getByText('Clinic & doctor',{exact:true})).toBeVisible();
- await expect(page.getByText('Patient',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Clinic / Doctor'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Patient',exact:true})).toBeVisible();
  await page.setViewportSize({width:375,height:812});
  await expectNoOverflow(page);
 });

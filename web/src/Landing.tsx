@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
-import { Link } from './lib/router.tsx';
+import { openShowcase } from './lib/session.ts';
+import { useAction } from './lib/useLoad.ts';
+import { ErrorNote } from './ui/common.tsx';
+import { Link,go } from './lib/router.tsx';
 import { Wordmark } from './ui/common.tsx';
 import { Icon } from './ui/icons.tsx';
 
 export function Landing(){
+  const demo=useAction();
   useEffect(()=>{document.title='ForLife Saathi | Care made simpler';},[]);
   return <div className="min-h-dvh bg-white landing-clean">
     <header className="mx-auto flex max-w-[1200px] items-center justify-between px-5 py-5 md:px-8"><Wordmark/><Link to="/about" className="text-sm font-medium text-soft">About Saathi</Link></header>
@@ -16,7 +20,9 @@ export function Landing(){
             <Link to="/login" className="btn btn-pen min-h-14 px-7 text-lg">Sign in <Icon name="next"/></Link>
             <Link to="/signup" className="btn min-h-14 border-pen px-7 text-lg">Create account</Link>
           </div>
-          <p className="mt-6 mb-0 text-sm text-soft">Independent assignment prototype. Use fictional care records only.</p>
+          <button className="btn btn-plain mt-3 text-pen" disabled={demo.busy} onClick={()=>void demo.run(async()=>{await openShowcase();go('/clinic');})}>{demo.busy?'Opening demo…':'Try demo — no account needed'} <Icon name="next"/></button>
+          {demo.error&&<ErrorNote error={demo.error}/>}
+          <p className="mt-4 mb-0 text-sm text-soft">Independent assignment prototype. Use fictional care records only.</p>
         </div>
         <div className="hero-visual overflow-hidden rounded-[22px] bg-wash"><img src="/care-hero.webp" alt="An older adult and her doctor reviewing care together" className="h-full w-full object-cover" width={720} height={560}/></div>
       </section>

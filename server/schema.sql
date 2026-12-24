@@ -443,3 +443,15 @@ create table if not exists appointments (
 );
 create index if not exists appointment_clinic_day_idx on appointments(clinic_id,day,slot);
 create unique index if not exists appointment_patient_slot_unique on appointments(patient_id,day,slot) where status='booked';
+
+-- Outcome history for simulated reminder attempts (no recordings or patient utterances).
+create table if not exists reminder_attempts (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references reminder_jobs(id) on delete cascade,
+  attempt integer not null check (attempt between 1 and 3),
+  at timestamptz not null default now(),
+  outcome text not null,
+  classification text not null,
+  status text not null,
+  unique(job_id,attempt)
+);

@@ -3,7 +3,7 @@ import type { DemoStart, StaffRole } from '../../../shared/types.ts';
 import { startDemo } from './api.ts';
 
 /** The demo sandbox this browser is using. Synthetic data only; it expires after 24 hours. */
-export interface DemoSession extends DemoStart { role: StaffRole; authenticated?: boolean; persistent?: boolean }
+export interface DemoSession extends DemoStart { role: StaffRole; authenticated?: boolean; persistent?: boolean; showcase?: boolean }
 
 const KEY = 'saathi.demo';
 const listeners = new Set<() => void>();
@@ -31,12 +31,13 @@ window.addEventListener('storage', (e) => {
 export function useDemo(): DemoSession | null {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => parsed);
 }
-export async function newDemo(): Promise<DemoSession> {
-  const d: DemoSession = { ...(await startDemo()), role: 'doctor' };
+export async function newDemo(showcase=false): Promise<DemoSession> {
+  const d: DemoSession = { ...(await startDemo(showcase)), role: 'doctor', showcase };
   set(d);
   return d;
 }
 export async function currentOrNewDemo(): Promise<DemoSession> { return parsed ?? newDemo(); }
+export async function openShowcase(): Promise<DemoSession> { return parsed && parsed.showcase && !parsed.authenticated && parsed.demoPatients.length && new Date(parsed.expiresAt).getTime()>Date.now() ? parsed : newDemo(true); }
 export function setRole(role: StaffRole) { if (parsed && !parsed.authenticated) set({ ...parsed, role }); }
 /** A new link switches the older ones off, so keep the newest for the demo's own "see what they see" buttons. */
 export function rememberPatientLink(patientId: string, link: string) {

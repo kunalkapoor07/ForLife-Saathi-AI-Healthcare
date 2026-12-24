@@ -1,0 +1,24 @@
+import {afterAll,expect,it} from 'vitest';
+import {randomUUID} from 'node:crypto';
+import {startApp} from './helpers.ts';
+const {call,stop}=startApp();afterAll(stop);
+it('opens a complete fictional showcase with appointments, opt-in reminders and isolated history',async()=>{
+ const start=await call(null,'POST','/api/demo/start',{showcase:true},{'x-forwarded-for':randomUUID()});
+ expect(start.status).toBe(201);
+ const doc=start.body.sessions.doctor;
+ const ap=await call(doc,'GET','/api/clinic/operations/appointments');
+ expect(ap.body.appointments).toHaveLength(3);
+ const queue=await call(doc,'GET','/api/clinic/operations/reminders');
+ expect(queue.status).toBe(200);
+ const job=queue.body.jobs.find((j:{status:string})=>j.status==='ready');
+ expect(job).toBeTruthy();
+ const owner=start.body.demoPatients.find((p:{id:string})=>p.id===job.patient_id);
+ const other=start.body.demoPatients.find((p:{id:string})=>p.id!==job.patient_id);
+ expect((await call(owner.patientToken,'GET','/api/p/operations/reminders')).body.jobs.some((j:{id:string})=>j.id===job.id)).toBe(true);
+ expect((await call(other.patientToken,'GET','/api/p/operations/reminders')).body.jobs.some((j:{id:string})=>j.id===job.id)).toBe(false);
+ const sim=await call(doc,'POST','/api/clinic/operations/reminders/'+job.id+'/simulate',{outcome:'needs_help'});
+ expect(sim.status).toBe(200);
+ const after=await call(doc,'GET','/api/clinic/operations/reminders');
+ expect(after.body.history[0]).toMatchObject({job_id:job.id,attempt:1,outcome:'needs_help',status:'handoff'});
+ expect(after.body.callbacks.some((x:{patient_id:string})=>x.patient_id===owner.id)).toBe(true);
+});

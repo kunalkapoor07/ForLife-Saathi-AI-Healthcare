@@ -3,7 +3,7 @@ import { LANG_NAME, MONTHS, UI_LANGS, ui, type UiLang } from '../../shared/i18n.
 import { TEMPLATES } from '../../shared/templates.ts';
 import { addDays, longDate, parts, weekday } from './lib/dates.ts';
 import { go, Link } from './lib/router.tsx';
-import { currentOrNewDemo } from './lib/session.ts';
+import { openShowcase } from './lib/session.ts';
 import { useAction } from './lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from './ui/common.tsx';
 import { Icon } from './ui/icons.tsx';
@@ -26,10 +26,10 @@ export function DemoLanding() {
   const open = (side: 'clinic' | 'patient') => {
     setWhich(side);
     void act.run(async () => {
-      const d = await currentOrNewDemo();
+      const d = await openShowcase();
       if (side === 'clinic') return go('/clinic');
       const p = d.demoPatients.find((x) => x.language === 'hi') ?? d.demoPatients[0];
-      if (p) go(`/p#t=${p.patientToken}`);
+      if (p) go(`/p?showcase=1#t=${p.patientToken}`);
     });
   };
 

@@ -6,7 +6,7 @@ afterAll(stop);
 const auth='/api/accounts',ws='/api/workspace',ops='/api/clinic/operations';
 const master='A strong unique test password 42';
 const profile=(name:string,phone='+910000000001')=>({username:name,password:master,name:'Fictional test user',email:'',phone,contactPermission:true});
-const clinic={name:'Fictional persistent clinic',phone:'+910000000002',email:'qa@example.invalid',address:'Test address',hours:'9–5',registrationNumber:'TEST'};
+const clinic={name:'Fictional persistent clinic',phone:'+910000000002',email:'',address:'Test address',hours:'9–5',registrationNumber:'TEST'};
 const patient={name:'Fictional patient',age:74,language:'hi',livesWith:'family',about:'Synthetic only',textSize:'large',phone:'+910000000003',contactPermission:true};
 const headers=()=>({'x-forwarded-for':randomUUID()});
 it('supports persistent admin, role-bound staff and patient signup, recovery, contact permission and isolation',async()=>{
@@ -23,6 +23,8 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  const signIn=await call(null,'POST',auth+'/login',{username:username.toUpperCase(),password:master},headers());
  expect(signIn.status).toBe(200);
  expect((await call(admin,'GET',auth+'/me')).body.phoneVerified).toBe(false);
+ expect((await call(admin,'PATCH',auth+'/me',{name:'Fictional clinic owner',email:'owner@example.invalid'})).status).toBe(200);
+ expect((await call(admin,'GET',auth+'/me')).body.email).toBe('owner@example.invalid');
  const directory=await call(admin,'GET',ws+'/clinics');
  expect(directory.body.persistent).toBe(true);
  expect(directory.body.clinics[0].phone).toBe(clinic.phone);

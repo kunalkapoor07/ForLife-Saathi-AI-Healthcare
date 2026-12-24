@@ -15,7 +15,7 @@ export interface PhoneAnswerBody {
   via?: 'phone' | 'in_person';
 }
 
-export const startDemo = () => call<DemoStart>('POST', '/api/demo/start', undefined, {});
+export const startDemo = (showcase=false) => call<DemoStart>('POST', '/api/demo/start', undefined, {showcase});
 
 export function clinicApi(token: string) {
   const c = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api${path}`, token, body);

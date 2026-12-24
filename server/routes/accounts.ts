@@ -22,7 +22,7 @@ const user=z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_.-]{2,39}$/,'
 const pass=z.string().min(12,'Use at least 12 characters.').max(128);
 const tokenSchema=z.string().regex(/^[\w-]{43}$/);
 export const phoneSchema=z.string().trim().transform(v=>v.replace(/[\s()-]/g,'')).transform(v=>/^\d{10}$/.test(v)?'+91'+v:v).refine(v=>/^\+[1-9]\d{7,14}$/.test(v),'Use a valid international phone format, e.g. +91 followed by 10 digits.');
-export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.email().max(254),address:z.string().trim().max(300),hours:z.string().trim().max(120),registrationNumber:z.string().trim().max(100)});
+export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),address:z.string().trim().max(300),hours:z.string().trim().max(120),registrationNumber:z.string().trim().max(100)});
 const identityForm=z.strictObject({username:user,password:pass,name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)});
 type Account={id:string;sandbox_id:string;clinic_id:string|null;staff_id:string|null;patient_id:string|null;role:'admin'|'doctor'|'coordinator'|'patient';username:string;password_hash:string;name:string;email:string;phone:string;phone_verified_at:Date|null;disabled_at:Date|null};
 const bearer=(authorization:string|undefined)=>/^Bearer ([\w-]{43})$/.exec(authorization??'')?.[1];
@@ -155,7 +155,18 @@ export function accountRoutes({pool,config}:Services){
   });
   app.get('/me',async c=>{
     const a=await accountSession(pool,c.req.header('authorization'));
-    return c.json({name:a.name,username:a.username,role:a.role,phone:a.phone,phoneVerified:!!a.phone_verified_at,verificationAvailable:!!provider()});
+    return c.json({name:a.name,email:a.email,username:a.username,role:a.role,phone:a.phone,phoneVerified:!!a.phone_verified_at,verificationAvailable:!!provider()});
+  });
+  app.patch('/me',async c=>{
+    const a=await accountSession(pool,c.req.header('authorization'));
+    const b=await readBody(c,z.strictObject({name:zTitle,email:z.union([z.email().max(254),z.literal('')])}));
+    await withTx(pool,async tx=>{
+      await tx.query('update accounts set name=$2,email=$3 where id=$1',[a.id,b.name,b.email]);
+      if(a.staff_id) await tx.query('update staff set name=$2 where id=$1',[a.staff_id,b.name]);
+      if(a.role==='admin') await tx.query('update staff set name=$2 where id in (select staff_id from admin_clinic_staff where account_id=$1)',[a.id,b.name]);
+      await identityAudit(tx,a.sandbox_id,a.id,'account.profile_updated');
+    });
+    return c.json({ok:true});
   });
   app.post('/logout',async c=>{
     await readBody(c,z.strictObject({}));

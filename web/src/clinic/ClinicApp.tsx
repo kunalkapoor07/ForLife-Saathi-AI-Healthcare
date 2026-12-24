@@ -19,6 +19,7 @@ import { PhoneCall } from './PhoneCall.tsx';
 import { Patients } from './Patients.tsx';
 import { ReportPage } from './ReportPage.tsx';
 import { Switches } from './Switches.tsx';
+import { AccountProfile } from './AccountProfile.tsx';
 import { PhoneVerification } from './PhoneVerification.tsx';
 import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
@@ -78,14 +79,14 @@ function Shell() {
     setMessage(`Demo clock is now ${longDate(r.today)}.`);
   });
 
-  const adminToken=sessionStorage.getItem(ADMIN_KEY);
+  const adminToken=demo.persistent?sessionStorage.getItem(ADMIN_KEY):null;
   const logout=()=>{void (async()=>{if(demo.authenticated) await call('POST',demo.persistent?'/api/accounts/logout':'/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{});if(demo.persistent&&adminToken)await call('POST','/api/accounts/logout',adminToken,{}).catch(()=>{});sessionStorage.removeItem(ADMIN_KEY);endDemo();go(demo.authenticated?'/login':'/clinic');})();};
   const parts = path.split('/').slice(2);
   const page = () => {
     if (!parts[0]) return <Today />;
     if (parts[0] === 'appointments') return <Appointments />;
     if (parts[0] === 'notifications') return <Notifications />;
-    if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<PhoneVerification token={demo.sessions[role]}/>}</section><Switches/></>;
+    if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}</section><Switches/></>;
 
     if (parts[0] === 'reminders') return <Reminders />;
     if (parts[0] === 'numbers') return <Numbers />;
@@ -114,7 +115,7 @@ function Shell() {
         <div className="min-w-0">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-7">
             <div className="min-w-0"><p className="m-0 font-bold truncate">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div>
-            <div className="flex flex-wrap items-center gap-2"><Link className="btn" to="/clinic/notifications"><Icon name="bell"/> Notifications</Link>
+            <div className="flex flex-wrap items-center gap-2">{!demo.authenticated&&demo.demoPatients[0]&&<Link className="btn btn-plain" to={`/p?showcase=1#t=${(demo.demoPatients.find(p=>p.language==='en')??demo.demoPatients[0]).patientToken}`}><Icon name="people"/> Patient demo</Link>}<Link className="btn" to="/clinic/notifications"><Icon name="bell"/> Notifications</Link>
             {!demo.authenticated&&<div role="group" aria-label="Demo: who are you?" className="flex overflow-hidden rounded-lg border border-pen">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} className={`min-h-11 px-2 font-medium ${role===r?'bg-pen text-white':'bg-white text-pen'}`} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>}</div>
           </header>
           {me.data&&!demo.persistent&&<div role="group" aria-label="Demo clock" className="flex flex-wrap items-center justify-end gap-2 px-4 pt-3 text-sm md:px-7"><span>Demo clock: <strong>{longDate(me.data.today)}</strong></span><button className="btn" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button></div>}

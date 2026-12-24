@@ -50,6 +50,9 @@ it('isolates clinics, registers patients, queues consented reminders, retries an
  await call(current,'POST',patientOps+'/callback',{});
  const after=await call(doctor,'GET',ops+'/reminders');
  expect(after.body.jobs[0].attempts).toBe(2);
+ expect(after.body.history.map((h:{outcome:string})=>h.outcome)).toEqual(['needs_help','no_answer']);
+ expect((await call(current,'GET',patientOps+'/reminders')).body.jobs[0].status).toBe('handoff');
+ expect((await call(other,'GET',ops+'/reminders')).body.history).toEqual([]);
  expect(after.body.callbacks).toHaveLength(1);
  expect((await call(doctor,'POST',ops+'/callbacks/'+after.body.callbacks[0].id+'/resolve',{})).status).toBe(200);
  expect((await call(current,'PUT',patientOps+'/preferences',{consent:false,window:'evening'})).status).toBe(200);
