@@ -135,3 +135,16 @@
   html, body { background: #fff !important; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* Primary application surfaces — calm, bright, and spacious. */
+.hero-clean { background: #edf5fc; }
+.hero-visual { aspect-ratio: 4/3; min-height: 220px; }
+.clinic-shell { background: #f5f7fb; }
+.clinic-nav a { display:flex; align-items:center; gap:12px; padding:13px 14px; min-height:44px; border-radius:10px; text-decoration:none; color:var(--color-soft); font-weight:550; }
+.clinic-nav a:hover { background:var(--color-paper); color:var(--color-pen); }
+.clinic-nav a[aria-current='page'] { background:var(--color-wash); color:var(--color-pen-deep); font-weight:700; }
+.clinic-stat { border:1px solid var(--color-line); border-radius:14px; background:white; padding:17px; min-width:0; }
+.patient-action { display:flex; min-height:120px; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px; border:2px solid var(--color-line); background:white; padding:14px; border-radius:16px; text-align:left; text-decoration:none; font-weight:650; color:var(--color-ink); }
+.patient-action:hover { background:var(--color-wash); border-color:var(--color-pen); }
+.patient-action.primary { color:white; border-color:var(--color-pen); background:var(--color-pen); }
+.patient-action.primary:hover { background:var(--color-pen-deep); }

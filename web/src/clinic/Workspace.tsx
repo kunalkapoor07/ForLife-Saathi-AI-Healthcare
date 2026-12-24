@@ -57,7 +57,7 @@ export function Workspace(){
           <label>Staff name<input className="field" required maxLength={120} value={staff} onChange={e=>setStaff(e.target.value)}/></label>
           <label>Role<select className="field" value={role} onChange={e=>setRole(e.target.value as typeof role)}><option value="coordinator">Coordinator</option><option value="doctor">Doctor</option></select></label>
           <button className="btn btn-pen mt-3" disabled={action.busy||!clinic}>Generate {persistent?'invitation':'staff code'}</button>
-          {invite&&<div className="mt-3"><label>Private staff {persistent?'invitation code':'sign-in code'}<input className="field" readOnly value={invite} onFocus={e=>e.target.select()}/></label><p>{persistent?'Single-use invitation valid for seven days.':'Share securely with that staff member only.'}</p><Link to={persistent?'/signup':'/demo-login'}>{persistent?'Open account registration':'Open demo staff sign in'}</Link></div>}
+          {invite&&<div className="mt-3"><label>Private staff {persistent?'invitation code':'sign-in code'}<input className="field" readOnly value={invite} onFocus={e=>e.target.select()}/></label><p>{persistent?'Single-use invitation valid for seven days.':'Share securely with that staff member only.'}</p><Link to={persistent?'/signup?role=clinic&invite=1':'/demo-login'}>{persistent?'Open account registration':'Open demo staff sign in'}</Link></div>}
         </form>
       </section>
       <h2>Clinics</h2>

@@ -427,3 +427,19 @@ do $$ begin
   alter table patients add constraint patient_assigned_doctor_clinic foreign key(assigned_doctor_id,clinic_id) references staff(id,clinic_id);
  end if;
 end $$;
+
+-- Clinic-scheduled appointments are separate from doctor-approved care tasks.
+create table if not exists appointments (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  patient_id uuid not null,
+  day date not null,
+  slot time(0) not null,
+  purpose text not null check (purpose in ('follow_up','consultation','report_review','other')),
+  status text not null default 'booked' check (status in ('booked','completed','cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key(patient_id,clinic_id) references patients(id,clinic_id) on delete cascade
+);
+create index if not exists appointment_clinic_day_idx on appointments(clinic_id,day,slot);
+create unique index if not exists appointment_patient_slot_unique on appointments(patient_id,day,slot) where status='booked';

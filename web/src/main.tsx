@@ -4,6 +4,7 @@ import { AccountPages } from './clinic/AccountPages.tsx';
 import { Workspace } from './clinic/Workspace.tsx';
 import { About } from './About.tsx';
 import { ClinicApp } from './clinic/ClinicApp.tsx';
+import { DemoLanding } from './DemoLanding.tsx';
 import { Landing } from './Landing.tsx';
 import { Link, usePath } from './lib/router.tsx';
 import { PatientApp } from './patient/PatientApp.tsx';
@@ -13,6 +14,7 @@ import './styles.css';
 function App() {
   const path = usePath();
   if (path === '/') return <Landing />;
+  if (path === '/demo') return <DemoLanding />;
   if (path === '/admin' || path === '/demo-login') return <Workspace key={path}/>;
   if (path === '/login' || path === '/signup' || path === '/recover') return <AccountPages key={path}/>;
   if (path === '/about') return <About />;

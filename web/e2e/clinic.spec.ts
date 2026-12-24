@@ -87,6 +87,6 @@ test('moving the demo clock makes tasks late and fills the numbers', async ({ pa
   await page.getByRole('button', { name: '+7 days' }).click();
   await expect(page.getByText(/Demo clock is now/)).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Late \(/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Numbers' }).click();
+  await page.getByRole('link', { name: 'Reports' }).click();
   await expect(page.getByText('Known outcome', { exact: true })).toBeVisible();
 });

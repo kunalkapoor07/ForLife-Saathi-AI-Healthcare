@@ -12,6 +12,11 @@ import { clientIpHash, takeToken } from '../rateLimit.ts';
 import { idParam, readBody, zDate, zLang, zTitle, zUuid } from '../validate.ts';
 const code = z.string().regex(/^[\w-]{43}$/);
 const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge']),phone:phoneSchema.optional(),contactPermission:z.boolean().optional(),birthDate:zDate.nullable().optional(),gender:z.enum(['','female','male','other','prefer_not_to_say']).optional(),address:z.string().trim().max(300).optional(),emergencyName:z.string().trim().max(120).optional(),emergencyPhone:z.union([phoneSchema,z.literal('')]).optional(),assignedDoctorId:zUuid.nullable().optional()});
+const appointmentPurpose=z.enum(['follow_up','consultation','report_review','other']);
+const appointmentTime=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/,'Use a valid HH:MM time.');
+const appointmentCreate=z.strictObject({patientId:zUuid,day:zDate,slot:appointmentTime,purpose:appointmentPurpose});
+const appointmentUpdate=z.union([z.strictObject({day:zDate,slot:appointmentTime,purpose:appointmentPurpose}),z.strictObject({status:z.enum(['completed','cancelled'])})]);
+const appointmentFields=`a.id,a.patient_id as "patientId",a.day::text as day,to_char(a.slot,'HH24:MI') as slot,a.purpose,a.status`;
 const preferences = z.strictObject({consent:z.boolean(), window:z.enum(['morning','afternoon','evening'])});
 type PatientForm=z.infer<typeof patientForm>;
 async function putPatientDetails(db:Db,clinicId:string,patientId:string,b:PatientForm){
@@ -141,6 +146,41 @@ export async function schedule(db:Db,clinicId:string,today:string) {
 
 export function operationsRoutes({pool}:Services) {
   const app=new Hono<AppEnv>();
+  app.get('/appointments',async c=>{
+    const s=staffOf(c.get('session'));
+    return c.json({appointments:await many(pool,`select ${appointmentFields},p.name as "patientName" from appointments a join patients p on p.id=a.patient_id and p.clinic_id=a.clinic_id where a.clinic_id=$1 and not p.archived order by a.day,a.slot,a.id`,[s.clinicId])});
+  });
+  app.post('/appointments',async c=>{
+    const s=staffOf(c.get('session')),b=await readBody(c,appointmentCreate);
+    if(b.day<s.today) throw new AppError('bad_request','Choose today or a future date.');
+    return c.json(await withTx(pool,async tx=>{
+      await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
+      if(!await one(tx,'select id from patients where id=$1 and clinic_id=$2 and not archived for update',[b.patientId,s.clinicId])) throw notFound('Patient');
+      const total=await one<{n:number}>(tx,'select count(*)::int as n from appointments where clinic_id=$1',[s.clinicId]);
+      if(total!.n>=2000) throw new AppError('rate_limited','Maximum 2,000 appointments per prototype clinic.');
+      const a=await one<{id:string}>(tx,'insert into appointments(clinic_id,patient_id,day,slot,purpose) values($1,$2,$3,$4,$5) on conflict do nothing returning id',[s.clinicId,b.patientId,b.day,b.slot,b.purpose]);
+      if(!a) throw new AppError('conflict','This patient already has an appointment at that time.');
+      await audit(tx,s,'appointment.booked',{patientId:b.patientId});
+      return a;
+    }),201);
+  });
+  app.patch('/appointments/:id',async c=>{
+    const s=staffOf(c.get('session')),id=idParam(c),b=await readBody(c,appointmentUpdate);
+    await withTx(pool,async tx=>{
+      await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
+      const a=await one<{patient_id:string;status:string}>(tx,'select a.patient_id,a.status from appointments a join patients p on p.id=a.patient_id and p.clinic_id=a.clinic_id where a.id=$1 and a.clinic_id=$2 and not p.archived for update of a',[id,s.clinicId]);
+      if(!a) throw notFound('Appointment');
+      if(a.status!=='booked') throw new AppError('conflict','Only booked appointments can be changed.');
+      if('status' in b) await tx.query('update appointments set status=$3,updated_at=now() where id=$1 and clinic_id=$2',[id,s.clinicId,b.status]);
+      else{
+        if(b.day<s.today) throw new AppError('bad_request','Choose today or a future date.');
+        if(await one(tx,"select id from appointments where patient_id=$1 and day=$2 and slot=$3 and status='booked' and id<>$4",[a.patient_id,b.day,b.slot,id])) throw new AppError('conflict','This patient already has an appointment at that time.');
+        await tx.query('update appointments set day=$3,slot=$4,purpose=$5,updated_at=now() where id=$1 and clinic_id=$2',[id,s.clinicId,b.day,b.slot,b.purpose]);
+      }
+      await audit(tx,s,'appointment.'+('status' in b?b.status:'rescheduled'),{patientId:a.patient_id});
+    });
+    return c.json({ok:true});
+  });
   app.get('/doctors',async c=>{const s=staffOf(c.get('session'));return c.json({doctors:await many(pool,"select st.id,st.name from staff st where st.clinic_id=$1 and st.role='doctor' and not exists(select 1 from accounts a where a.staff_id=st.id and a.disabled_at is not null) order by st.name",[s.clinicId])});});
   app.post('/patients',async c=>{
     const s=staffOf(c.get('session')), b=await readBody(c,patientForm);
@@ -191,6 +231,7 @@ export function operationsRoutes({pool}:Services) {
       if(!await one(tx,'update patients set archived=true,reminder_consent=false where id=$1 and clinic_id=$2 returning id',[id,s.clinicId])) throw notFound('Patient');
       await tx.query('update sessions set revoked_at=now() where patient_id=$1 and clinic_id=$2 and revoked_at is null',[id,s.clinicId]);
       await tx.query('update accounts set disabled_at=now() where patient_id=$1 and disabled_at is null',[id]);
+      await tx.query("update appointments set status='cancelled',updated_at=now() where patient_id=$1 and clinic_id=$2 and status='booked'",[id,s.clinicId]);
       await tx.query('update account_invites set used_at=now() where patient_id=$1 and used_at is null',[id]);
       await audit(tx,s,'patient.archived',{patientId:id});
       await tx.query("update reminder_jobs set status='cancelled' where patient_id=$1 and clinic_id=$2 and status in ('queued','ready')",[id,s.clinicId]);
@@ -246,6 +287,10 @@ export function operationsRoutes({pool}:Services) {
 }
 export function patientOperationsRoutes({pool}:Services) {
   const app=new Hono<AppEnv>();
+  app.get('/appointments',async c=>{
+    const s=homeOf(c.get('session'));
+    return c.json({appointments:await many(pool,`select ${appointmentFields} from appointments a where a.clinic_id=$1 and a.patient_id=$2 order by a.day,a.slot,a.id`,[s.clinicId,s.patientId])});
+  });
   app.get('/preferences',async c=>{
     const s=homeOf(c.get('session'));
     return c.json(await one(pool,'select reminder_consent as consent,reminder_window as window from patients where id=$1 and clinic_id=$2',[s.patientId,s.clinicId]));

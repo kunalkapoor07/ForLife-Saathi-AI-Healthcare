@@ -14,7 +14,7 @@ export function speakable(task: PatientTask, prepareLabel: string) {
   return [task.title, task.what, task.why, task.dueText, ...(task.prepare.length ? [prepareLabel, ...task.prepare] : [])].filter(Boolean).map(end).join(' ');
 }
 
-export function Home({ ctx, notice, setNotice, open }: { ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
+export function Home({ ctx, notice, setNotice, open, compact = false }: { compact?: boolean; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
   const { home, t, lang, api, reload } = ctx;
   const [picked, setPicked] = useState<string | null>(null);
   const [flow, setFlow] = useState<Flow | null>(null);
@@ -139,8 +139,8 @@ export function Home({ ctx, notice, setNotice, open }: { ctx: PatientCtx; notice
         </List>
       )}
 
-      {!caregiver && <PatientTools ctx={ctx} />}
-      {!caregiver && (
+      {!caregiver && !compact && <PatientTools ctx={ctx} />}
+      {!caregiver && !compact && (
         <nav aria-label={t('allTasks')} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3">
           <Row icon="file" onClick={() => open('reports')} count={home.reports.length}>{t('reports')}</Row>
           <Row icon="people" onClick={() => open('family')}>{t('familyTitle')}</Row>

@@ -633,3 +633,14 @@ export interface Health {
   version: string;
   llm: boolean;
 }
+
+export type AppointmentPurpose = 'follow_up' | 'consultation' | 'report_review' | 'other';
+export interface Appointment {
+  id: string;
+  patientId: string;
+  patientName?: string;
+  day: IsoDate;
+  slot: string;
+  purpose: AppointmentPurpose;
+  status: 'booked' | 'completed' | 'cancelled';
+}

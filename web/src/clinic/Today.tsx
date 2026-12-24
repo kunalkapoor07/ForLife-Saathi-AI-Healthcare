@@ -37,13 +37,16 @@ export function Today() {
   const { api, tick, role, say } = useClinic();
   const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick]);
   const [open, setOpen] = useState<Open | null>(null);
+  const people=useLoad(()=>api.patients(),[api,tick]);
+  const appointments=useLoad(()=>api.appointments(),[api,tick]);
+  const [filter,setFilter]=useState<'all'|'urgent'|'help'|'late'|'assistance'>('all');
   const [whose, setWhose] = useState<'all' | StaffRole>('all');
   const act = useAction();
 
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <p role="status">Loading today’s list…</p>;
 
   const done = (m: string) => { setOpen(null); say(m); void reload(); };
-  const items = data.items.filter((i) => whose === 'all' || i.assignee === whose);
+  const items = data.items.filter((i) => (whose === 'all' || i.assignee === whose)&&(filter==='all'||groupOf(i)===filter||(filter==='assistance'&&['urgent','help'].includes(groupOf(i)))));
   const now = items.filter((i) => !['soon', 'wait'].includes(groupOf(i))).length;
   const urgent = items.filter((i) => groupOf(i) === 'urgent').length;
 
@@ -76,13 +79,21 @@ export function Today() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="m-0 text-3xl">{weekday(data.today)}, {longDate(data.today)}</h1>
+          <h1 className="m-0 text-3xl">Overview</h1><p className="mt-1 mb-0 text-soft">{weekday(data.today)}, {longDate(data.today)}</p>
           <p className="mt-1 mb-0 text-lg">
             {now === 0 ? 'Nothing needs you right now.' : `${now} ${now === 1 ? 'thing needs' : 'things need'} someone today.`}
             {urgent > 0 && <strong className="text-alarm"> {urgent} urgent. Start there.</strong>}
           </p>
         </div>
-        <label className="flex items-center gap-2 font-semibold">Show
+        <Link to="/clinic/patients?add=1" className="btn btn-pen"><Icon name="plus"/> Add patient</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-3 my-6 lg:grid-cols-4">
+        <Link to="/clinic/patients" className="clinic-stat no-underline text-ink"><Icon name="people" size={24}/><p className="mb-1 text-sm text-soft">Total patients</p><strong className="text-3xl">{people.data?.length??'—'}</strong></Link>
+        <Link to="/clinic/appointments" className="clinic-stat no-underline text-ink"><Icon name="calendar" size={24}/><p className="mb-1 text-sm text-soft">Appointments today</p><strong className="text-3xl">{appointments.data?appointments.data.appointments.filter(a=>a.day===data.today&&a.status==='booked').length:'—'}</strong></Link>
+        <div className="clinic-stat"><Icon name="list" size={24}/><p className="mb-1 text-sm text-soft">Pending follow-ups</p><strong className="text-3xl">{data.items.length}</strong></div>
+        <button className="clinic-stat text-left" aria-pressed={filter==='assistance'} onClick={()=>setFilter(filter==='assistance'?'all':'assistance')}><Icon name="help" size={24}/><p className="mb-1 text-sm text-soft">Needs assistance</p><strong className="text-3xl">{data.counts.help+data.counts.urgent}</strong></button>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="m-0 text-xl">Follow-ups</h2><label className="flex items-center gap-2">Filter<select className="field w-auto" value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">All</option><option value="urgent">Urgent</option><option value="help">Needs help</option><option value="assistance">All assistance</option><option value="late">Overdue</option></select></label><label className="flex items-center gap-2 font-semibold">Show
           <select className="field w-auto font-normal" value={whose} onChange={(e) => setWhose(e.target.value as 'all' | StaffRole)}>
             <option value="all">everyone’s list</option>
             <option value="doctor">doctor’s list</option>

@@ -108,7 +108,7 @@ export function accountRoutes({pool,config}:Services){
     }),201);
   });
   app.post('/register-invite',async c=>{
-    const b=await readBody(c,z.strictObject({invite:tokenSchema,identity:identityForm}));
+    const b=await readBody(c,z.strictObject({invite:tokenSchema,identity:identityForm,audience:z.enum(['clinic','patient']).optional()}));
     await limit('identity-enroll:'+clientIpHash(c,config.secret),10,3600);
     const hashed=await passwordHash(b.identity.password),recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
@@ -118,6 +118,7 @@ export function accountRoutes({pool,config}:Services){
       if(!i||i.archived) throw new AppError('unauthorized','Invitation is invalid or expired.');
       if(i.patient_id&&i.patient_phone!==b.identity.phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
       const role=i.patient_id?'patient':i.staff_role;
+      if(b.audience&&((b.audience==='patient')!==(role==='patient'))) throw new AppError('bad_request','This invitation belongs to a different account type.');
       const a=await one<Account>(tx,`insert into accounts(sandbox_id,clinic_id,staff_id,patient_id,role,username,password_hash,recovery_hash,name,email,phone)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict do nothing returning *`,[i.sandbox_id,i.clinic_id,i.staff_id,i.patient_id,role,b.identity.username,hashed,hashToken(recoveryCode),b.identity.name,b.identity.email,b.identity.phone]);
       if(!a) throw new AppError('conflict','Username unavailable or invitation already used.');

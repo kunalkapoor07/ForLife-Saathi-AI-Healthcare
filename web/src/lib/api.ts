@@ -1,3 +1,4 @@
+import type { Appointment, AppointmentPurpose } from '../../../shared/types.ts';
 import type {
   ApproveResult, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
@@ -21,6 +22,9 @@ export function clinicApi(token: string) {
   return {
     me: () => c<Me>('GET', '/me'),
     worklist: () => c<Worklist>('GET', '/clinic/worklist'),
+    appointments: () => c<{appointments:Appointment[]}>('GET','/clinic/operations/appointments'),
+    bookAppointment:(body:{patientId:string;day:string;slot:string;purpose:AppointmentPurpose})=>c<{id:string}>('POST','/clinic/operations/appointments',body),
+    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose}|{status:'completed'|'cancelled'})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
     patients: async () => {
       const r = await c<PatientSummary[] | { patients: PatientSummary[] }>('GET', '/clinic/patients');
       return Array.isArray(r) ? r : r.patients;
@@ -50,6 +54,7 @@ export type ClinicApi = ReturnType<typeof clinicApi>;
 export function patientApi(token: string) {
   const c = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api/p${path}`, token, body);
   return {
+    appointments: () => c<{appointments:Appointment[]}>('GET','/operations/appointments'),
     home: (lang?: Lang) => c<PatientHome>('GET', `/home${lang ? `?lang=${lang}` : ''}`),
     prefs: (p: { language?: Lang; textSize?: TextSize }) => c<{ language: Lang; textSize: TextSize }>('PATCH', '/prefs', p),
     move: (taskId: string, to: PatientMove, helpReason?: HelpReason, note?: string) =>
