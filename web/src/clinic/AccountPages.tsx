@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { clinicPasswordRules, usernameHint, usernamePattern } from '../../../shared/signup.ts';
+import { indiaDialCode } from '../../../shared/patientPhone.ts';
 import { call } from '../lib/http.ts';
 import { Link,usePath,go } from '../lib/router.tsx';
 import { finishLogin,type LoginResult } from '../lib/account.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { ErrorNote,PrototypeLabel,Wordmark } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { PatientPhoneField } from './PatientPhoneField.tsx';
 
 export type ClinicInput={name:string;phone:string;email:string;address:string;hours:string;registrationNumber:string};
 export const emptyClinic:ClinicInput={name:'',phone:'',email:'',address:'',hours:'',registrationNumber:''};
@@ -34,6 +36,7 @@ export function AccountPages(){
  const patientInvite=linkInvite&&/^[\w-]{43}$/.test(linkInvite)?linkInvite:null;
  const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const [name,setName]=useState(''),[phone,setPhone]=useState('');
+ const [patientPhone,setPatientPhone]=useState(indiaDialCode);
  const [invite,setInvite]=useState(''),[permission,setPermission]=useState(false);
  const [recovery,setRecovery]=useState(''),[result,setResult]=useState<LoginResult|null>(null),[newCode,setNewCode]=useState('');
  const [show,setShow]=useState(false),[localError,setLocalError]=useState('');
@@ -51,7 +54,7 @@ export function AccountPages(){
      setSubmitted(true);
      if(creatingClinic&&(!validUsername||!validPassword)) return;
      const r=joining
-       ? await call<LoginResult>('POST','/api/accounts/register-invite',undefined,{identity:{username,password,name,phone,email:'',contactPermission:permission},invite:patientInvite??invite.trim(),audience:kind})
+       ? await call<LoginResult>('POST','/api/accounts/register-invite',undefined,{identity:{username,password,name,phone:kind==='patient'?patientPhone:phone,email:'',contactPermission:permission},invite:patientInvite??invite.trim(),audience:kind})
        : await call<LoginResult>('POST','/api/accounts/register-clinic',undefined,{username,password});
      if(patientInvite) window.history.replaceState(window.history.state,'',location.pathname+location.search);
      setResult(r);setNewCode(r.recoveryCode!);
@@ -68,7 +71,9 @@ export function AccountPages(){
  {patientInvite
    ? <p className="mb-3 text-soft">Use the mobile number your clinic registered for you.</p>
    : <label className="block mb-3">Clinic invitation code<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">Use the code and mobile number supplied by your clinic.</span></label>}
- <div className="grid gap-3 sm:grid-cols-2"><label>Full name<input className="field" required autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>Mobile number<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>
+ <div className="grid gap-3 sm:grid-cols-2"><label>Full name<input className="field" required autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label>{kind==='patient'
+   ? <PatientPhoneField label="Mobile number" value={patientPhone} onChange={setPatientPhone}/>
+   : <label>Mobile number<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label>}</div>
  </>}</>}
  {!signup&&!recover&&<p className="text-soft">Use your account to open your clinic or patient dashboard.</p>}
  <div className="grid gap-3 mt-3"><div><label>Username<input className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!usernameError||undefined} aria-describedby={creatingClinic?'signup-username-hint':undefined} value={username} onChange={e=>{setUsername(e.target.value);action.clear();}}/></label>

@@ -57,15 +57,22 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  expect((await call(coordinator,'POST','/api/clinic/demo/advance',{days:1})).status).toBe(400);
  expect((await call(coordinator,'POST',ops+'/patients',{...patient,contactPermission:false})).status).toBe(403);
  expect((await call(coordinator,'POST',ops+'/patients',{...patient,phone:'invalid'})).status).toBe(400);
- const p=await call(coordinator,'POST',ops+'/patients',{...patient,birthDate:'1952-01-01',gender:'female',address:'Fictional address',emergencyName:'Fictional caregiver',emergencyPhone:'+910000000004'});
+ for(const phone of ['+91000000001','+9100000000001']){
+   const invalid=await call(coordinator,'POST',ops+'/patients',{...patient,phone});
+   expect(invalid.status).toBe(400);
+   expect(invalid.body.error.message).toContain('Enter 10 digits after +91.');
+ }
+ const p=await call(coordinator,'POST',ops+'/patients',{...patient,phone:patient.phone.slice(3),birthDate:'1952-01-01',gender:'female',address:'Fictional address',emergencyName:'Fictional caregiver',emergencyPhone:'+910000000004'});
  expect(p.status,JSON.stringify(p.body)).toBe(201);
  expect(p.body.patientLink).toBeUndefined();
  const patientName='patient_'+randomUUID().slice(0,8);
  expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,'+910000000099')},headers())).status).toBe(400);
  expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone),audience:'clinic'},headers())).status).toBe(400);
- const enrol=await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone),audience:'patient'},headers());
+ expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,'+91000000001'),audience:'patient'},headers())).status).toBe(400);
+ const enrol=await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone.slice(3)),audience:'patient'},headers());
  expect(enrol.status,JSON.stringify(enrol.body)).toBe(201);
  expect(enrol.body.role).toBe('patient');
+ expect((await call(enrol.body.token,'GET',auth+'/me')).body.phone).toBe(patient.phone);
  expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile('unused_'+randomUUID().slice(0,8),patient.phone)},headers())).status).toBe(401);
  expect((await call(enrol.body.token,'GET','/api/p/home')).status).toBe(200);
  expect((await call(enrol.body.token,'GET',ws+'/clinics')).status).toBe(401);

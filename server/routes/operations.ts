@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { adminWorkspace, clinicForm, identityAudit, issueInvite, phoneSchema } from './accounts.ts';
+import { adminWorkspace, clinicForm, identityAudit, issueInvite, patientPhoneSchema, phoneSchema } from './accounts.ts';
 import { audit } from '../audit.ts';
 import { timingSafeEqual } from 'node:crypto';
 import * as z from 'zod';
@@ -11,7 +11,7 @@ import { AppError, notFound } from '../errors.ts';
 import { clientIpHash, takeToken } from '../rateLimit.ts';
 import { idParam, readBody, zDate, zLang, zTitle, zUuid } from '../validate.ts';
 const code = z.string().regex(/^[\w-]{43}$/);
-const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge']),phone:phoneSchema.optional(),contactPermission:z.boolean().optional(),birthDate:zDate.nullable().optional(),gender:z.enum(['','female','male','other','prefer_not_to_say']).optional(),address:z.string().trim().max(300).optional(),emergencyName:z.string().trim().max(120).optional(),emergencyPhone:z.union([phoneSchema,z.literal('')]).optional(),assignedDoctorId:zUuid.nullable().optional()});
+const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge']),phone:patientPhoneSchema.optional(),contactPermission:z.boolean().optional(),birthDate:zDate.nullable().optional(),gender:z.enum(['','female','male','other','prefer_not_to_say']).optional(),address:z.string().trim().max(300).optional(),emergencyName:z.string().trim().max(120).optional(),emergencyPhone:z.union([phoneSchema,z.literal('')]).optional(),assignedDoctorId:zUuid.nullable().optional()});
 const appointmentPurpose=z.enum(['follow_up','consultation','report_review','other']);
 const appointmentTime=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/,'Use a valid HH:MM time.');
 const appointmentCreate=z.strictObject({patientId:zUuid,day:zDate,slot:appointmentTime,purpose:appointmentPurpose});

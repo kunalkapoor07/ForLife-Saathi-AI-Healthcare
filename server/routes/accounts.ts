@@ -6,8 +6,9 @@ import { createSession, hashToken, newToken } from '../auth.ts';
 import { many, one, withTx, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clientIpHash, takeToken } from '../rateLimit.ts';
-import { idParam, readBody, zTitle, zUuid } from '../validate.ts';
+import { check, idParam, readBody, zTitle, zUuid } from '../validate.ts';
 import { clinicPasswordRules, usernameHint, usernamePattern } from '../../shared/signup.ts';
+import { compactPhone, indiaDialCode, indianPhoneHint, patientPhonePattern } from '../../shared/patientPhone.ts';
 
 const keyOptions={N:32768,r:8,p:1,maxmem:64*1024*1024};
 async function passwordHash(password:string,salt=randomBytes(16).toString('hex')){
@@ -23,7 +24,8 @@ const user=z.string().trim().toLowerCase().regex(usernamePattern,usernameHint);
 const pass=z.string().min(12,'Use at least 12 characters.').max(128);
 const clinicPassword=clinicPasswordRules.reduce((schema,rule)=>schema.refine(rule.met,rule.label+'.'),z.string());
 const tokenSchema=z.string().regex(/^[\w-]{43}$/);
-export const phoneSchema=z.string().trim().transform(v=>v.replace(/[\s()-]/g,'')).transform(v=>/^\d{10}$/.test(v)?'+91'+v:v).refine(v=>/^\+[1-9]\d{7,14}$/.test(v),'Use a valid international phone format, e.g. +91 followed by 10 digits.');
+export const phoneSchema=z.string().transform(compactPhone).transform(v=>/^\d{10}$/.test(v)?indiaDialCode+v:v).refine(v=>/^\+[1-9]\d{7,14}$/.test(v),'Use a valid international phone format, e.g. +91 followed by 10 digits.');
+export const patientPhoneSchema=phoneSchema.refine(v=>patientPhonePattern.test(v),indianPhoneHint);
 export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),address:z.string().trim().max(300),hours:z.string().trim().max(120),registrationNumber:z.string().trim().max(100)});
 const identityForm=z.strictObject({username:user,password:pass,name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)});
 const clinicSignup=z.union([
@@ -124,7 +126,7 @@ export function accountRoutes({pool,config}:Services){
         from account_invites i join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id left join staff s on s.id=i.staff_id left join patients p on p.id=i.patient_id
         where i.token_hash=$1 and i.used_at is null and i.expires_at>now() and b.persistent for update of i`,[hashToken(b.invite)]);
       if(!i||i.archived) throw new AppError('unauthorized','Invitation is invalid or expired.');
-      if(i.patient_id&&i.patient_phone!==b.identity.phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
+      if(i.patient_id&&check(patientPhoneSchema,b.identity.phone)!==i.patient_phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
       const role=i.patient_id?'patient':i.staff_role;
       if(b.audience&&((b.audience==='patient')!==(role==='patient'))) throw new AppError('bad_request','This invitation belongs to a different account type.');
       const a=await one<Account>(tx,`insert into accounts(sandbox_id,clinic_id,staff_id,patient_id,role,username,password_hash,recovery_hash,name,email,phone)

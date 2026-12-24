@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { PatientSummary } from '../../../shared/types.ts';
+import { indiaDialCode } from '../../../shared/patientPhone.ts';
 import { call } from '../lib/http.ts';
 import { useAction,useLoad } from '../lib/useLoad.ts';
 import { ErrorNote } from '../ui/common.tsx';
 import { useClinic } from './ctx.tsx';
+import { PatientPhoneField } from './PatientPhoneField.tsx';
 export function PatientRegistration({patient,onSaved,onInvited}:{patient?:PatientSummary;onSaved:()=>void;onInvited?:(id:string,token:string)=>void}){
   const {demo,role}=useClinic(), token=demo.sessions[role], base='/api/clinic/operations/patients';
   const [name,setName]=useState(patient?.name??'');
@@ -13,7 +15,7 @@ export function PatientRegistration({patient,onSaved,onInvited}:{patient?:Patien
   const [textSize,setTextSize]=useState(patient?.textSize??'large');
   const [about,setAbout]=useState(patient?.about??'');
   const [link,setLink]=useState('');
-  const [phone,setPhone]=useState(patient?.phone??'');
+  const [phone,setPhone]=useState(patient?.phone||indiaDialCode);
   const [permission,setPermission]=useState(!!patient);
   const [birthDate,setBirthDate]=useState(patient?.birthDate??'');
   const [gender,setGender]=useState(patient?.gender??'');
@@ -28,13 +30,13 @@ export function PatientRegistration({patient,onSaved,onInvited}:{patient?:Patien
     const d=await call<{id?:string;patientLink?:string;invite?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})});
     setLink(d.patientLink??'');
     if(d.id&&d.invite) onInvited?.(d.id,d.invite);
-    onSaved();if(!patient){setName('');setAbout('');setPhone('');setPermission(false);setBirthDate('');setGender('');setAddress('');setEmergencyName('');setEmergencyPhone('');setAssignedDoctorId('');}
+    onSaved();if(!patient){setName('');setAbout('');setPhone(indiaDialCode);setPermission(false);setBirthDate('');setGender('');setAddress('');setEmergencyName('');setEmergencyPhone('');setAssignedDoctorId('');}
   });}}>
     <h2 className="mt-0">{patient?'Edit fictional patient':'Register fictional patient'}</h2><p>{demo.persistent?'Use fictional care records. Only enter contact details you are authorized to store. Phone verification is completed by the patient after account registration.':'Use made-up information only. No real phone numbers are accepted.'}</p>
     {action.error&&<ErrorNote error={action.error}/>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label>Name<input required maxLength={120} className="field" value={name} onChange={e=>setName(e.target.value)}/></label>
-      {demo.persistent&&<label>Patient phone number<input type="tel" required className="field" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label>}
+      {demo.persistent&&<PatientPhoneField label="Patient phone number" value={phone} onChange={setPhone}/>}
       <label>Age<input type="number" min={18} max={120} required className="field" value={age} onChange={e=>setAge(Number(e.target.value))}/></label>
       <label>Language<select className="field" value={language} onChange={e=>setLanguage(e.target.value as typeof language)}><option value="en">English</option><option value="hi">Hindi</option><option value="kn">Kannada</option></select></label>
       <label>Lives with<select className="field" value={livesWith} onChange={e=>setLivesWith(e.target.value as typeof livesWith)}><option value="alone">Alone</option><option value="spouse">Spouse</option><option value="family">Family</option></select></label>
