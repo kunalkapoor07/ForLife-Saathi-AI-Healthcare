@@ -24,6 +24,9 @@ export function Numbers() {
   const top = Math.max(1, m.funnel[0]?.count ?? 1);
   const used = m.activeDays.filter((d) => d.actions > 0).length;
 
+  const directQuestions = Math.max(0, m.questions.total - m.questions.handedOff);
+  const directPct = m.questions.total ? Math.round(directQuestions / m.questions.total * 100) : null;
+
   return (
     <>
       <h1 className="m-0 text-3xl">Numbers</h1>
@@ -57,6 +60,37 @@ export function Numbers() {
             <Row label="Patient questions" count={`${m.questions.total} asked, ${m.questions.handedOff} to the clinic, ${m.questions.urgent} urgent`} text={m.questions.definition} />
             <Row label="Staff minutes saved" count="Not measured" text={m.staffMinutes.definition} />
       </dl>
+
+
+      <section aria-labelledby="ask-routing-title" className="sheet mt-8 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div><h2 id="ask-routing-title" className="mt-0 mb-1 text-xl">Ask Saathi · answer routing</h2><p className="mt-0 text-soft">Live counts from this synthetic clinic, past 28 days.</p></div>
+          <button className="btn" onClick={() => {
+            const rows = [
+              ['metric', 'value'], ['window_from', m.window.from], ['window_to', m.window.to],
+              ['due_tasks', due], ['confirmed_tasks', confirmed], ['known_outcomes', m.knownOutcome.num],
+              ['questions', m.questions.total], ['no_handoff', directQuestions], ['clinic_follow_up', m.questions.handedOff], ['urgent_flags', m.questions.urgent],
+            ];
+            const blob = new Blob([rows.map((row) => row.join(',')).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = 'saathi-aggregate-demo-metrics.csv'; a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}>Export aggregate CSV</button>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[['Questions', m.questions.total], ['No handoff', directQuestions], ['Clinic follow-up', m.questions.handedOff], ['Urgent flags', m.questions.urgent]].map(([label, value]) =>
+            <div key={label} className="rounded-xl border border-line bg-wash p-3">
+              <p className="m-0 text-sm text-soft">{label}</p><p className="mt-1 mb-0 text-3xl font-bold tabular-nums">{value}</p>
+            </div>)}
+        </div>
+        {directPct === null ? <p>No questions recorded in this period yet.</p> : <div className="mt-4">
+          <p className="flex flex-wrap items-baseline justify-between gap-2"><strong>{directPct}% answered without clinic handoff</strong><span>{100 - directPct}% referred</span></p>
+          <div className="flex h-4 overflow-hidden rounded-full bg-wash" role="img" aria-label={directPct + '% without handoff; ' + (100 - directPct) + '% referred'}>
+            <div style={{ width: directPct + '%', backgroundColor: '#21785c' }} /><div style={{ width: (100 - directPct) + '%', backgroundColor: '#b97715' }} />
+          </div>
+        </div>}
+        <p className="mt-4 mb-0 text-sm text-soft">Urgent flags may also be counted as clinic follow-ups. These are routing counts, not clinical accuracy or recovery outcomes. CSV contains aggregate counts only.</p>
+      </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section className="sheet p-5">
