@@ -1,6 +1,6 @@
 import type { Services } from '../../context.ts';
 import type { LlmConfig } from '../../config.ts';
-import { one } from '../../db.ts';
+import { one, withTx } from '../../db.ts';
 import { log } from '../../log.ts';
 
 /**
@@ -91,7 +91,7 @@ export function buildCall(config: LlmConfig, request: LlmRequest): Call {
 function cost(input: number, output: number): number | null {
   const inPrice = Number(process.env.LLM_PRICE_IN);
   const outPrice = Number(process.env.LLM_PRICE_OUT);
-  if (!process.env.LLM_PRICE_IN || !process.env.LLM_PRICE_OUT || Number.isNaN(inPrice + outPrice)) return null;
+  if (!process.env.LLM_PRICE_IN || !process.env.LLM_PRICE_OUT || !Number.isFinite(inPrice + outPrice) || inPrice < 0 || outPrice < 0) return null;
   return (input * inPrice + output * outPrice) / 1_000_000;
 }
 
@@ -102,15 +102,19 @@ export async function askLlm(services: Services, request: LlmRequest): Promise<u
   if (!config.llm) return null;
   const llm = config.llm;
 
-  // Reserve a place under the daily cap first, so parallel calls cannot pass it.
-  const slot = await one<{ id: string }>(
-    pool,
+  // Serialize reservations across workers; a count + insert alone races.
+  // The cap counts logical requests, including failed ones, not retry attempts.
+  const slot = await withTx(pool, async (tx) => {
+    await one(tx, 'select pg_advisory_xact_lock(734109, 1)', []);
+    return one<{ id: string }>(
+    tx,
     `insert into llm_calls (provider, model, purpose, ok, error_code)
      select $1, $2, $3, false, 'started'
      where (select count(*) from llm_calls where at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') < $4
      returning id`,
     [llm.provider, llm.model, request.purpose, llm.dailyCap],
-  );
+    );
+  });
   if (!slot) {
     log('llm_daily_cap_reached');
     return null;
@@ -123,6 +127,7 @@ export async function askLlm(services: Services, request: LlmRequest): Promise<u
     try {
       const response = await fetch(call.url, {
         method: 'POST',
+        redirect: 'error', // never forward provider credentials to a redirect target
         headers: { 'content-type': 'application/json', ...call.headers },
         body: JSON.stringify(call.body),
         signal: AbortSignal.timeout(llm.timeoutMs),
@@ -130,7 +135,10 @@ export async function askLlm(services: Services, request: LlmRequest): Promise<u
       if (!response.ok) {
         error = `http_${response.status}`;
         await response.body?.cancel();
-        if (RETRYABLE.has(response.status)) continue;
+        if (RETRYABLE.has(response.status) && response.status !== 429 && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          continue;
+        }
         break;
       }
       const { text, input, output } = call.read(await response.json());
