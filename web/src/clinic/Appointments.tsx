@@ -21,7 +21,7 @@ export function Appointments(){
  {open&&<form className="sheet my-5 p-5" onSubmit={e=>{e.preventDefault();void action.run(async()=>{if(editing)await api.updateAppointment(editing.id,{day,slot,purpose});else await api.bookAppointment({patientId:id,day,slot,purpose});setOpen(false);say(editing?'Appointment rescheduled.':'Appointment booked.');await load.reload();});}}>
  <h2 className="mt-0">{editing?'Reschedule appointment':'Book appointment'}</h2>
  <div className="grid gap-3 sm:grid-cols-2">
- <label>Patient<select className="field" required disabled={!!editing} value={id} onChange={e=>setId(e.target.value)}><option value="">Choose patient</option>{patients.data?.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+ <label>Patient<select aria-label="Patient" className="field" required disabled={!!editing} value={id} onChange={e=>setId(e.target.value)}><option value="">Choose patient</option>{patients.data?.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
  <label>Visit type<select className="field" value={purpose} onChange={e=>setPurpose(e.target.value as AppointmentPurpose)}>{Object.entries(PURPOSE).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  <label>Date<input className="field" type="date" required min={me.today} value={day} onChange={e=>setDay(e.target.value)}/></label>
  <label>Time (IST)<input className="field" type="time" required value={slot} onChange={e=>setSlot(e.target.value)}/></label></div>

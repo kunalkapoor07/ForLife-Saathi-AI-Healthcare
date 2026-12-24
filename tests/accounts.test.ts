@@ -42,7 +42,8 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  expect(p.body.patientLink).toBeUndefined();
  const patientName='patient_'+randomUUID().slice(0,8);
  expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,'+910000000099')},headers())).status).toBe(400);
- const enrol=await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone)},headers());
+ expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone),audience:'clinic'},headers())).status).toBe(400);
+ const enrol=await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone),audience:'patient'},headers());
  expect(enrol.status,JSON.stringify(enrol.body)).toBe(201);
  expect(enrol.body.role).toBe('patient');
  expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile('unused_'+randomUUID().slice(0,8),patient.phone)},headers())).status).toBe(401);
@@ -55,7 +56,8 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  expect((await call(enrol.body.token,'GET',auth+'/me')).body.phoneVerified).toBe(false);
  const staff=await call(admin,'POST',ws+'/clinics/'+id+'/staff',{name:'Fictional doctor',role:'doctor'});
  const doctorName='doctor_'+randomUUID().slice(0,8);
- const doc=await call(null,'POST',auth+'/register-invite',{invite:staff.body.code,identity:profile(doctorName)},headers());
+ expect((await call(null,'POST',auth+'/register-invite',{invite:staff.body.code,identity:profile(doctorName),audience:'patient'},headers())).status).toBe(400);
+ const doc=await call(null,'POST',auth+'/register-invite',{invite:staff.body.code,identity:profile(doctorName),audience:'clinic'},headers());
  expect(doc.status,JSON.stringify(doc.body)).toBe(201);
  expect(doc.body.staffSession.sessions.coordinator).toBe('');
  expect((await call(doc.body.token,'GET','/api/me')).body.role).toBe('doctor');

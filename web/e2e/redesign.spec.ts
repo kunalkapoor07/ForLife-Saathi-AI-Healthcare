@@ -24,3 +24,33 @@ test('clinic can book appointment and see it from a patient session',async({page
  const r=await page.request.get('/api/p/operations/appointments',{headers:{Authorization:'Bearer '+demo.demoPatients[0]!.patientToken}});
  expect(r.ok()).toBeTruthy();expect((await r.json()).appointments.length).toBe(1);
 });
+
+test('signed-in patient sees only their personal appointment and care actions',async({page,request})=>{
+ const suffix=Date.now().toString(36),password='Synthetic QA password 42!';
+ const identity={username:'clinic_'+suffix,password,name:'Fictional QA admin',phone:'+910000000001',email:'',contactPermission:true};
+ const created=await request.post('/api/accounts/register-clinic',{data:{identity,clinic:{name:'Fictional QA clinic',phone:'+910000000002',email:'qa@example.invalid',address:'',hours:'',registrationNumber:''}}});
+ expect(created.status()).toBe(201);
+ const admin=(await created.json()).token,auth=(token:string)=>({Authorization:'Bearer '+token});
+ const directory=await request.get('/api/workspace/clinics',{headers:auth(admin)});
+ const clinic=(await directory.json()).clinics[0];
+ const opened=await request.post('/api/accounts/admin/clinic/'+clinic.id+'/open',{headers:auth(admin),data:{}});
+ const staff=(await opened.json()).sessions.coordinator;
+ const patient=await request.post('/api/clinic/operations/patients',{headers:auth(staff),data:{name:'Fictional senior',age:75,language:'en',textSize:'large',livesWith:'family',about:'Synthetic only',phone:'+910000000003',contactPermission:true}});
+ expect(patient.status()).toBe(201);
+ const registered=await patient.json(),username='patient_'+suffix;
+ const enrollment=await request.post('/api/accounts/register-invite',{data:{identity:{...identity,username,name:'Fictional senior',phone:'+910000000003'},invite:registered.invite,audience:'patient'}});
+ expect(enrollment.status()).toBe(201);
+ const me=await request.get('/api/me',{headers:auth(staff)});
+ const day=(await me.json()).today;
+ const booking=await request.post('/api/clinic/operations/appointments',{headers:auth(staff),data:{patientId:registered.id,day,slot:'10:00',purpose:'consultation'}});
+ expect(booking.status()).toBe(201);
+ await page.goto('/login');await page.getByLabel('Username',{exact:true}).fill(username);await page.getByLabel('Password',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page).toHaveURL(/\/p$/);
+ await expect(page.getByRole('heading',{name:'Hello, Fictional senior'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'My care plan'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'My appointments'})).toBeVisible();
+ await page.getByRole('button',{name:'My appointments'}).click();
+ await expect(page.getByText('Consultation · Booked')).toBeVisible();
+ await page.setViewportSize({width:375,height:812});await expectNoOverflow(page);
+});
