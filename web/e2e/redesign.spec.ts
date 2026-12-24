@@ -1,4 +1,5 @@
 import { expect,test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { startDemo,expectNoOverflow } from './helpers.ts';
 test('homepage only presents the two account actions and signup offers two experiences',async({page})=>{
  await page.goto('/');
@@ -13,6 +14,33 @@ test('homepage only presents the two account actions and signup offers two exper
  await page.setViewportSize({width:375,height:812});
  await expectNoOverflow(page);
 });
+for(const viewport of [{width:375,height:812},{width:1280,height:900}]){
+ test(`clinic signup and login work at ${viewport.width}px`,async({page})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/signup');
+  await expect(page.locator('form input:not([type=checkbox])')).toHaveCount(2);
+  await expect(page.getByLabel('Mobile number')).toHaveCount(0);
+  await expectNoOverflow(page);
+  const username='clinic'+randomUUID().slice(0,8);
+  const password='SaathiDemo1!';
+  await page.getByLabel('Username',{exact:true}).fill(username);
+  await page.getByLabel('Password',{exact:true}).fill('SaathiDemo12');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  await expect(page.getByRole('alert')).toHaveText('Your password must meet all four requirements.');
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByLabel('Show password').check();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','text');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Save your recovery code'})).toBeVisible();
+  await page.getByRole('button',{name:'I have saved my code'}).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+  await page.goto('/login');
+  await page.getByLabel('Username',{exact:true}).fill(username.toUpperCase());
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+ });
+}
 test('clinic can book appointment and see it from a patient session',async({page})=>{
  const demo=await startDemo(page);
  await page.goto('/clinic/appointments');

@@ -4,11 +4,29 @@ import { startApp } from './helpers.ts';
 const {call,pool,stop}=startApp();
 afterAll(stop);
 const auth='/api/accounts',ws='/api/workspace',ops='/api/clinic/operations';
-const master='A strong unique test password 42';
+const master='A strong unique test password 42!';
 const profile=(name:string,phone='+910000000001')=>({username:name,password:master,name:'Fictional test user',email:'',phone,contactPermission:true});
 const clinic={name:'Fictional persistent clinic',phone:'+910000000002',email:'',address:'Test address',hours:'9–5',registrationNumber:'TEST'};
 const patient={name:'Fictional patient',age:74,language:'hi',livesWith:'family',about:'Synthetic only',textSize:'large',phone:'+910000000003',contactPermission:true};
 const headers=()=>({'x-forwarded-for':randomUUID()});
+it('creates a clinic with just a username and a compliant password, then signs in',async()=>{
+ const username='clinic'+randomUUID().slice(0,8);
+ const password='SaathiDemo1!';
+ for(const rejected of ['Saathi1!','12345678901!','SaathiDemo!!','SaathiDemo12','SaathiDemo1 ']){
+   const invalid=await call(null,'POST',auth+'/register-clinic',{username,password:rejected},headers());
+   expect(invalid.status,JSON.stringify(invalid.body)).toBe(400);
+ }
+ const registration=await call(null,'POST',auth+'/register-clinic',{username:' '+username.toUpperCase()+' ',password},headers());
+ expect(registration.status,JSON.stringify(registration.body)).toBe(201);
+ expect(registration.body).toMatchObject({role:'admin',recoveryCode:expect.any(String)});
+ const duplicate=await call(null,'POST',auth+'/register-clinic',{username,password},headers());
+ expect(duplicate.status).toBe(409);
+ const signIn=await call(null,'POST',auth+'/login',{username,password},headers());
+ expect(signIn.status).toBe(200);
+ expect((await call(signIn.body.token,'GET',auth+'/me')).body).toMatchObject({username,phone:''});
+ const directory=await call(signIn.body.token,'GET',ws+'/clinics');
+ expect(directory.body.clinics).toMatchObject([{name:'My clinic',phone:''}]);
+});
 it('supports persistent admin, role-bound staff and patient signup, recovery, contact permission and isolation',async()=>{
  const username='admin_'+randomUUID().slice(0,8);
  const register=await call(null,'POST',auth+'/register-clinic',{identity:profile(username),clinic},headers());

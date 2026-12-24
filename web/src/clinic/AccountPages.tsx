@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { clinicPasswordRules, usernameHint, usernamePattern } from '../../../shared/signup.ts';
 import { call } from '../lib/http.ts';
 import { Link,usePath,go } from '../lib/router.tsx';
 import { finishLogin,type LoginResult } from '../lib/account.ts';
@@ -26,19 +27,28 @@ export function AccountPages(){
  const [kind,setKind]=useState<'clinic'|'patient'>(initial==='patient'?'patient':'clinic');
  const [staffInvite,setStaffInvite]=useState(query.get('invite')==='1');
  const joining=kind==='patient'||staffInvite;
+ const creatingClinic=signup&&!joining;
  const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const [name,setName]=useState(''),[phone,setPhone]=useState('');
  const [invite,setInvite]=useState(''),[permission,setPermission]=useState(false);
  const [recovery,setRecovery]=useState(''),[result,setResult]=useState<LoginResult|null>(null),[newCode,setNewCode]=useState('');
  const [show,setShow]=useState(false),[localError,setLocalError]=useState('');
+ const [submitted,setSubmitted]=useState(false);
  const action=useAction();
+ const validUsername=usernamePattern.test(username.trim().toLowerCase());
+ const validPassword=clinicPasswordRules.every(rule=>rule.met(password));
+ const usernameError=creatingClinic&&(submitted&&!validUsername?usernameHint:action.error?.status===409? action.error.message:'');
+ const passwordError=creatingClinic&&submitted&&!validPassword;
  const submit=()=>void action.run(async()=>{
    setLocalError('');
    if(recover&&password!==confirm){setLocalError('Passwords do not match.');return;}
    if(recover){const r=await call<{recoveryCode:string}>('POST','/api/accounts/recover',undefined,{username,recoveryCode:recovery,password});setNewCode(r.recoveryCode);return;}
    if(signup){
-     const identity={username,password,name,phone,email:'',contactPermission:permission};
-     const r=await call<LoginResult>('POST','/api/accounts/'+(joining?'register-invite':'register-clinic'),undefined,joining?{identity,invite:invite.trim(),audience:kind}:{identity,clinic:{...emptyClinic,name,phone}});
+     setSubmitted(true);
+     if(creatingClinic&&(!validUsername||!validPassword)) return;
+     const r=joining
+       ? await call<LoginResult>('POST','/api/accounts/register-invite',undefined,{identity:{username,password,name,phone,email:'',contactPermission:permission},invite:invite.trim(),audience:kind})
+       : await call<LoginResult>('POST','/api/accounts/register-clinic',undefined,{username,password});
      setResult(r);setNewCode(r.recoveryCode!);
    }else await finishLogin(await call<LoginResult>('POST','/api/accounts/login',undefined,{username,password}));
  });
@@ -49,20 +59,26 @@ export function AccountPages(){
  <form onSubmit={e=>{e.preventDefault();submit();}}>
  {signup&&<>
  <div role="group" aria-label="Account type" className="grid grid-cols-2 gap-2 mb-4">{(['clinic','patient'] as const).map(k=><button key={k} type="button" className={`btn min-h-12 ${kind===k?'btn-pen':'btn-plain border border-line'}`} aria-pressed={kind===k} onClick={()=>{setKind(k);setStaffInvite(false);}}><Icon name={k==='clinic'?'clinic':'people'}/>{k==='clinic'?'Clinic / Doctor':'Patient'}</button>)}</div>
- {kind==='clinic'&&<label className="flex gap-2 mb-3"><input type="checkbox" checked={staffInvite} onChange={e=>setStaffInvite(e.target.checked)}/> Join an existing clinic</label>}
- {joining&&<label className="block mb-3">Clinic invitation code<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">Use the code and mobile number supplied by your clinic.</span></label>}
- <div className="grid gap-3 sm:grid-cols-2"><label>{joining?'Full name':'Clinic name'}<input className="field" required autoComplete={joining?'name':'organization'} value={name} onChange={e=>setName(e.target.value)}/></label><label>Mobile number<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div></>}
+ {joining&&<>
+ <label className="block mb-3">Clinic invitation code<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">Use the code and mobile number supplied by your clinic.</span></label>
+ <div className="grid gap-3 sm:grid-cols-2"><label>Full name<input className="field" required autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>Mobile number<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>
+ </>}</>}
  {!signup&&!recover&&<p className="text-soft">Use your account to open your clinic or patient dashboard.</p>}
- <div className="grid gap-3 mt-3"><label>Username<input className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={e=>setUsername(e.target.value)}/></label>
+ <div className="grid gap-3 mt-3"><div><label>Username<input className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!usernameError||undefined} aria-describedby={creatingClinic?'signup-username-hint':undefined} value={username} onChange={e=>{setUsername(e.target.value);action.clear();}}/></label>
+ {creatingClinic&&<p id="signup-username-hint" className={usernameError?'text-sm font-semibold':'text-sm text-soft'} role={usernameError?'alert':undefined}>{usernameError||usernameHint}</p>}</div>
  {recover&&<label>Saved recovery code<input className="field" required autoComplete="off" type="password" value={recovery} onChange={e=>setRecovery(e.target.value)}/></label>}
- <label>{recover?'New password':'Password'}<input className="field min-h-12" required type={show?'text':'password'} autoComplete={signup||recover?'new-password':'current-password'} minLength={signup||recover?12:1} maxLength={128} placeholder={signup?'At least 12 characters':undefined} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+ <label>{recover?'New password':'Password'}<input className="field min-h-12" required type={show?'text':'password'} autoComplete={signup||recover?'new-password':'current-password'} minLength={(signup&&joining)||recover?12:undefined} maxLength={128} aria-invalid={passwordError||undefined} aria-describedby={creatingClinic?'signup-password-rules':undefined} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+ {creatingClinic&&<ul id="signup-password-rules" className="m-0 grid gap-1 list-none p-0 text-sm text-soft">{clinicPasswordRules.map(rule=><li key={rule.label}>
+   <span aria-hidden="true">{rule.met(password)?'✓':'○'} </span><span className="sr-only">{rule.met(password)?'Met: ':'Required: '}</span>{rule.label}
+ </li>)}</ul>}
+ {passwordError&&<p role="alert" className="m-0 text-sm">Your password must meet all four requirements.</p>}
  <label className="flex items-center gap-2"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Show password</label>
  {recover&&<label>Confirm password<input className="field" type={show?'text':'password'} required minLength={12} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)}/></label>}
  </div>
- {signup&&<label className="flex items-start gap-3 my-4 text-sm"><input className="mt-1" type="checkbox" required checked={permission} onChange={e=>setPermission(e.target.checked)}/> I authorize storing these contact details for this fictional-data prototype.</label>}
- {localError&&<p role="alert">{localError}</p>}{action.error&&<ErrorNote error={action.error}/>}
+ {signup&&joining&&<label className="flex items-start gap-3 my-4 text-sm"><input className="mt-1" type="checkbox" required checked={permission} onChange={e=>setPermission(e.target.checked)}/> I authorize storing these contact details for this fictional-data prototype.</label>}
+ {localError&&<p role="alert">{localError}</p>}{action.error&&!(creatingClinic&&action.error.status===409)&&<ErrorNote error={action.error}/>}
  <button className="btn btn-pen min-h-14 mt-4 w-full" disabled={action.busy}>{action.busy?'Please wait…':signup?'Create account':recover?'Reset password':'Sign in'}</button>
  </form>}
- {!newCode&&<nav className="mt-5 flex flex-wrap gap-4 border-t border-line pt-4">{path!=='/login'&&<Link to="/login">Sign in</Link>}{!signup&&<Link to="/signup">Create account</Link>}{!recover&&!signup&&<Link to="/recover">Forgot password?</Link>}<Link to="/demo">Try demo</Link></nav>}
+ {!newCode&&<nav className="mt-5 flex flex-wrap gap-4 border-t border-line pt-4">{path!=='/login'&&<Link to="/login">Sign in</Link>}{!signup&&<Link to="/signup">Create account</Link>}{!recover&&!signup&&<Link to="/recover">Forgot password?</Link>}{creatingClinic&&<button type="button" className="btn btn-plain px-0" onClick={()=>setStaffInvite(true)}>Join an existing clinic</button>}<Link to="/demo">Try demo</Link></nav>}
  </section></main></div>;
 }

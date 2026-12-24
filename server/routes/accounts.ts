@@ -7,6 +7,7 @@ import { many, one, withTx, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clientIpHash, takeToken } from '../rateLimit.ts';
 import { idParam, readBody, zTitle, zUuid } from '../validate.ts';
+import { clinicPasswordRules, usernameHint, usernamePattern } from '../../shared/signup.ts';
 
 const keyOptions={N:32768,r:8,p:1,maxmem:64*1024*1024};
 async function passwordHash(password:string,salt=randomBytes(16).toString('hex')){
@@ -18,12 +19,17 @@ async function matches(password:string,stored:string){
   const result=await passwordHash(password,salt);
   return !!value&&timingSafeEqual(Buffer.from(result),Buffer.from(stored));
 }
-const user=z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_.-]{2,39}$/,'Use 3–40 letters, digits, dots, dashes or underscores.');
+const user=z.string().trim().toLowerCase().regex(usernamePattern,usernameHint);
 const pass=z.string().min(12,'Use at least 12 characters.').max(128);
+const clinicPassword=clinicPasswordRules.reduce((schema,rule)=>schema.refine(rule.met,rule.label+'.'),z.string());
 const tokenSchema=z.string().regex(/^[\w-]{43}$/);
 export const phoneSchema=z.string().trim().transform(v=>v.replace(/[\s()-]/g,'')).transform(v=>/^\d{10}$/.test(v)?'+91'+v:v).refine(v=>/^\+[1-9]\d{7,14}$/.test(v),'Use a valid international phone format, e.g. +91 followed by 10 digits.');
 export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),address:z.string().trim().max(300),hours:z.string().trim().max(120),registrationNumber:z.string().trim().max(100)});
 const identityForm=z.strictObject({username:user,password:pass,name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)});
+const clinicSignup=z.union([
+  z.strictObject({username:user,password:clinicPassword}),
+  z.strictObject({identity:identityForm.extend({password:clinicPassword}),clinic:clinicForm}),
+]);
 type Account={id:string;sandbox_id:string;clinic_id:string|null;staff_id:string|null;patient_id:string|null;role:'admin'|'doctor'|'coordinator'|'patient';username:string;password_hash:string;name:string;email:string;phone:string;phone_verified_at:Date|null;disabled_at:Date|null};
 const bearer=(authorization:string|undefined)=>/^Bearer ([\w-]{43})$/.exec(authorization??'')?.[1];
 export async function identityAudit(db:Db,sandboxId:string,accountId:string|null,action:string){
@@ -93,16 +99,18 @@ export function accountRoutes({pool,config}:Services){
   };
   app.use('*',async(c,next)=>{await limit('identity-ip:'+clientIpHash(c,config.secret),80,60);await next();});
   app.post('/register-clinic',async c=>{
-    const b=await readBody(c,z.strictObject({identity:identityForm,clinic:clinicForm}));
+    const b=await readBody(c,clinicSignup);
     await limit('identity-signup:'+clientIpHash(c,config.secret),5,3600);
     await limit('identity-signup:all',100,3600);
-    const hashed=await passwordHash(b.identity.password), recoveryCode=newToken();
+    const identity='identity' in b?b.identity:{...b,name:b.username,phone:'',email:''};
+    const clinic='clinic' in b?b.clinic:{name:'My clinic',phone:'',email:'',address:'',hours:'',registrationNumber:''};
+    const hashed=await passwordHash(identity.password), recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
       const ws=await one<{id:string}>(tx,"insert into sandboxes(ip_hash,expires_at,persistent) values($1,now()+interval '100 years',true) returning id",[clientIpHash(c,config.secret)]);
       const a=await one<Account>(tx,`insert into accounts(sandbox_id,role,username,password_hash,recovery_hash,name,email,phone)
-        values($1,'admin',$2,$3,$4,$5,$6,$7) on conflict(username) do nothing returning *`,[ws!.id,b.identity.username,hashed,hashToken(recoveryCode),b.identity.name,b.identity.email,b.identity.phone]);
+        values($1,'admin',$2,$3,$4,$5,$6,$7) on conflict(username) do nothing returning *`,[ws!.id,identity.username,hashed,hashToken(recoveryCode),identity.name,identity.email,identity.phone]);
       if(!a) throw new AppError('conflict','That username is unavailable.');
-      await tx.query('insert into clinics(sandbox_id,name,phone,email,address,hours,registration_number) values($1,$2,$3,$4,$5,$6,$7)',[ws!.id,b.clinic.name,b.clinic.phone,b.clinic.email,b.clinic.address,b.clinic.hours,b.clinic.registrationNumber]);
+      await tx.query('insert into clinics(sandbox_id,name,phone,email,address,hours,registration_number) values($1,$2,$3,$4,$5,$6,$7)',[ws!.id,clinic.name,clinic.phone,clinic.email,clinic.address,clinic.hours,clinic.registrationNumber]);
       await identityAudit(tx,ws!.id,a.id,'admin.registered');
       return {...await loginResult(tx,a),recoveryCode};
     }),201);
