@@ -22,8 +22,11 @@ export interface Config {
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const databaseUrl = env.DATABASE_URL;
-  if (!databaseUrl) throw new Error('DATABASE_URL is not set');
+  // Vercel's Prisma Postgres integration injects prefixed secrets. Prefer
+  // the pooled connection for serverless traffic. Keep DATABASE_URL for
+  // local development and other hosts.
+  const databaseUrl = env.SAATHI_DB_DATABASE_URL_POOLED || env.SAATHI_DB_DATABASE_URL || env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('No PostgreSQL connection URL is set');
   return {
     databaseUrl,
     // Without APP_SECRET we derive one from DATABASE_URL, which is itself secret
