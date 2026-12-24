@@ -1,0 +1,63 @@
+import type {
+  ApproveResult, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
+  HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
+  ReportDraft, ReportKind, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, Worklist,
+} from '../../../shared/types.ts';
+import { call } from './http.ts';
+
+const enc = encodeURIComponent;
+
+export interface PhoneAnswerBody {
+  answer: PhoneAnswer;
+  helpReason?: HelpReason;
+  note?: string;
+  via?: 'phone' | 'in_person';
+}
+
+export const startDemo = () => call<DemoStart>('POST', '/api/demo/start', undefined, {});
+
+export function clinicApi(token: string) {
+  const c = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api${path}`, token, body);
+  return {
+    me: () => c<Me>('GET', '/me'),
+    worklist: () => c<Worklist>('GET', '/clinic/worklist'),
+    patients: async () => {
+      const r = await c<PatientSummary[] | { patients: PatientSummary[] }>('GET', '/clinic/patients');
+      return Array.isArray(r) ? r : r.patients;
+    },
+    patient: (id: string) => c<PatientDetail>('GET', `/clinic/patients/${enc(id)}`),
+    draft: (id: string, noteText: string) => c<DraftResult>('POST', `/clinic/patients/${enc(id)}/plan/draft`, { noteText }),
+    manualPlan: (id: string, noteText: string) => c<DraftResult>('POST', `/clinic/patients/${enc(id)}/plans`, noteText ? { noteText } : {}),
+    addTask: (planId: string, input: ManualTaskInput) => c<Suggestion>('POST', `/clinic/plans/${enc(planId)}/tasks`, input),
+    discard: (planId: string) => c<{ ok: true }>('POST', `/clinic/plans/${enc(planId)}/discard`, {}),
+    approve: (planId: string, taskIds: string[], removedTaskIds: string[]) => c<ApproveResult>('POST', `/clinic/plans/${enc(planId)}/approve`, { taskIds, removedTaskIds }),
+    link: (id: string) => c<PatientLinks>('POST', `/clinic/patients/${enc(id)}/link`, {}),
+    patchTask: (id: string, patch: { title?: string; dueOn?: string | null; templateKey?: TemplateKey; doctorNote?: string; assignee?: StaffRole }) => c<ClinicTask>('PATCH', `/clinic/tasks/${enc(id)}`, patch),
+    move: (id: string, to: TaskState, note?: string) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/transition`, { to, ...(note ? { note } : {}) }),
+    contact: (id: string, channel: ContactChannel, outcome: ContactOutcome, note?: string) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/contact`, { channel, outcome, ...(note ? { note } : {}) }),
+    phoneAnswer: (id: string, body: PhoneAnswerBody) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/phone-answer`, body),
+    messageDraft: (id: string, lang: Lang) => c<{ text: string }>('GET', `/clinic/tasks/${enc(id)}/message-draft?lang=${lang}`),
+    resolveMessage: (id: string, note?: string) => c<{ ok: true }>('POST', `/clinic/messages/${enc(id)}/resolve`, note ? { note } : {}),
+    report: (id: string, body: { kind: ReportKind; text: string; taskId?: string; manual?: boolean }) => c<ReportDraft>('POST', `/clinic/patients/${enc(id)}/reports`, body),
+    release: (id: string, explanation: Localized, note?: string) => c<ClinicReport>('POST', `/clinic/reports/${enc(id)}/release`, { explanation, ...(note ? { note } : {}) }),
+    features: (patch: Partial<Features>) => c<Features>('PATCH', '/clinic/features', patch),
+    metrics: () => c<Metrics>('GET', '/clinic/metrics'),
+    advance: (days: number) => c<{ today: string; offsetDays: number }>('POST', '/clinic/demo/advance', { days }),
+  };
+}
+export type ClinicApi = ReturnType<typeof clinicApi>;
+
+export function patientApi(token: string) {
+  const c = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api/p${path}`, token, body);
+  return {
+    home: (lang?: Lang) => c<PatientHome>('GET', `/home${lang ? `?lang=${lang}` : ''}`),
+    prefs: (p: { language?: Lang; textSize?: TextSize }) => c<{ language: Lang; textSize: TextSize }>('PATCH', '/prefs', p),
+    move: (taskId: string, to: PatientMove, helpReason?: HelpReason, note?: string) =>
+      c<PatientTask>('POST', `/tasks/${enc(taskId)}/transition`, { to, ...(helpReason ? { helpReason } : {}), ...(note ? { note } : {}) }),
+    ask: (text: string, lang: Lang, via: 'voice' | 'text', taskId?: string) => c<AskResult>('POST', '/ask', { text, lang, via, ...(taskId ? { taskId } : {}) }),
+    voiceConsent: (granted: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'voice', granted }),
+    share: (caregiverName: string, relation: string, canAct: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct }),
+    unshare: (caregiverId: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: false, caregiverId }),
+  };
+}
+export type PatientApi = ReturnType<typeof patientApi>;

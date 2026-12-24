@@ -1,0 +1,120 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { buildCall } from '../server/ai/llm/client.ts';
+import { maskNote } from '../server/ai/llm/tasks.ts';
+import type { LlmConfig, LlmProvider } from '../server/config.ts';
+import { startApp } from './helpers.ts';
+
+/** A stand-in for the provider. Tests set `reply`; every request is kept. */
+let reply: () => { status?: number; body: unknown; delayMs?: number };
+const seen: Array<{ url: string; body: any }> = [];
+let server: Server;
+let config: LlmConfig;
+let app: ReturnType<typeof startApp>;
+
+const openAi = (content: unknown) => ({ body: { choices: [{ message: { content: typeof content === 'string' ? content : JSON.stringify(content) } }], usage: { prompt_tokens: 100, completion_tokens: 20 } } });
+
+beforeAll(async () => {
+  server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => (raw += chunk));
+    req.on('end', () => {
+      seen.push({ url: req.url!, body: JSON.parse(raw) });
+      const { status = 200, body, delayMs = 0 } = reply();
+      setTimeout(() => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body)), delayMs);
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  config = { provider: 'openai', apiKey: 'test-key', model: 'test-model', dailyCap: 1000, timeoutMs: 300, baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  app = startApp(config);
+});
+beforeEach(() => void (seen.length = 0));
+afterAll(async () => {
+  await app.stop();
+  server.closeAllConnections();
+  server.close();
+});
+
+const NOTE = 'Kamala Devi, call 98765 43210. CBC in 1 week. No ECG. Tab Metformin 500 BD. Get her ears looked at in 10 days.';
+async function draft(noteText = NOTE) {
+  const box = await app.demo();
+  return (await app.call(box.doctor, 'POST', `/api/clinic/patients/${box.patient('Kamala').id}/plan/draft`, { noteText })).body;
+}
+
+describe('language model adapter', () => {
+  it('accepts a checked proposal and rejects the rest', async () => {
+    reply = () => openAi({ tasks: [
+      { templateKey: 'eye_check', sourceQuote: 'Get her ears looked at in 10 days', dueInDays: 10 }, // allowed, doctor decides
+      { templateKey: 'heart_operation', sourceQuote: 'CBC in 1 week', dueInDays: 1 }, // no such task
+      { templateKey: 'lipid_test', sourceQuote: 'Lipid profile now', dueInDays: 0 }, // not in the note
+      { templateKey: 'ecg_test', sourceQuote: 'No ECG', dueInDays: null }, // refused in the note
+      { templateKey: 'hba1c_test', sourceQuote: 'Tab Metformin 500 BD', dueInDays: 5 }, // a medicine
+    ] });
+    const result = await draft();
+    expect(result.engine).toBe('llm:openai');
+    expect(result.suggestions.map((s: any) => s.templateKey)).toEqual(['cbc_test', 'eye_check']);
+    expect(result.warnings).toContain('llm_output_partly_rejected');
+    for (const s of result.suggestions) expect(NOTE.slice(s.sourceStart, s.sourceEnd)).toBe(s.sourceQuote);
+  });
+
+  it('hides the name and phone number from the provider', async () => {
+    reply = () => openAi({ tasks: [] });
+    await draft();
+    const sent = JSON.stringify(seen[0]!.body);
+    expect(sent).not.toMatch(/Kamala|98765/);
+    expect(maskNote(NOTE, 'Kamala Devi')).toHaveLength(NOTE.length);
+  });
+
+  it.each([
+    ['text that is not JSON', () => openAi('sorry, I cannot'), 2],
+    ['the wrong shape', () => openAi({ answer: 42 }), 1],
+    ['a server error', () => ({ status: 500, body: {} }), 2],
+    ['a wrong key', () => ({ status: 401, body: {} }), 1],
+    ['no answer in time', () => ({ ...openAi({ tasks: [] }), delayMs: 800 }), 2],
+  ])('falls back to the rules on %s', async (_name, answer, tries) => {
+    reply = answer;
+    const result = await draft();
+    expect(result.engine).toBe('rules');
+    expect(result.warnings).toContain('llm_unavailable_used_rules');
+    expect(result.suggestions.map((s: any) => s.templateKey)).toEqual(['cbc_test']);
+    expect(seen).toHaveLength(tries);
+  });
+
+  it('asks about a question only when the classifier is unsure, and may only pick an intent', async () => {
+    const box = await app.demo();
+    const ask = async (text: string) => (await app.call(box.patient('Farida').patientToken, 'POST', '/api/p/ask', { text, lang: 'en' })).body;
+    reply = () => openAi({ intent: 'when_due' });
+    await ask('what do I have to do');
+    await ask('I have chest pain');
+    await ask('which tablet should I take');
+    expect(seen).toHaveLength(0);
+    expect(await ask('zxqv blorp')).toMatchObject({ intent: 'when_due', engine: 'llm:openai', answerSource: { type: 'approved_plan' } });
+    reply = () => openAi({ intent: 'prescribe_insulin' });
+    expect(await ask('zxqv blorp')).toMatchObject({ intent: 'out_of_scope', engine: 'rules', handoff: true });
+  });
+
+  it('stops at the daily cap and stores no text', async () => {
+    const capped = startApp({ ...config, dailyCap: 0 });
+    const box = await capped.demo();
+    reply = () => openAi({ tasks: [] });
+    const result = await capped.call(box.doctor, 'POST', `/api/clinic/patients/${box.patient('Farida').id}/plan/draft`, { noteText: 'CBC' });
+    expect(result.body.engine).toBe('rules');
+    expect(seen).toHaveLength(0);
+    const { rows } = await capped.pool.query('select * from llm_calls');
+    expect(rows.some((r) => r.ok && r.input_tokens === 100)).toBe(true);
+    expect(JSON.stringify(rows)).not.toMatch(/CBC|test-key/);
+    await capped.stop();
+  });
+
+  it.each<[LlmProvider, string, string]>([
+    ['openai', '/chat/completions', 'authorization'], ['groq', '/chat/completions', 'authorization'],
+    ['anthropic', '/messages', 'x-api-key'], ['gemini', '/models/m:generateContent', 'x-goog-api-key'],
+  ])('builds a request for %s with the key in a header', (provider, path, header) => {
+    const { url, headers, body } = buildCall({ provider, apiKey: 'KEY', model: 'm', dailyCap: 1, timeoutMs: 1 }, { purpose: 'intent', system: 's', user: 'u', schema: { type: 'object' }, maxTokens: 10 });
+    expect(url).toMatch(/^https:\/\//);
+    expect(url.endsWith(path)).toBe(true);
+    expect(url + JSON.stringify(body)).not.toContain('KEY');
+    expect(headers[header]).toContain('KEY');
+  });
+});

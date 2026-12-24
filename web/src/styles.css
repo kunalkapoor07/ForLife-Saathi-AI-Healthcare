@@ -1,0 +1,137 @@
+@import 'tailwindcss';
+
+/* One family name, three scripts. The browser downloads only the script a page uses. */
+@font-face {
+  font-family: 'Saathi';
+  font-weight: 100 900; /* must match the other two, or the browser treats this as a separate face and skips it */
+  font-display: swap;
+  src: url('@fontsource-variable/anek-latin/files/anek-latin-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'Saathi';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2') format('woff2');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'Saathi';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/noto-sans-kannada/files/noto-sans-kannada-kannada-wght-normal.woff2') format('woff2');
+  unicode-range: U+0C80-0CFF, U+1CD0, U+1CD2-1CD3, U+1CDA, U+1CF2, U+1CF4;
+}
+
+@theme {
+  --font-sans: 'Saathi', system-ui, sans-serif;
+  --spacing: 4px; /* px, so spacing stays put when a patient makes the text larger */
+
+  /* Fountain-pen ink on clinic paper, with the marigold of a wall calendar. Red is kept for emergencies. */
+  --color-ink: #13213f;
+  --color-soft: #414c68;
+  --color-pen: #1d3b82;
+  --color-pen-deep: #142b63;
+  --color-wash: #e3eaf6;
+  --color-paper: #f1f4f9;
+  --color-line: #c3ccdd;
+  --color-edge: #6d7a96;
+  --color-marigold: #ffc53d;
+  --color-marigold-wash: #fff1cc;
+  --color-marigold-ink: #5a3b00;
+  --color-leaf: #14603a;
+  --color-leaf-wash: #dff1e6;
+  --color-alarm: #a31515;
+  --color-alarm-wash: #fde7e4;
+}
+
+@layer base {
+  html { font-size: 16px; color: var(--color-ink); background: var(--color-paper); -webkit-text-size-adjust: 100%; }
+  html[data-side='patient'] { font-size: 20px; scroll-padding: 70px 0 110px; }
+  html[data-side='patient'][data-size='large'] { font-size: 23px; }
+  html[data-side='patient'][data-size='xlarge'] { font-size: 27px; }
+  body { margin: 0; line-height: 1.45; font-weight: 420; }
+  :lang(hi), :lang(kn) { line-height: 1.6; }
+  h1, h2, h3 { font-weight: 650; line-height: 1.2; text-wrap: balance; }
+  :lang(hi) :is(h1, h2, h3), :lang(kn) :is(h1, h2, h3), :is(h1, h2, h3):lang(hi), :is(h1, h2, h3):lang(kn) { line-height: 1.4; }
+  h1, h2, h3 { margin-block: 20px 8px; }
+  p { margin-block: 12px; text-wrap: pretty; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button, a, summary, label { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: not-allowed; }
+  a { color: var(--color-pen); text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--color-pen); outline-offset: 2px; border-radius: 4px; }
+  .on-dark :focus-visible { outline-color: var(--color-marigold); }
+  dialog { color: inherit; }
+  dialog::backdrop { background: rgb(19 33 63 / 0.6); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  /* Buttons. Clinic size by default; .btn-xl is the patient size (at least 60px tall). */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 1.5px solid var(--color-edge);
+    background: #fff; color: var(--color-ink); font-weight: 580; line-height: 1.2; text-decoration: none; text-align: center;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--color-pen); background: var(--color-wash); }
+  .btn-pen { background: var(--color-pen); border-color: var(--color-pen); color: #fff; }
+  .btn-pen:hover:not(:disabled) { background: var(--color-pen-deep); }
+  .btn-done { background: var(--color-leaf); border-color: var(--color-leaf); color: #fff; }
+  .btn-done:hover:not(:disabled) { background: #0e4a2c; border-color: #0e4a2c; }
+  .btn-help { background: var(--color-marigold); border-color: var(--color-marigold); color: var(--color-ink); }
+  .btn-help:hover:not(:disabled) { background: #f0b120; border-color: #f0b120; }
+  .btn-urgent { background: var(--color-alarm); border-color: var(--color-alarm); color: #fff; }
+  .btn-urgent:hover:not(:disabled) { background: #7f0f0f; border-color: #7f0f0f; }
+  .btn-plain { border-color: transparent; background: transparent; color: var(--color-pen); }
+  .btn:disabled { background: #e1e6ef; border-color: #b4bdcf; color: #55607a; }
+  .btn-xl { min-width: 0; min-height: 64px; padding: 10px 18px; border-radius: 14px; border-width: 2px; font-size: 1.1rem; font-weight: 620; gap: 12px; }
+  .btn-xl:lang(hi), .btn-xl:lang(kn) { line-height: 1.35; }
+  .btn-xl svg { flex: none; width: 1.4em; height: 1.4em; }
+
+  .field { width: 100%; min-height: 40px; padding: 7px 10px; border: 1.5px solid var(--color-edge); border-radius: 8px; background: #fff; }
+  .field:focus-visible { outline-offset: 0; }
+  .sheet { background: #fff; border: 1px solid var(--color-line); border-radius: 10px; }
+
+  /* The calendar leaf: the date is the biggest thing on it, as on the tear-off calendar on the wall at home. */
+  .leaf { position: relative; display: inline-flex; flex-direction: column; flex: none; align-self: start; width: 58px; border: 1.5px solid var(--color-pen); border-radius: 7px; background: #fff; text-align: center; overflow: hidden; }
+  .leaf-month { background: var(--color-pen); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.5; padding: 1px 2px; }
+  .leaf-day { font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .leaf-week { font-size: 12px; line-height: 1.35; padding-bottom: 3px; color: var(--color-soft); }
+  .leaf[data-tone='late'] { border-color: var(--color-marigold-ink); }
+  .leaf[data-tone='late'] .leaf-month { background: var(--color-marigold); color: var(--color-ink); }
+  .leaf[data-tone='done'] { border-color: var(--color-leaf); }
+  .leaf[data-tone='done'] .leaf-month { background: var(--color-leaf); }
+
+  .page-leaf { position: relative; background: #fff; border: 2px solid var(--color-pen); border-radius: 18px; }
+  .page-leaf-strip { position: relative; background: var(--color-pen); color: #fff; border-radius: 15px 15px 0 0; padding: 16px 18px 10px; }
+  .page-leaf-strip::before, .page-leaf-strip::after { content: ''; position: absolute; top: -12px; width: 9px; height: 24px; border-radius: 5px; background: var(--color-marigold); border: 2px solid var(--color-pen-deep); }
+  .page-leaf-strip::before { left: 24%; }
+  .page-leaf-strip::after { right: 24%; }
+  .page-leaf[data-tone='late'] .page-leaf-strip { background: var(--color-marigold); color: var(--color-ink); }
+  .page-leaf[data-tone='late'] .page-leaf-strip::before, .page-leaf[data-tone='late'] .page-leaf-strip::after { background: #fff; }
+  .page-leaf[data-more='true'] { box-shadow: 0 7px 0 -2px #fff, 0 7px 0 0 var(--color-pen), 0 14px 0 -2px #fff, 0 14px 0 0 var(--color-pen); }
+
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 0.875rem; font-weight: 560; background: var(--color-wash); color: var(--color-pen-deep); }
+  .tag[data-tone='late'], .tag[data-tone='help'] { background: var(--color-marigold-wash); color: var(--color-marigold-ink); }
+  .tag[data-tone='done'] { background: var(--color-leaf-wash); color: #0e4a2c; }
+  .tag[data-tone='urgent'] { background: var(--color-alarm); color: #fff; }
+  .tag[data-tone='quiet'] { background: #e8ebf1; color: var(--color-ink); }
+
+  .note-mark { background: var(--color-wash); border-bottom: 2px solid var(--color-pen); padding: 1px 0; color: inherit; border-radius: 0; cursor: pointer; }
+  .note-mark[data-low='true'] { border-bottom-style: dashed; }
+  .note-mark[data-active='true'] { background: var(--color-marigold); border-bottom-color: var(--color-ink); }
+  .note-left { background: #eceff4; border-bottom: 2px dotted var(--color-edge); padding: 1px 0; color: var(--color-soft); }
+
+  .listening { animation: listening 1.4s ease-in-out infinite; }
+}
+@keyframes listening { 50% { box-shadow: 0 0 0 14px rgb(255 197 61 / 0.45); } }
+
+@media print {
+  @page { size: A4; margin: 10mm 12mm; }
+  .no-print { display: none !important; }
+  html, body { background: #fff !important; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

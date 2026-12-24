@@ -1,0 +1,39 @@
+import { MONTHS, WEEKDAYS, type UiLang } from '../../../shared/i18n.ts';
+
+/** Dates travel as 'YYYY-MM-DD'. Read them as plain calendar days, never through a time zone. */
+export function parts(iso: string) {
+  const [y = 1970, m = 1, d = 1] = iso.slice(0, 10).split('-').map(Number);
+  return { y, m, d, week: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+}
+export function longDate(iso: string, lang: UiLang = 'en') {
+  const p = parts(iso);
+  return `${p.d} ${MONTHS[lang][p.m - 1]}`;
+}
+export function month(iso: string, lang: UiLang = 'en') {
+  return MONTHS[lang][parts(iso).m - 1]!;
+}
+export function weekday(iso: string, lang: UiLang = 'en') {
+  return WEEKDAYS[lang][parts(iso).week]!;
+}
+export function addDays(iso: string, n: number) {
+  const p = parts(iso);
+  return new Date(Date.UTC(p.y, p.m - 1, p.d + n)).toISOString().slice(0, 10);
+}
+export function dayDiff(a: string, b: string) {
+  const x = parts(a);
+  const y = parts(b);
+  return Math.round((Date.UTC(x.y, x.m - 1, x.d) - Date.UTC(y.y, y.m - 1, y.d)) / 86400000);
+}
+/** Relative wording for staff: "3 days late", "today", "in 5 days". */
+export function relDays(iso: string, today: string) {
+  const n = dayDiff(iso, today);
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n > 0) return `in ${n} days`;
+  return n === -1 ? '1 day late' : `${-n} days late`;
+}
+export function stamp(ts: string) {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(d);
+}

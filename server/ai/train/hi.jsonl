@@ -1,0 +1,299 @@
+{"intent": "task_list", "text": "मुझे क्या क्या करना है"}
+{"intent": "task_list", "text": "मेरा क्या काम बाकी है"}
+{"intent": "task_list", "text": "डॉक्टर ने क्या करने को कहा है"}
+{"intent": "task_list", "text": "सब कुछ बताओ जो करना है"}
+{"intent": "task_list", "text": "मेरी सूची दिखाओ"}
+{"intent": "task_list", "text": "कितने काम बचे हैं"}
+{"intent": "task_list", "text": "और क्या करना बाकी है"}
+{"intent": "task_list", "text": "कौन कौन से टेस्ट कराने हैं"}
+{"intent": "task_list", "text": "मेरे लिए कुछ बाकी है क्या"}
+{"intent": "task_list", "text": "अब आगे क्या करना है"}
+{"intent": "task_list", "text": "डॉक्टर साहब ने क्या लिखा है"}
+{"intent": "task_list", "text": "मुझे पूरा प्लान बताओ"}
+{"intent": "task_list", "text": "इस हफ्ते क्या करना है"}
+{"intent": "task_list", "text": "अभी क्या क्या रह गया है"}
+{"intent": "task_detail", "text": "{t} क्या होता है"}
+{"intent": "task_detail", "text": "{t} क्यों कराना है"}
+{"intent": "task_detail", "text": "यह {t} किसलिए है"}
+{"intent": "task_detail", "text": "{t} में क्या करते हैं"}
+{"intent": "task_detail", "text": "{t} के बारे में बताओ"}
+{"intent": "task_detail", "text": "डॉक्टर ने {t} क्यों कहा"}
+{"intent": "task_detail", "text": "{t} का क्या फायदा है"}
+{"intent": "task_detail", "text": "मुझे नहीं पता {t} क्या है"}
+{"intent": "task_detail", "text": "{t} कैसे होता है"}
+{"intent": "task_detail", "text": "इससे क्या पता चलता है"}
+{"intent": "task_detail", "text": "यह वाला किस लिए है"}
+{"intent": "task_detail", "text": "{t} में कितना समय लगता है"}
+{"intent": "task_detail", "text": "समझाओ यह {t} क्या चीज है"}
+{"intent": "when_due", "text": "{t} कब है"}
+{"intent": "when_due", "text": "{t} कब कराना है"}
+{"intent": "when_due", "text": "किस दिन जाना है"}
+{"intent": "when_due", "text": "{t} की तारीख क्या है"}
+{"intent": "when_due", "text": "कब तक कराना है"}
+{"intent": "when_due", "text": "आखिरी तारीख कब है"}
+{"intent": "when_due", "text": "कितने दिन बचे हैं"}
+{"intent": "when_due", "text": "क्या कल जाना है"}
+{"intent": "when_due", "text": "डॉक्टर को अगली बार कब दिखाना है"}
+{"intent": "when_due", "text": "{t} इसी हफ्ते है क्या"}
+{"intent": "when_due", "text": "क्या देर हो गई है"}
+{"intent": "when_due", "text": "कौन से दिन आना है"}
+{"intent": "when_due", "text": "मुझे कब आना है"}
+{"intent": "when_due", "text": "{t} कब तक करा सकते हैं"}
+{"intent": "how_prepare", "text": "{t} के लिए क्या तैयारी करनी है"}
+{"intent": "how_prepare", "text": "खाली पेट आना है क्या"}
+{"intent": "how_prepare", "text": "{t} से पहले कुछ खा सकते हैं"}
+{"intent": "how_prepare", "text": "चाय पीकर आ सकता हूं क्या"}
+{"intent": "how_prepare", "text": "साथ में क्या लाना है"}
+{"intent": "how_prepare", "text": "पुरानी रिपोर्ट लानी है क्या"}
+{"intent": "how_prepare", "text": "{t} से पहले क्या करना है"}
+{"intent": "how_prepare", "text": "नाश्ता करके आना है या बिना खाए"}
+{"intent": "how_prepare", "text": "भूखे पेट जाना पड़ेगा"}
+{"intent": "how_prepare", "text": "कैसे कपड़े पहनकर आना है"}
+{"intent": "how_prepare", "text": "क्या क्या लेकर आऊं"}
+{"intent": "how_prepare", "text": "जाने से पहले किस बात का ध्यान रखना है"}
+{"intent": "how_prepare", "text": "{t} से पहले पानी पी सकते हैं क्या"}
+{"intent": "mark_done", "text": "{t} हो गया"}
+{"intent": "mark_done", "text": "मैंने {t} करा लिया"}
+{"intent": "mark_done", "text": "{t} लग गया"}
+{"intent": "mark_done", "text": "काम हो गया"}
+{"intent": "mark_done", "text": "कल {t} करवा लिया था"}
+{"intent": "mark_done", "text": "हां हो चुका है"}
+{"intent": "mark_done", "text": "मैंने कर लिया"}
+{"intent": "mark_done", "text": "आज सुबह {t} हो गई"}
+{"intent": "mark_done", "text": "{t} कराकर आ गया"}
+{"intent": "mark_done", "text": "नर्स आई थी {t} लगा दिया"}
+{"intent": "mark_done", "text": "{t} पूरा हो गया लिख दो"}
+{"intent": "mark_done", "text": "क्लिनिक जाकर करा लिया"}
+{"intent": "mark_done", "text": "आज खून दे दिया"}
+{"intent": "done_elsewhere", "text": "{t} दूसरे अस्पताल में करा लिया"}
+{"intent": "done_elsewhere", "text": "मैंने {t} कहीं और करवा लिया"}
+{"intent": "done_elsewhere", "text": "बाहर की लैब से {t} करवा लिया"}
+{"intent": "done_elsewhere", "text": "सरकारी अस्पताल में {t} लग गया"}
+{"intent": "done_elsewhere", "text": "बेटे ने दूसरी जगह {t} करवा दिया"}
+{"intent": "done_elsewhere", "text": "घर के पास वाली लैब में हो गया"}
+{"intent": "done_elsewhere", "text": "दूसरे डॉक्टर से {t} लगवा लिया"}
+{"intent": "done_elsewhere", "text": "दूसरे क्लिनिक में हो चुका है"}
+{"intent": "done_elsewhere", "text": "{t} तो कैंप में करा लिया था"}
+{"intent": "done_elsewhere", "text": "अपने गांव में {t} करवा लिया"}
+{"intent": "done_elsewhere", "text": "किसी और जगह से करा लिया है"}
+{"intent": "feel_fine_question", "text": "मैं बिल्कुल ठीक हूं फिर {t} क्यों कराऊं"}
+{"intent": "feel_fine_question", "text": "मुझे कोई तकलीफ नहीं है तो जरूरी है क्या"}
+{"intent": "feel_fine_question", "text": "अब मैं अच्छा हूं क्या {t} छोड़ सकता हूं"}
+{"intent": "feel_fine_question", "text": "तबीयत ठीक है फिर भी जाना पड़ेगा"}
+{"intent": "feel_fine_question", "text": "ठीक लग रहा है तो {t} की क्या जरूरत"}
+{"intent": "feel_fine_question", "text": "मैं स्वस्थ हूं {t} कराना जरूरी है"}
+{"intent": "feel_fine_question", "text": "कोई परेशानी नहीं है फिर क्यों जाऊं"}
+{"intent": "feel_fine_question", "text": "अब आराम है तो आना पड़ेगा क्या"}
+{"intent": "need_help_transport", "text": "मुझे ले जाने वाला कोई नहीं है"}
+{"intent": "need_help_transport", "text": "मैं कैसे जाऊं"}
+{"intent": "need_help_transport", "text": "गाड़ी भेज सकते हो क्या"}
+{"intent": "need_help_transport", "text": "अकेले नहीं जा सकती"}
+{"intent": "need_help_transport", "text": "क्लिनिक बहुत दूर है"}
+{"intent": "need_help_transport", "text": "ऑटो या टैक्सी मिल जाएगी क्या"}
+{"intent": "need_help_transport", "text": "बस में नहीं चढ़ पाता"}
+{"intent": "need_help_transport", "text": "कोई लेने आ सकता है क्या"}
+{"intent": "need_help_transport", "text": "बेटा बाहर है कौन ले जाएगा"}
+{"intent": "need_help_transport", "text": "{t} के लिए घर पर आ सकते हैं क्या"}
+{"intent": "need_help_transport", "text": "नर्स को घर भेज दो"}
+{"intent": "need_help_transport", "text": "इतना चल नहीं पाता मैं"}
+{"intent": "need_help_transport", "text": "आने जाने का इंतजाम हो जाएगा"}
+{"intent": "need_help_transport", "text": "घर पर {t} हो सकता है क्या"}
+{"intent": "need_help_cost", "text": "{t} का कितना पैसा लगेगा"}
+{"intent": "need_help_cost", "text": "कितने रुपये लगेंगे"}
+{"intent": "need_help_cost", "text": "{t} मुफ्त है क्या"}
+{"intent": "need_help_cost", "text": "बहुत महंगा है"}
+{"intent": "need_help_cost", "text": "मेरे पास पैसे नहीं हैं"}
+{"intent": "need_help_cost", "text": "बीमा से हो जाएगा क्या"}
+{"intent": "need_help_cost", "text": "खर्चा कितना आएगा"}
+{"intent": "need_help_cost", "text": "फीस कितनी है"}
+{"intent": "need_help_cost", "text": "बुजुर्गों को छूट मिलती है क्या"}
+{"intent": "need_help_cost", "text": "आयुष्मान कार्ड चलेगा क्या"}
+{"intent": "need_help_cost", "text": "इतना पैसा नहीं दे सकता"}
+{"intent": "need_help_cost", "text": "पैसे बाद में दे सकते हैं क्या"}
+{"intent": "need_help_cost", "text": "{t} का दाम क्या है"}
+{"intent": "need_help_cost", "text": "पैसे लेकर आना है क्या"}
+{"intent": "need_help_general", "text": "मुझे मदद चाहिए"}
+{"intent": "need_help_general", "text": "मुझे सुई से डर लगता है"}
+{"intent": "need_help_general", "text": "{t} से डर लग रहा है"}
+{"intent": "need_help_general", "text": "क्या {t} में दर्द होगा"}
+{"intent": "need_help_general", "text": "मुझे समझ नहीं आ रहा"}
+{"intent": "need_help_general", "text": "कोई मेरी मदद करो"}
+{"intent": "need_help_general", "text": "मैं अकेली रहती हूं मदद चाहिए"}
+{"intent": "need_help_general", "text": "यह कैसे करना है मुझे नहीं आता"}
+{"intent": "need_help_general", "text": "जाने में घबराहट हो रही है"}
+{"intent": "need_help_general", "text": "कोई समझा दो मुझे"}
+{"intent": "need_help_general", "text": "मेरे साथ कोई नहीं है"}
+{"intent": "need_help_general", "text": "सुई लगने से दर्द होता है क्या"}
+{"intent": "need_help_general", "text": "मुझसे अकेले नहीं होगा"}
+{"intent": "need_help_general", "text": "कुछ समझ में नहीं आया"}
+{"intent": "book_or_change", "text": "अपॉइंटमेंट लेनी है"}
+{"intent": "book_or_change", "text": "तारीख बदल दो"}
+{"intent": "book_or_change", "text": "कल नहीं आ सकता"}
+{"intent": "book_or_change", "text": "अगले हफ्ते कर दो"}
+{"intent": "book_or_change", "text": "अपॉइंटमेंट रद्द करनी है"}
+{"intent": "book_or_change", "text": "{t} के लिए समय दे दो"}
+{"intent": "book_or_change", "text": "शाम को आ सकता हूं क्या"}
+{"intent": "book_or_change", "text": "मैं बाहर जा रहा हूं दूसरी तारीख दो"}
+{"intent": "book_or_change", "text": "रविवार को हो जाएगा क्या"}
+{"intent": "book_or_change", "text": "{t} की बुकिंग कर दो"}
+{"intent": "book_or_change", "text": "{t} आगे बढ़ा दो"}
+{"intent": "book_or_change", "text": "कौन सा समय खाली है"}
+{"intent": "book_or_change", "text": "सुबह का समय चाहिए"}
+{"intent": "book_or_change", "text": "दिन बदलना है मुझे"}
+{"intent": "report_status", "text": "मेरी रिपोर्ट आई क्या"}
+{"intent": "report_status", "text": "रिपोर्ट कब आएगी"}
+{"intent": "report_status", "text": "रिपोर्ट कहां है"}
+{"intent": "report_status", "text": "खून की रिपोर्ट बन गई क्या"}
+{"intent": "report_status", "text": "डॉक्टर ने रिपोर्ट देखी क्या"}
+{"intent": "report_status", "text": "रिपोर्ट भेज दो"}
+{"intent": "report_status", "text": "अभी तक रिपोर्ट नहीं मिली"}
+{"intent": "report_status", "text": "टेस्ट का नतीजा आ गया क्या"}
+{"intent": "report_status", "text": "मेरी रिपोर्ट दिखाओ"}
+{"intent": "report_status", "text": "रिपोर्ट तैयार है क्या"}
+{"intent": "report_status", "text": "लैब से रिपोर्ट मिली क्या आपको"}
+{"intent": "report_status", "text": "पिछले हफ्ते टेस्ट हुआ था रिपोर्ट का क्या हुआ"}
+{"intent": "repeat_or_louder", "text": "फिर से बोलो"}
+{"intent": "repeat_or_louder", "text": "दोबारा बोलिए"}
+{"intent": "repeat_or_louder", "text": "सुनाई नहीं दिया"}
+{"intent": "repeat_or_louder", "text": "जोर से बोलो"}
+{"intent": "repeat_or_louder", "text": "धीरे धीरे बोलो"}
+{"intent": "repeat_or_louder", "text": "क्या बोला आपने"}
+{"intent": "repeat_or_louder", "text": "एक बार और बताओ"}
+{"intent": "repeat_or_louder", "text": "अक्षर बहुत छोटे हैं"}
+{"intent": "repeat_or_louder", "text": "बड़ा करके दिखाओ"}
+{"intent": "repeat_or_louder", "text": "पढ़ा नहीं जा रहा"}
+{"intent": "repeat_or_louder", "text": "आवाज बढ़ाओ"}
+{"intent": "repeat_or_louder", "text": "समझ नहीं आया फिर से बोलो"}
+{"intent": "repeat_or_louder", "text": "थोड़ा तेज बोलिए"}
+{"intent": "call_clinic", "text": "क्लिनिक से बात करनी है"}
+{"intent": "call_clinic", "text": "क्लिनिक को फोन लगाओ"}
+{"intent": "call_clinic", "text": "क्लिनिक का नंबर दो"}
+{"intent": "call_clinic", "text": "डॉक्टर से बात कराओ"}
+{"intent": "call_clinic", "text": "किसी इंसान से बात करनी है"}
+{"intent": "call_clinic", "text": "फोन नंबर क्या है"}
+{"intent": "call_clinic", "text": "मुझे फोन करवा दो"}
+{"intent": "call_clinic", "text": "नर्स से बात करनी है"}
+{"intent": "call_clinic", "text": "क्लिनिक कब खुलता है"}
+{"intent": "call_clinic", "text": "क्लिनिक कहां है"}
+{"intent": "call_clinic", "text": "क्या अभी क्लिनिक खुला है"}
+{"intent": "call_clinic", "text": "किसी को बोलो मुझे फोन करे"}
+{"intent": "call_clinic", "text": "क्लिनिक का पता बताओ"}
+{"intent": "medicine_question", "text": "कौन सी गोली सुबह लेनी है"}
+{"intent": "medicine_question", "text": "दवाई बंद कर दूं क्या"}
+{"intent": "medicine_question", "text": "मेरी दवा खत्म हो गई"}
+{"intent": "medicine_question", "text": "गोली खाना भूल गया"}
+{"intent": "medicine_question", "text": "दिन में कितनी बार दवा लेनी है"}
+{"intent": "medicine_question", "text": "दो गोली एक साथ ले सकते हैं क्या"}
+{"intent": "medicine_question", "text": "इंसुलिन खाने से पहले लेना है क्या"}
+{"intent": "medicine_question", "text": "यह दवाई किस लिए है"}
+{"intent": "medicine_question", "text": "दर्द की गोली ले लूं क्या"}
+{"intent": "medicine_question", "text": "{t} के दिन बीपी की गोली लेनी है क्या"}
+{"intent": "medicine_question", "text": "दवाई खाने के बाद लेनी है"}
+{"intent": "medicine_question", "text": "दूसरी कंपनी की दवा दी है"}
+{"intent": "symptom_or_diagnosis", "text": "घुटने में दर्द है"}
+{"intent": "symptom_or_diagnosis", "text": "कल से बुखार है"}
+{"intent": "symptom_or_diagnosis", "text": "मेरी शुगर बढ़ी हुई है क्या"}
+{"intent": "symptom_or_diagnosis", "text": "क्या मुझे शुगर की बीमारी है"}
+{"intent": "symptom_or_diagnosis", "text": "उठने पर चक्कर आता है"}
+{"intent": "symptom_or_diagnosis", "text": "पैर में सूजन है"}
+{"intent": "symptom_or_diagnosis", "text": "रिपोर्ट में इस नंबर का क्या मतलब है"}
+{"intent": "symptom_or_diagnosis", "text": "रिपोर्ट नॉर्मल है क्या"}
+{"intent": "symptom_or_diagnosis", "text": "खांसी हो रही है"}
+{"intent": "symptom_or_diagnosis", "text": "पेट खराब है"}
+{"intent": "symptom_or_diagnosis", "text": "बहुत कमजोरी लग रही है"}
+{"intent": "symptom_or_diagnosis", "text": "कोई बड़ी बीमारी तो नहीं है"}
+{"intent": "symptom_or_diagnosis", "text": "टीके के बाद हाथ में दर्द है"}
+{"intent": "symptom_or_diagnosis", "text": "रात को नींद नहीं आती"}
+{"intent": "symptom_or_diagnosis", "text": "कमर में दर्द रहता है"}
+{"intent": "red_flag", "text": "सीने में बहुत तेज दर्द है"}
+{"intent": "red_flag", "text": "सांस नहीं आ रही है"}
+{"intent": "red_flag", "text": "पापा बेहोश हो गए उठ नहीं रहे"}
+{"intent": "red_flag", "text": "मुंह एक तरफ टेढ़ा हो गया है"}
+{"intent": "red_flag", "text": "अचानक एक हाथ नहीं उठ रहा"}
+{"intent": "red_flag", "text": "खून बंद नहीं हो रहा"}
+{"intent": "red_flag", "text": "सुई के बाद होंठ और जीभ सूज गए"}
+{"intent": "red_flag", "text": "मरना चाहता हूं"}
+{"intent": "red_flag", "text": "गिर गई और सिर में चोट लगी है"}
+{"intent": "red_flag", "text": "अचानक उल्टी सीधी बातें कर रहे हैं"}
+{"intent": "red_flag", "text": "छाती में जकड़न और पसीना आ रहा है"}
+{"intent": "red_flag", "text": "खून की उल्टी हो रही है"}
+{"intent": "red_flag", "text": "जीने का मन नहीं करता"}
+{"intent": "greeting_thanks", "text": "नमस्ते"}
+{"intent": "greeting_thanks", "text": "धन्यवाद"}
+{"intent": "greeting_thanks", "text": "शुक्रिया बेटा"}
+{"intent": "greeting_thanks", "text": "राम राम"}
+{"intent": "greeting_thanks", "text": "आप कैसे हैं"}
+{"intent": "greeting_thanks", "text": "बहुत अच्छा"}
+{"intent": "greeting_thanks", "text": "ठीक है धन्यवाद"}
+{"intent": "greeting_thanks", "text": "नमस्कार जी"}
+{"intent": "greeting_thanks", "text": "सुप्रभात"}
+{"intent": "greeting_thanks", "text": "आप कौन हैं"}
+{"intent": "greeting_thanks", "text": "बहुत बहुत शुक्रिया"}
+{"intent": "greeting_thanks", "text": "अच्छा ठीक है"}
+{"intent": "greeting_thanks", "text": "खुश रहो"}
+{"intent": "out_of_scope", "text": "आज मौसम कैसा है"}
+{"intent": "out_of_scope", "text": "क्रिकेट मैच कौन जीता"}
+{"intent": "out_of_scope", "text": "एक चुटकुला सुनाओ"}
+{"intent": "out_of_scope", "text": "पुराना गाना चलाओ"}
+{"intent": "out_of_scope", "text": "सोने का भाव क्या है"}
+{"intent": "out_of_scope", "text": "फोन रिचार्ज कर दो"}
+{"intent": "out_of_scope", "text": "दाल कैसे बनाते हैं"}
+{"intent": "out_of_scope", "text": "ट्रेन कब है"}
+{"intent": "out_of_scope", "text": "प्रधानमंत्री कौन है"}
+{"intent": "out_of_scope", "text": "आज की खबर बताओ"}
+{"intent": "out_of_scope", "text": "फिल्म का टिकट बुक करो"}
+{"intent": "out_of_scope", "text": "बैंक में कितना पैसा है"}
+{"intent": "out_of_scope", "text": "कहानी सुनाओ"}
+{"intent": "out_of_scope", "text": "सब्जी मंगवा दो"}
+{"intent": "out_of_scope", "text": "दिवाली कब है"}
+{"intent": "out_of_scope", "text": "बिजली का बिल भर दो"}
+{"intent": "out_of_scope", "text": "भजन लगा दो"}
+{"intent": "out_of_scope", "text": "पड़ोसी बहुत शोर करता है"}
+{"intent": "out_of_scope", "text": "उधार पैसा दे दो"}
+{"intent": "out_of_scope", "text": "कौन सा मोबाइल लूं"}
+{"intent": "book_or_change", "text": "शुक्रवार को आ जाऊं क्या"}
+{"intent": "book_or_change", "text": "सुबह 10 बजे का समय दो"}
+{"intent": "book_or_change", "text": "मुझे दूसरा दिन चाहिए"}
+{"intent": "book_or_change", "text": "शनिवार कर दो"}
+{"intent": "book_or_change", "text": "कोई और तारीख दे दो"}
+{"intent": "need_help_cost", "text": "{t} कितने का है"}
+{"intent": "need_help_cost", "text": "बिल कितना आएगा"}
+{"intent": "done_elsewhere", "text": "{t} गांव के अस्पताल में लग गया"}
+{"intent": "done_elsewhere", "text": "अपोलो में {t} करा लिया"}
+{"intent": "task_list", "text": "मेरे सारे काम बताओ"}
+{"intent": "task_list", "text": "सब काम बता दो"}
+{"intent": "task_list", "text": "मुझे कौन से काम करने हैं"}
+{"intent": "out_of_scope", "text": "टीवी नहीं चल रहा है"}
+{"intent": "out_of_scope", "text": "खाना मंगवा दो"}
+{"intent": "out_of_scope", "text": "पासपोर्ट कैसे बनता है"}
+{"intent": "out_of_scope", "text": "कितने बजे हैं"}
+{"intent": "out_of_scope", "text": "आज कौन सा दिन है"}
+{"intent": "out_of_scope", "text": "मेरा फोन ठीक कर दो"}
+{"intent": "out_of_scope", "text": "मंदिर कब खुलेगा"}
+{"intent": "when_due", "text": "{t} के लिए कितना समय बचा है"}
+{"intent": "when_due", "text": "{t} गुरुवार को है या शुक्रवार को"}
+{"intent": "when_due", "text": "डॉक्टर ने कितने दिन बाद बुलाया था"}
+{"intent": "when_due", "text": "एक हफ्ता बोला था या दो हफ्ते"}
+{"intent": "mark_done", "text": "{t} निपट गया"}
+{"intent": "mark_done", "text": "{t} तो कल ही करा आया"}
+{"intent": "mark_done", "text": "सुई लग गई, नर्स घर आई थी"}
+{"intent": "mark_done", "text": "सुबह घर से सैंपल ले गए"}
+{"intent": "report_status", "text": "खून दिए तीन दिन हो गए नतीजा नहीं आया"}
+{"intent": "report_status", "text": "सोमवार को खून ले गए थे कागज कब मिलेगा"}
+{"intent": "task_list", "text": "पर्ची खो गई उसमें क्या लिखा था"}
+{"intent": "task_list", "text": "सब हो गया या कुछ बाकी है"}
+{"intent": "task_list", "text": "डॉक्टर ने जो काम दिए थे सब भूल गया"}
+{"intent": "need_help_cost", "text": "इस महीने हाथ तंग है"}
+{"intent": "need_help_cost", "text": "जेब से देना पड़ेगा क्या"}
+{"intent": "need_help_transport", "text": "बस से तीन घंटे लगते हैं आना मुश्किल है"}
+{"intent": "need_help_transport", "text": "कोई छोड़ दे तो आ जाऊंगी"}
+{"intent": "need_help_general", "text": "पति बिस्तर पर हैं उनको छोड़कर कैसे आऊं"}
+{"intent": "need_help_general", "text": "फोन चलाना नहीं आता मुझे"}
+{"intent": "greeting_thanks", "text": "सब ठीक है शुक्रिया"}
+{"intent": "greeting_thanks", "text": "बस इतना ही था धन्यवाद"}
+{"intent": "out_of_scope", "text": "पोते का रिजल्ट कब आएगा"}
+{"intent": "out_of_scope", "text": "गैस सिलेंडर मंगवा दो"}
+{"intent": "out_of_scope", "text": "पड़ोसी को पिछले साल बीमारी हुई थी"}
+{"intent": "book_or_change", "text": "खून लेने वाले को नौ बजे के बाद भेजना"}
+{"intent": "symptom_or_diagnosis", "text": "शाम को पैर सूज जाते हैं"}
+{"intent": "symptom_or_diagnosis", "text": "बांह थोड़ी दुख रही है"}

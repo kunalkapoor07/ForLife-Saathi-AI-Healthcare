@@ -1,0 +1,282 @@
+{"intent": "task_list", "text": "ನಾನು ಏನು ಮಾಡಬೇಕು"}
+{"intent": "task_list", "text": "ನನಗೆ ಏನೇನು ಕೆಲಸ ಬಾಕಿ ಇದೆ"}
+{"intent": "task_list", "text": "ಡಾಕ್ಟರ್ ಏನು ಮಾಡಲು ಹೇಳಿದ್ದಾರೆ"}
+{"intent": "task_list", "text": "ನನ್ನ ಪಟ್ಟಿ ತೋರಿಸಿ"}
+{"intent": "task_list", "text": "ಇನ್ನೂ ಏನು ಉಳಿದಿದೆ"}
+{"intent": "task_list", "text": "ಯಾವ ಯಾವ ಪರೀಕ್ಷೆ ಮಾಡಿಸಬೇಕು"}
+{"intent": "task_list", "text": "ಮುಂದೆ ಏನು ಮಾಡಬೇಕು"}
+{"intent": "task_list", "text": "ಎಲ್ಲಾ ಹೇಳಿ ನಾನು ಏನು ಮಾಡಬೇಕು ಅಂತ"}
+{"intent": "task_list", "text": "ಈ ವಾರ ಏನು ಮಾಡಬೇಕು"}
+{"intent": "task_list", "text": "ಎಷ್ಟು ಕೆಲಸ ಬಾಕಿ ಇದೆ"}
+{"intent": "task_list", "text": "ನನಗೆ ಏನಾದರೂ ಬಾಕಿ ಇದೆಯಾ"}
+{"intent": "task_list", "text": "ಡಾಕ್ಟರ್ ಏನೇನು ಬರೆದಿದ್ದಾರೆ"}
+{"intent": "task_list", "text": "ನನ್ನ ಪ್ಲಾನ್ ಓದಿ ಹೇಳಿ"}
+{"intent": "task_detail", "text": "{t} ಅಂದರೆ ಏನು"}
+{"intent": "task_detail", "text": "{t} ಯಾಕೆ ಮಾಡಿಸಬೇಕು"}
+{"intent": "task_detail", "text": "ಇದು ಯಾತಕ್ಕೆ"}
+{"intent": "task_detail", "text": "{t} ಬಗ್ಗೆ ಹೇಳಿ"}
+{"intent": "task_detail", "text": "ಡಾಕ್ಟರ್ {t} ಯಾಕೆ ಹೇಳಿದ್ದಾರೆ"}
+{"intent": "task_detail", "text": "{t} ನಿಂದ ಏನು ಉಪಯೋಗ"}
+{"intent": "task_detail", "text": "{t} ಹೇಗೆ ಮಾಡುತ್ತಾರೆ"}
+{"intent": "task_detail", "text": "{t} ನಲ್ಲಿ ಏನು ಮಾಡುತ್ತಾರೆ"}
+{"intent": "task_detail", "text": "ಇದರಿಂದ ಏನು ಗೊತ್ತಾಗುತ್ತದೆ"}
+{"intent": "task_detail", "text": "{t} ಏನು ಅಂತ ನನಗೆ ಗೊತ್ತಿಲ್ಲ"}
+{"intent": "task_detail", "text": "{t} ಎಷ್ಟು ಹೊತ್ತು ಆಗುತ್ತದೆ"}
+{"intent": "task_detail", "text": "{t} ವಿವರಿಸಿ"}
+{"intent": "when_due", "text": "{t} ಯಾವಾಗ"}
+{"intent": "when_due", "text": "{t} ಯಾವಾಗ ಮಾಡಿಸಬೇಕು"}
+{"intent": "when_due", "text": "ಯಾವ ದಿನ ಬರಬೇಕು"}
+{"intent": "when_due", "text": "{t} ದಿನಾಂಕ ಯಾವುದು"}
+{"intent": "when_due", "text": "ಯಾವಾಗ ಹೋಗಬೇಕು"}
+{"intent": "when_due", "text": "ಕೊನೆಯ ದಿನ ಯಾವುದು"}
+{"intent": "when_due", "text": "ಎಷ್ಟು ದಿನ ಇದೆ ಇನ್ನೂ"}
+{"intent": "when_due", "text": "ನಾಳೆ ಹೋಗಬೇಕಾ"}
+{"intent": "when_due", "text": "ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ"}
+{"intent": "when_due", "text": "ಡಾಕ್ಟರ್ ಅನ್ನು ಮತ್ತೆ ಯಾವಾಗ ನೋಡಬೇಕು"}
+{"intent": "when_due", "text": "{t} ಈ ವಾರನಾ"}
+{"intent": "when_due", "text": "ತಡ ಆಗಿದೆಯಾ"}
+{"intent": "when_due", "text": "{t} ಯಾವಾಗೊಳಗೆ ಮಾಡಿಸಬೇಕು"}
+{"intent": "how_prepare", "text": "{t} ಗೆ ಹೇಗೆ ತಯಾರಾಗಬೇಕು"}
+{"intent": "how_prepare", "text": "ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ ಬರಬೇಕಾ"}
+{"intent": "how_prepare", "text": "{t} ಮೊದಲು ಊಟ ಮಾಡಬಹುದಾ"}
+{"intent": "how_prepare", "text": "ಕಾಫಿ ಕುಡಿದು ಬರಬಹುದಾ"}
+{"intent": "how_prepare", "text": "ಜೊತೆಗೆ ಏನು ತರಬೇಕು"}
+{"intent": "how_prepare", "text": "ಹಳೆಯ ವರದಿ ತರಬೇಕಾ"}
+{"intent": "how_prepare", "text": "{t} ಮೊದಲು ಏನು ಮಾಡಬೇಕು"}
+{"intent": "how_prepare", "text": "ತಿಂಡಿ ತಿನ್ನಬಹುದಾ"}
+{"intent": "how_prepare", "text": "ಉಪವಾಸ ಇರಬೇಕಾ"}
+{"intent": "how_prepare", "text": "ಯಾವ ಬಟ್ಟೆ ಹಾಕಿಕೊಂಡು ಬರಬೇಕು"}
+{"intent": "how_prepare", "text": "ಹೋಗುವ ಮುಂಚೆ ಏನು ಗಮನಿಸಬೇಕು"}
+{"intent": "how_prepare", "text": "ನೀರು ಕುಡಿಯಬಹುದಾ {t} ಮುಂಚೆ"}
+{"intent": "how_prepare", "text": "ಏನೇನು ತೆಗೆದುಕೊಂಡು ಬರಲಿ"}
+{"intent": "mark_done", "text": "{t} ಆಯಿತು"}
+{"intent": "mark_done", "text": "{t} ಮಾಡಿಸಿದೆ"}
+{"intent": "mark_done", "text": "{t} ಹಾಕಿಸಿಕೊಂಡೆ"}
+{"intent": "mark_done", "text": "ಕೆಲಸ ಮುಗಿಯಿತು"}
+{"intent": "mark_done", "text": "ನಿನ್ನೆ {t} ಮಾಡಿಸಿಕೊಂಡೆ"}
+{"intent": "mark_done", "text": "ಹೌದು ಆಗಿದೆ"}
+{"intent": "mark_done", "text": "ನಾನು ಮಾಡಿ ಆಯ್ತು"}
+{"intent": "mark_done", "text": "ಇವತ್ತು ಬೆಳಿಗ್ಗೆ {t} ಆಯ್ತು"}
+{"intent": "mark_done", "text": "ನರ್ಸ್ ಬಂದು {t} ಹಾಕಿದರು"}
+{"intent": "mark_done", "text": "{t} ಮುಗಿದಿದೆ ಅಂತ ಬರೆಯಿರಿ"}
+{"intent": "mark_done", "text": "ಕ್ಲಿನಿಕ್‌ಗೆ ಹೋಗಿ ಮಾಡಿಸಿಕೊಂಡು ಬಂದೆ"}
+{"intent": "mark_done", "text": "ಇವತ್ತು ರಕ್ತ ಕೊಟ್ಟೆ"}
+{"intent": "mark_done", "text": "{t} ಮಾಡಿಸಿ ಆಯಿತು"}
+{"intent": "done_elsewhere", "text": "{t} ಬೇರೆ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಮಾಡಿಸಿದೆ"}
+{"intent": "done_elsewhere", "text": "{t} ಬೇರೆ ಕಡೆ ಮಾಡಿಸಿಕೊಂಡೆ"}
+{"intent": "done_elsewhere", "text": "ಹೊರಗಿನ ಲ್ಯಾಬ್‌ನಲ್ಲಿ {t} ಆಯಿತು"}
+{"intent": "done_elsewhere", "text": "ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ {t} ಹಾಕಿಸಿಕೊಂಡೆ"}
+{"intent": "done_elsewhere", "text": "ಮಗ ಬೇರೆ ಲ್ಯಾಬ್‌ಗೆ ಕರೆದುಕೊಂಡು ಹೋಗಿ ಮಾಡಿಸಿದ"}
+{"intent": "done_elsewhere", "text": "ಮನೆ ಹತ್ತಿರದ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ {t} ಆಯ್ತು"}
+{"intent": "done_elsewhere", "text": "ಬೇರೆ ಡಾಕ್ಟರ್ ಹತ್ತಿರ {t} ಮಾಡಿಸಿದ್ದೇನೆ"}
+{"intent": "done_elsewhere", "text": "ಊರಿನಲ್ಲಿ {t} ಮಾಡಿಸಿಕೊಂಡು ಬಂದೆ"}
+{"intent": "done_elsewhere", "text": "ಕ್ಯಾಂಪ್‌ನಲ್ಲಿ {t} ಹಾಕಿಸಿಕೊಂಡಿದ್ದೇನೆ"}
+{"intent": "done_elsewhere", "text": "ಬೇರೆ ಜಾಗದಲ್ಲಿ ಆಗಿದೆ"}
+{"intent": "feel_fine_question", "text": "ನಾನು ಚೆನ್ನಾಗಿದ್ದೇನೆ {t} ಯಾಕೆ ಬೇಕು"}
+{"intent": "feel_fine_question", "text": "ನನಗೆ ಏನೂ ತೊಂದರೆ ಇಲ್ಲ ಹೋಗಲೇಬೇಕಾ"}
+{"intent": "feel_fine_question", "text": "ಈಗ ಆರಾಮಾಗಿದ್ದೇನೆ {t} ಬೇಕಾ"}
+{"intent": "feel_fine_question", "text": "ಆರೋಗ್ಯವಾಗಿದ್ದೇನೆ ಮತ್ತೆ ಯಾಕೆ {t}"}
+{"intent": "feel_fine_question", "text": "ಹುಷಾರಾಗಿದ್ದೇನೆ {t} ಬಿಡಬಹುದಾ"}
+{"intent": "feel_fine_question", "text": "ಏನೂ ಸಮಸ್ಯೆ ಇಲ್ಲ {t} ಅಗತ್ಯ ಇದೆಯಾ"}
+{"intent": "feel_fine_question", "text": "ಚೆನ್ನಾಗೇ ಇದ್ದೀನಿ ಬರಲೇಬೇಕಾ"}
+{"intent": "need_help_transport", "text": "ನನ್ನನ್ನು ಕರೆದುಕೊಂಡು ಹೋಗುವವರು ಯಾರೂ ಇಲ್ಲ"}
+{"intent": "need_help_transport", "text": "ನಾನು ಹೇಗೆ ಬರಲಿ"}
+{"intent": "need_help_transport", "text": "ಗಾಡಿ ಕಳುಹಿಸುತ್ತೀರಾ"}
+{"intent": "need_help_transport", "text": "ಒಬ್ಬಳೇ ಹೋಗಲು ಆಗುವುದಿಲ್ಲ"}
+{"intent": "need_help_transport", "text": "ಕ್ಲಿನಿಕ್ ತುಂಬಾ ದೂರ"}
+{"intent": "need_help_transport", "text": "ಆಟೋ ಸಿಗುತ್ತಾ"}
+{"intent": "need_help_transport", "text": "ಬಸ್ ಹತ್ತಲು ಆಗುವುದಿಲ್ಲ"}
+{"intent": "need_help_transport", "text": "ಯಾರಾದರೂ ಬಂದು ಕರೆದುಕೊಂಡು ಹೋಗುತ್ತಾರಾ"}
+{"intent": "need_help_transport", "text": "ಮಗ ಊರಲ್ಲಿ ಇಲ್ಲ ಯಾರು ಕರೆದುಕೊಂಡು ಹೋಗುತ್ತಾರೆ"}
+{"intent": "need_help_transport", "text": "ಮನೆಗೇ ಬಂದು {t} ಮಾಡುತ್ತೀರಾ"}
+{"intent": "need_help_transport", "text": "ನರ್ಸ್ ಮನೆಗೆ ಕಳುಹಿಸಿ"}
+{"intent": "need_help_transport", "text": "ಅಷ್ಟು ದೂರ ನಡೆಯಲು ಆಗಲ್ಲ"}
+{"intent": "need_help_transport", "text": "ವಾಹನದ ವ್ಯವಸ್ಥೆ ಇದೆಯಾ"}
+{"intent": "need_help_cost", "text": "{t} ಗೆ ಎಷ್ಟು ಹಣ ಆಗುತ್ತದೆ"}
+{"intent": "need_help_cost", "text": "ಎಷ್ಟು ರೂಪಾಯಿ"}
+{"intent": "need_help_cost", "text": "{t} ಉಚಿತವಾ"}
+{"intent": "need_help_cost", "text": "ತುಂಬಾ ದುಬಾರಿ"}
+{"intent": "need_help_cost", "text": "ನನ್ನ ಹತ್ತಿರ ದುಡ್ಡಿಲ್ಲ"}
+{"intent": "need_help_cost", "text": "ವಿಮೆ ಇದಕ್ಕೆ ಆಗುತ್ತಾ"}
+{"intent": "need_help_cost", "text": "ಖರ್ಚು ಎಷ್ಟಾಗುತ್ತದೆ"}
+{"intent": "need_help_cost", "text": "ಫೀಸ್ ಎಷ್ಟು"}
+{"intent": "need_help_cost", "text": "ಹಿರಿಯರಿಗೆ ರಿಯಾಯಿತಿ ಇದೆಯಾ"}
+{"intent": "need_help_cost", "text": "ಆಯುಷ್ಮಾನ್ ಕಾರ್ಡ್ ನಡೆಯುತ್ತಾ"}
+{"intent": "need_help_cost", "text": "ಅಷ್ಟು ಹಣ ಕೊಡಲು ಆಗುವುದಿಲ್ಲ"}
+{"intent": "need_help_cost", "text": "ಹಣ ಆಮೇಲೆ ಕೊಡಬಹುದಾ"}
+{"intent": "need_help_cost", "text": "{t} ಬೆಲೆ ಎಷ್ಟು"}
+{"intent": "need_help_cost", "text": "ದುಡ್ಡು ತರಬೇಕಾ"}
+{"intent": "need_help_general", "text": "ನನಗೆ ಸಹಾಯ ಬೇಕು"}
+{"intent": "need_help_general", "text": "ಸೂಜಿ ಅಂದರೆ ಭಯ"}
+{"intent": "need_help_general", "text": "{t} ಅಂದರೆ ಭಯ ಆಗುತ್ತದೆ"}
+{"intent": "need_help_general", "text": "{t} ಮಾಡಿದರೆ ನೋವಾಗುತ್ತಾ"}
+{"intent": "need_help_general", "text": "ನನಗೆ ಅರ್ಥ ಆಗುತ್ತಿಲ್ಲ"}
+{"intent": "need_help_general", "text": "ಯಾರಾದರೂ ಸಹಾಯ ಮಾಡಿ"}
+{"intent": "need_help_general", "text": "ನಾನು ಒಬ್ಬಳೇ ಇದ್ದೇನೆ ಸಹಾಯ ಬೇಕು"}
+{"intent": "need_help_general", "text": "ಇದನ್ನು ಹೇಗೆ ಮಾಡಬೇಕು ಗೊತ್ತಿಲ್ಲ"}
+{"intent": "need_help_general", "text": "ಹೋಗಲು ಹೆದರಿಕೆ ಆಗುತ್ತಿದೆ"}
+{"intent": "need_help_general", "text": "ಯಾರಾದರೂ ವಿವರಿಸಿ ಹೇಳಿ"}
+{"intent": "need_help_general", "text": "ನನ್ನ ಜೊತೆ ಯಾರೂ ಇಲ್ಲ"}
+{"intent": "need_help_general", "text": "ನನ್ನಿಂದ ಒಬ್ಬನೇ ಆಗಲ್ಲ"}
+{"intent": "need_help_general", "text": "ಏನೂ ತಿಳಿಯುತ್ತಿಲ್ಲ"}
+{"intent": "book_or_change", "text": "ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇಕು"}
+{"intent": "book_or_change", "text": "ದಿನಾಂಕ ಬದಲಾಯಿಸಿ"}
+{"intent": "book_or_change", "text": "ನಾಳೆ ಬರಲು ಆಗುವುದಿಲ್ಲ"}
+{"intent": "book_or_change", "text": "ಮುಂದಿನ ವಾರಕ್ಕೆ ಹಾಕಿ"}
+{"intent": "book_or_change", "text": "ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ರದ್ದು ಮಾಡಿ"}
+{"intent": "book_or_change", "text": "{t} ಗೆ ಸಮಯ ಕೊಡಿ"}
+{"intent": "book_or_change", "text": "ಸಂಜೆ ಬರಬಹುದಾ"}
+{"intent": "book_or_change", "text": "ನಾನು ಊರಿಗೆ ಹೋಗುತ್ತಿದ್ದೇನೆ ಬೇರೆ ದಿನ ಕೊಡಿ"}
+{"intent": "book_or_change", "text": "ಭಾನುವಾರ ಆಗುತ್ತಾ"}
+{"intent": "book_or_change", "text": "{t} ಬುಕ್ ಮಾಡಿ"}
+{"intent": "book_or_change", "text": "{t} ಮುಂದೂಡಿ"}
+{"intent": "book_or_change", "text": "ಯಾವ ಸಮಯ ಖಾಲಿ ಇದೆ"}
+{"intent": "book_or_change", "text": "ಬೆಳಗಿನ ಸಮಯ ಬೇಕು"}
+{"intent": "book_or_change", "text": "ಬೇರೆ ದಿನ ಬರಬಹುದಾ"}
+{"intent": "report_status", "text": "ನನ್ನ ವರದಿ ಬಂದಿದೆಯಾ"}
+{"intent": "report_status", "text": "ರಿಪೋರ್ಟ್ ಯಾವಾಗ ಬರುತ್ತದೆ"}
+{"intent": "report_status", "text": "ವರದಿ ಎಲ್ಲಿದೆ"}
+{"intent": "report_status", "text": "ರಕ್ತದ ರಿಪೋರ್ಟ್ ಸಿದ್ಧ ಆಗಿದೆಯಾ"}
+{"intent": "report_status", "text": "ಡಾಕ್ಟರ್ ರಿಪೋರ್ಟ್ ನೋಡಿದರಾ"}
+{"intent": "report_status", "text": "ರಿಪೋರ್ಟ್ ಕಳುಹಿಸಿ"}
+{"intent": "report_status", "text": "ಇನ್ನೂ ರಿಪೋರ್ಟ್ ಸಿಕ್ಕಿಲ್ಲ"}
+{"intent": "report_status", "text": "ಟೆಸ್ಟ್ ಫಲಿತಾಂಶ ಬಂತಾ"}
+{"intent": "report_status", "text": "ನನ್ನ ವರದಿ ತೋರಿಸಿ"}
+{"intent": "report_status", "text": "ಲ್ಯಾಬ್‌ನಿಂದ ವರದಿ ಬಂತಾ"}
+{"intent": "report_status", "text": "ಕಳೆದ ವಾರ ಟೆಸ್ಟ್ ಆಯ್ತು ರಿಪೋರ್ಟ್ ಏನಾಯ್ತು"}
+{"intent": "repeat_or_louder", "text": "ಮತ್ತೆ ಹೇಳಿ"}
+{"intent": "repeat_or_louder", "text": "ಇನ್ನೊಮ್ಮೆ ಹೇಳಿ"}
+{"intent": "repeat_or_louder", "text": "ಕೇಳಿಸಲಿಲ್ಲ"}
+{"intent": "repeat_or_louder", "text": "ಜೋರಾಗಿ ಹೇಳಿ"}
+{"intent": "repeat_or_louder", "text": "ನಿಧಾನವಾಗಿ ಹೇಳಿ"}
+{"intent": "repeat_or_louder", "text": "ಏನು ಹೇಳಿದಿರಿ"}
+{"intent": "repeat_or_louder", "text": "ಅಕ್ಷರ ತುಂಬಾ ಚಿಕ್ಕದು"}
+{"intent": "repeat_or_louder", "text": "ದೊಡ್ಡದಾಗಿ ತೋರಿಸಿ"}
+{"intent": "repeat_or_louder", "text": "ಓದಲು ಆಗುತ್ತಿಲ್ಲ"}
+{"intent": "repeat_or_louder", "text": "ಶಬ್ದ ಹೆಚ್ಚಿಸಿ"}
+{"intent": "repeat_or_louder", "text": "ಮತ್ತೊಂದು ಸಲ ಹೇಳಿ"}
+{"intent": "repeat_or_louder", "text": "ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ"}
+{"intent": "call_clinic", "text": "ಕ್ಲಿನಿಕ್ ಜೊತೆ ಮಾತನಾಡಬೇಕು"}
+{"intent": "call_clinic", "text": "ಕ್ಲಿನಿಕ್‌ಗೆ ಫೋನ್ ಮಾಡಿ"}
+{"intent": "call_clinic", "text": "ಕ್ಲಿನಿಕ್ ನಂಬರ್ ಕೊಡಿ"}
+{"intent": "call_clinic", "text": "ಡಾಕ್ಟರ್ ಜೊತೆ ಮಾತನಾಡಬೇಕು"}
+{"intent": "call_clinic", "text": "ಯಾರಾದರೂ ಮನುಷ್ಯರ ಜೊತೆ ಮಾತನಾಡಬೇಕು"}
+{"intent": "call_clinic", "text": "ಫೋನ್ ನಂಬರ್ ಏನು"}
+{"intent": "call_clinic", "text": "ನನಗೆ ಫೋನ್ ಮಾಡಲು ಹೇಳಿ"}
+{"intent": "call_clinic", "text": "ನರ್ಸ್ ಜೊತೆ ಮಾತನಾಡಬೇಕು"}
+{"intent": "call_clinic", "text": "ಕ್ಲಿನಿಕ್ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ"}
+{"intent": "call_clinic", "text": "ಕ್ಲಿನಿಕ್ ಎಲ್ಲಿದೆ"}
+{"intent": "call_clinic", "text": "ಈಗ ಕ್ಲಿನಿಕ್ ತೆರೆದಿದೆಯಾ"}
+{"intent": "call_clinic", "text": "ಕ್ಲಿನಿಕ್ ವಿಳಾಸ ಹೇಳಿ"}
+{"intent": "medicine_question", "text": "ಯಾವ ಮಾತ್ರೆ ಬೆಳಿಗ್ಗೆ ತೆಗೆದುಕೊಳ್ಳಬೇಕು"}
+{"intent": "medicine_question", "text": "ಔಷಧಿ ನಿಲ್ಲಿಸಬಹುದಾ"}
+{"intent": "medicine_question", "text": "ನನ್ನ ಮಾತ್ರೆ ಮುಗಿದಿದೆ"}
+{"intent": "medicine_question", "text": "ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳಲು ಮರೆತೆ"}
+{"intent": "medicine_question", "text": "ದಿನಕ್ಕೆ ಎಷ್ಟು ಸಲ ಔಷಧಿ"}
+{"intent": "medicine_question", "text": "ಎರಡು ಮಾತ್ರೆ ಒಟ್ಟಿಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದಾ"}
+{"intent": "medicine_question", "text": "ಇನ್ಸುಲಿನ್ ಊಟಕ್ಕೆ ಮುಂಚೆನಾ"}
+{"intent": "medicine_question", "text": "ಈ ಔಷಧಿ ಯಾತಕ್ಕೆ"}
+{"intent": "medicine_question", "text": "ನೋವಿನ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳಲಾ"}
+{"intent": "medicine_question", "text": "{t} ದಿನ ಬಿಪಿ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳಬೇಕಾ"}
+{"intent": "medicine_question", "text": "ಊಟದ ನಂತರ ಮಾತ್ರೆನಾ"}
+{"intent": "symptom_or_diagnosis", "text": "ಮಂಡಿ ನೋವು ಇದೆ"}
+{"intent": "symptom_or_diagnosis", "text": "ನಿನ್ನೆಯಿಂದ ಜ್ವರ"}
+{"intent": "symptom_or_diagnosis", "text": "ನನ್ನ ಶುಗರ್ ಜಾಸ್ತಿ ಇದೆಯಾ"}
+{"intent": "symptom_or_diagnosis", "text": "ನನಗೆ ಸಕ್ಕರೆ ಕಾಯಿಲೆ ಇದೆಯಾ"}
+{"intent": "symptom_or_diagnosis", "text": "ಎದ್ದಾಗ ತಲೆ ಸುತ್ತುತ್ತದೆ"}
+{"intent": "symptom_or_diagnosis", "text": "ಕಾಲು ಊದಿಕೊಂಡಿದೆ"}
+{"intent": "symptom_or_diagnosis", "text": "ವರದಿಯಲ್ಲಿ ಈ ಸಂಖ್ಯೆ ಅಂದರೆ ಏನು"}
+{"intent": "symptom_or_diagnosis", "text": "ರಿಪೋರ್ಟ್ ನಾರ್ಮಲ್ ಇದೆಯಾ"}
+{"intent": "symptom_or_diagnosis", "text": "ಕೆಮ್ಮು ಬರುತ್ತಿದೆ"}
+{"intent": "symptom_or_diagnosis", "text": "ಹೊಟ್ಟೆ ಸರಿ ಇಲ್ಲ"}
+{"intent": "symptom_or_diagnosis", "text": "ತುಂಬಾ ಸುಸ್ತು"}
+{"intent": "symptom_or_diagnosis", "text": "ದೊಡ್ಡ ಕಾಯಿಲೆ ಏನಾದರೂ ಇದೆಯಾ"}
+{"intent": "symptom_or_diagnosis", "text": "ಲಸಿಕೆ ನಂತರ ಕೈ ನೋವು"}
+{"intent": "symptom_or_diagnosis", "text": "ರಾತ್ರಿ ನಿದ್ದೆ ಬರುವುದಿಲ್ಲ"}
+{"intent": "symptom_or_diagnosis", "text": "ಬೆನ್ನು ನೋವು ಇದೆ"}
+{"intent": "red_flag", "text": "ಎದೆಯಲ್ಲಿ ತುಂಬಾ ನೋವು"}
+{"intent": "red_flag", "text": "ಉಸಿರಾಡಲು ಆಗುತ್ತಿಲ್ಲ"}
+{"intent": "red_flag", "text": "ಅಪ್ಪ ಪ್ರಜ್ಞೆ ತಪ್ಪಿ ಬಿದ್ದಿದ್ದಾರೆ"}
+{"intent": "red_flag", "text": "ಮುಖ ಒಂದು ಕಡೆ ಸೊಟ್ಟ ಆಗಿದೆ"}
+{"intent": "red_flag", "text": "ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಒಂದು ಕೈ ಎತ್ತಲು ಆಗುತ್ತಿಲ್ಲ"}
+{"intent": "red_flag", "text": "ರಕ್ತ ನಿಲ್ಲುತ್ತಿಲ್ಲ"}
+{"intent": "red_flag", "text": "ಲಸಿಕೆ ನಂತರ ತುಟಿ ನಾಲಿಗೆ ಊದಿಕೊಂಡಿದೆ"}
+{"intent": "red_flag", "text": "ಸಾಯಬೇಕು ಅನಿಸುತ್ತಿದೆ"}
+{"intent": "red_flag", "text": "ಬಿದ್ದು ತಲೆಗೆ ಪೆಟ್ಟಾಗಿದೆ"}
+{"intent": "red_flag", "text": "ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಏನೇನೋ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ"}
+{"intent": "red_flag", "text": "ಎದೆ ಬಿಗಿತ ಬೆವರು ಬರುತ್ತಿದೆ"}
+{"intent": "red_flag", "text": "ರಕ್ತ ವಾಂತಿ ಆಗುತ್ತಿದೆ"}
+{"intent": "greeting_thanks", "text": "ನಮಸ್ಕಾರ"}
+{"intent": "greeting_thanks", "text": "ಧನ್ಯವಾದ"}
+{"intent": "greeting_thanks", "text": "ತುಂಬಾ ಧನ್ಯವಾದಗಳು"}
+{"intent": "greeting_thanks", "text": "ಶುಭೋದಯ"}
+{"intent": "greeting_thanks", "text": "ಹೇಗಿದ್ದೀರಾ"}
+{"intent": "greeting_thanks", "text": "ಸರಿ ಧನ್ಯವಾದ"}
+{"intent": "greeting_thanks", "text": "ತುಂಬಾ ಒಳ್ಳೆಯದು"}
+{"intent": "greeting_thanks", "text": "ನೀವು ಯಾರು"}
+{"intent": "greeting_thanks", "text": "ಸರಿ ಆಯ್ತು"}
+{"intent": "greeting_thanks", "text": "ಒಳ್ಳೆಯದಾಗಲಿ"}
+{"intent": "greeting_thanks", "text": "ಹಲೋ"}
+{"intent": "greeting_thanks", "text": "ಥ್ಯಾಂಕ್ಸ್"}
+{"intent": "out_of_scope", "text": "ಇವತ್ತು ಹವಾಮಾನ ಹೇಗಿದೆ"}
+{"intent": "out_of_scope", "text": "ಕ್ರಿಕೆಟ್ ಪಂದ್ಯ ಯಾರು ಗೆದ್ದರು"}
+{"intent": "out_of_scope", "text": "ಒಂದು ಜೋಕ್ ಹೇಳಿ"}
+{"intent": "out_of_scope", "text": "ಹಳೆಯ ಹಾಡು ಹಾಕಿ"}
+{"intent": "out_of_scope", "text": "ಚಿನ್ನದ ಬೆಲೆ ಎಷ್ಟು"}
+{"intent": "out_of_scope", "text": "ಫೋನ್ ರೀಚಾರ್ಜ್ ಮಾಡಿ"}
+{"intent": "out_of_scope", "text": "ಸಾರು ಹೇಗೆ ಮಾಡುವುದು"}
+{"intent": "out_of_scope", "text": "ರೈಲು ಯಾವಾಗ"}
+{"intent": "out_of_scope", "text": "ಪ್ರಧಾನ ಮಂತ್ರಿ ಯಾರು"}
+{"intent": "out_of_scope", "text": "ಇವತ್ತಿನ ಸುದ್ದಿ ಹೇಳಿ"}
+{"intent": "out_of_scope", "text": "ಸಿನಿಮಾ ಟಿಕೆಟ್ ಬುಕ್ ಮಾಡಿ"}
+{"intent": "out_of_scope", "text": "ಬ್ಯಾಂಕ್‌ನಲ್ಲಿ ಎಷ್ಟು ಹಣ ಇದೆ"}
+{"intent": "out_of_scope", "text": "ಕಥೆ ಹೇಳಿ"}
+{"intent": "out_of_scope", "text": "ತರಕಾರಿ ತರಿಸಿ"}
+{"intent": "out_of_scope", "text": "ದೀಪಾವಳಿ ಯಾವಾಗ"}
+{"intent": "out_of_scope", "text": "ಕರೆಂಟ್ ಬಿಲ್ ಕಟ್ಟಿ"}
+{"intent": "out_of_scope", "text": "ಭಜನೆ ಹಾಕಿ"}
+{"intent": "out_of_scope", "text": "ಪಕ್ಕದ ಮನೆಯವರು ಗಲಾಟೆ ಮಾಡುತ್ತಾರೆ"}
+{"intent": "out_of_scope", "text": "ಸಾಲ ಕೊಡಿ"}
+{"intent": "out_of_scope", "text": "ಯಾವ ಮೊಬೈಲ್ ತೆಗೆದುಕೊಳ್ಳಲಿ"}
+{"intent": "book_or_change", "text": "ಶುಕ್ರವಾರ ಬರಲಾ"}
+{"intent": "book_or_change", "text": "ಬೆಳಿಗ್ಗೆ 10 ಗಂಟೆಗೆ ಸಮಯ ಕೊಡಿ"}
+{"intent": "book_or_change", "text": "ಶನಿವಾರ ಮಾಡಿ"}
+{"intent": "book_or_change", "text": "ಬೇರೆ ದಿನಾಂಕ ಕೊಡಿ"}
+{"intent": "need_help_cost", "text": "ಬಿಲ್ ಎಷ್ಟಾಗುತ್ತದೆ"}
+{"intent": "need_help_cost", "text": "{t} ಗೆ ಎಷ್ಟು ದುಡ್ಡು"}
+{"intent": "done_elsewhere", "text": "ಊರಿನ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ {t} ಆಯಿತು"}
+{"intent": "done_elsewhere", "text": "ಅಪೋಲೋದಲ್ಲಿ {t} ಮಾಡಿಸಿದೆ"}
+{"intent": "task_list", "text": "ನನ್ನ ಎಲ್ಲಾ ಕೆಲಸ ಹೇಳಿ"}
+{"intent": "task_list", "text": "ನನ್ನ ಕೆಲಸಗಳು ಏನು"}
+{"intent": "out_of_scope", "text": "ಟಿವಿ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ"}
+{"intent": "out_of_scope", "text": "ಊಟ ಆರ್ಡರ್ ಮಾಡಿ"}
+{"intent": "out_of_scope", "text": "ಪಾಸ್‌ಪೋರ್ಟ್ ಹೇಗೆ ಮಾಡಿಸುವುದು"}
+{"intent": "out_of_scope", "text": "ಈಗ ಎಷ್ಟು ಗಂಟೆ"}
+{"intent": "out_of_scope", "text": "ಇವತ್ತು ಯಾವ ದಿನ"}
+{"intent": "out_of_scope", "text": "ದೇವಸ್ಥಾನ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ"}
+{"intent": "when_due", "text": "{t} ಗೆ ಇನ್ನೂ ಎಷ್ಟು ಸಮಯ ಇದೆ"}
+{"intent": "when_due", "text": "{t} ಗುರುವಾರನಾ ಶುಕ್ರವಾರನಾ"}
+{"intent": "when_due", "text": "ಡಾಕ್ಟ್ರು ಎಷ್ಟು ದಿನ ಬಿಟ್ಟು ಬರಕ್ಕೆ ಹೇಳಿದ್ರು"}
+{"intent": "when_due", "text": "ಒಂದು ವಾರನಾ ಎರಡು ವಾರನಾ"}
+{"intent": "when_due", "text": "{t} ಯಾವತ್ತು ಮಾಡಿಸ್ಬೇಕು"}
+{"intent": "mark_done", "text": "{t} ನಿನ್ನೇನೇ ಆಯ್ತು"}
+{"intent": "mark_done", "text": "{t} ಮಾಡಿಸ್ಕೊಂಡು ಬಂದೆ"}
+{"intent": "mark_done", "text": "ರಕ್ತ ಕೊಟ್ಟು ಬಂದಿದೀನಿ"}
+{"intent": "mark_done", "text": "ಅದು ಆಯ್ತು ಕಣಮ್ಮ"}
+{"intent": "report_status", "text": "ಸೋಮವಾರ ರಕ್ತ ತಗೊಂಡ್ರು ಪೇಪರ್ ಇನ್ನೂ ಸಿಕ್ಕಿಲ್ಲ"}
+{"intent": "report_status", "text": "ರಿಪೋರ್ಟ್ ಬಂತೇನಪ್ಪ"}
+{"intent": "task_list", "text": "ಚೀಟಿ ಕಳೆದುಹೋಗಿದೆ ಅದರಲ್ಲಿ ಏನು ಬರೆದಿತ್ತು"}
+{"intent": "task_list", "text": "ಎಲ್ಲಾ ಆಯ್ತಾ ಇನ್ನೇನಾದ್ರೂ ಇದೆಯಾ"}
+{"intent": "need_help_transport", "text": "ಕರ್ಕೊಂಡು ಹೋಗಕ್ಕೆ ಯಾರೂ ಇಲ್ಲ"}
+{"intent": "need_help_transport", "text": "ಲ್ಯಾಬ್ ದೂರ ಹೇಗೆ ಬರ್ಲಿ"}
+{"intent": "need_help_transport", "text": "ಬಸ್ಸಲ್ಲಿ ಮೂರು ಗಂಟೆ ಆಗುತ್ತೆ"}
+{"intent": "need_help_general", "text": "ಫೋನ್ ಬಳಸೋಕೆ ಬರಲ್ಲ ನನಗೆ"}
+{"intent": "need_help_general", "text": "ಮಗ ಇದೆಲ್ಲ ನೋಡ್ಕೊಳ್ತಿದ್ದ ಈಗ ಇಲ್ಲ"}
+{"intent": "how_prepare", "text": "{t} ಗೆ ಏನೇನ್ ತಗೊಂಡು ಬರ್ಲಿ"}
+{"intent": "repeat_or_louder", "text": "ಏನಂದ್ರಿ ಮತ್ತೆ ಹೇಳಿ"}
+{"intent": "repeat_or_louder", "text": "ಮೆಲ್ಲಗೆ ಹೇಳಿ"}
+{"intent": "greeting_thanks", "text": "ಎಲ್ಲಾ ಚೆನ್ನಾಗಿದೆ ಧನ್ಯವಾದ"}
+{"intent": "out_of_scope", "text": "ಮೊಮ್ಮಗನ ರಿಸಲ್ಟ್ ಯಾವಾಗ"}
+{"intent": "out_of_scope", "text": "ಗ್ಯಾಸ್ ಸಿಲಿಂಡರ್ ಬುಕ್ ಮಾಡಿ"}
+{"intent": "out_of_scope", "text": "ಮ್ಯಾಚ್ ಯಾರು ಗೆದ್ರು"}
+{"intent": "book_or_change", "text": "ರಕ್ತ ತಗೊಳ್ಳೋರನ್ನ ಒಂಬತ್ತು ಗಂಟೆ ಮೇಲೆ ಕಳಿಸಿ"}

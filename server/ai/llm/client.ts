@@ -1,0 +1,156 @@
+import type { Services } from '../../context.ts';
+import type { LlmConfig } from '../../config.ts';
+import { one } from '../../db.ts';
+import { log } from '../../log.ts';
+
+/**
+ * One small client for four providers. It sends a prompt and gets JSON back.
+ *
+ * It never throws for a provider problem: it returns null and the caller uses
+ * the rules engine. Limits: 8 seconds per try, one retry, a daily cap counted
+ * in Postgres. Prompts and answers are never logged; only sizes and cost are.
+ */
+export interface LlmRequest {
+  purpose: 'plan' | 'intent';
+  system: string;
+  user: string;
+  /** JSON Schema for the answer. */
+  schema: Record<string, unknown>;
+  maxTokens: number;
+}
+
+interface Call {
+  url: string;
+  headers: Record<string, string>;
+  body: unknown;
+  read: (json: any) => { text: string; input: number; output: number };
+}
+
+const BASE = {
+  openai: 'https://api.openai.com/v1',
+  groq: 'https://api.groq.com/openai/v1',
+  anthropic: 'https://api.anthropic.com/v1',
+  gemini: 'https://generativelanguage.googleapis.com/v1beta',
+} as const;
+
+/** The request each provider expects. Pure, so tests can check it. */
+export function buildCall(config: LlmConfig, request: LlmRequest): Call {
+  const base = config.baseUrl ?? BASE[config.provider];
+  switch (config.provider) {
+    case 'openai':
+    case 'groq':
+      return {
+        url: `${base}/chat/completions`,
+        headers: { authorization: `Bearer ${config.apiKey}` },
+        body: {
+          model: config.model,
+          max_completion_tokens: request.maxTokens,
+          messages: [{ role: 'system', content: request.system }, { role: 'user', content: request.user }],
+          response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: request.schema } },
+        },
+        read: (j) => ({ text: j.choices[0].message.content, input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 }),
+      };
+    case 'anthropic':
+      // A forced tool call is the structured output that every model version accepts.
+      return {
+        url: `${base}/messages`,
+        headers: { 'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01' },
+        body: {
+          model: config.model,
+          max_tokens: request.maxTokens,
+          system: request.system,
+          messages: [{ role: 'user', content: request.user }],
+          tools: [{ name: 'answer', description: 'Return the answer.', input_schema: request.schema }],
+          tool_choice: { type: 'tool', name: 'answer' },
+        },
+        read: (j) => ({
+          text: JSON.stringify(j.content.find((c: { type: string }) => c.type === 'tool_use').input),
+          input: j.usage?.input_tokens ?? 0,
+          output: j.usage?.output_tokens ?? 0,
+        }),
+      };
+    case 'gemini':
+      return {
+        url: `${base}/models/${encodeURIComponent(config.model)}:generateContent`,
+        headers: { 'x-goog-api-key': config.apiKey },
+        body: {
+          systemInstruction: { parts: [{ text: request.system }] },
+          contents: [{ role: 'user', parts: [{ text: request.user }] }],
+          generationConfig: { maxOutputTokens: request.maxTokens, responseMimeType: 'application/json', responseJsonSchema: request.schema },
+        },
+        read: (j) => ({
+          text: j.candidates[0].content.parts.map((p: { text?: string }) => p.text ?? '').join(''),
+          input: j.usageMetadata?.promptTokenCount ?? 0,
+          output: j.usageMetadata?.candidatesTokenCount ?? 0,
+        }),
+      };
+  }
+}
+
+/** USD per million tokens, from LLM_PRICE_IN and LLM_PRICE_OUT. Prices change, so none are built in. */
+function cost(input: number, output: number): number | null {
+  const inPrice = Number(process.env.LLM_PRICE_IN);
+  const outPrice = Number(process.env.LLM_PRICE_OUT);
+  if (!process.env.LLM_PRICE_IN || !process.env.LLM_PRICE_OUT || Number.isNaN(inPrice + outPrice)) return null;
+  return (input * inPrice + output * outPrice) / 1_000_000;
+}
+
+const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
+
+export async function askLlm(services: Services, request: LlmRequest): Promise<unknown | null> {
+  const { pool, config } = services;
+  if (!config.llm) return null;
+  const llm = config.llm;
+
+  // Reserve a place under the daily cap first, so parallel calls cannot pass it.
+  const slot = await one<{ id: string }>(
+    pool,
+    `insert into llm_calls (provider, model, purpose, ok, error_code)
+     select $1, $2, $3, false, 'started'
+     where (select count(*) from llm_calls where at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') < $4
+     returning id`,
+    [llm.provider, llm.model, request.purpose, llm.dailyCap],
+  );
+  if (!slot) {
+    log('llm_daily_cap_reached');
+    return null;
+  }
+
+  const call = buildCall(llm, request);
+  const started = Date.now();
+  let error = 'unknown';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(call.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...call.headers },
+        body: JSON.stringify(call.body),
+        signal: AbortSignal.timeout(llm.timeoutMs),
+      });
+      if (!response.ok) {
+        error = `http_${response.status}`;
+        await response.body?.cancel();
+        if (RETRYABLE.has(response.status)) continue;
+        break;
+      }
+      const { text, input, output } = call.read(await response.json());
+      const answer: unknown = JSON.parse(text);
+      const usd = cost(input, output);
+      const ms = Date.now() - started;
+      await one(
+        pool,
+        'update llm_calls set ok = true, error_code = null, input_tokens = $2, output_tokens = $3, cost_usd = $4, ms = $5 where id = $1',
+        [slot.id, input, output, usd, ms],
+      );
+      log('llm_call', { provider: llm.provider, purpose: request.purpose, ok: true, input, output, usd, ms, attempt });
+      return answer;
+    } catch (e) {
+      // Timeout, broken connection, or an answer that is not JSON.
+      error = e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'bad_answer';
+    }
+  }
+  const ms = Date.now() - started;
+  await one(pool, 'update llm_calls set error_code = $2, ms = $3 where id = $1', [slot.id, error, ms]);
+  log('llm_call', { provider: llm.provider, purpose: request.purpose, ok: false, error, ms });
+  return null;
+}

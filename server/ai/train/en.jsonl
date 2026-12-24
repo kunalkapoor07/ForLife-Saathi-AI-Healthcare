@@ -1,0 +1,333 @@
+{"intent": "task_list", "text": "what do I have to do"}
+{"intent": "task_list", "text": "what are my tasks"}
+{"intent": "task_list", "text": "tell me everything the doctor asked me to do"}
+{"intent": "task_list", "text": "what is left to do"}
+{"intent": "task_list", "text": "show my list"}
+{"intent": "task_list", "text": "is anything pending for me"}
+{"intent": "task_list", "text": "what all things are remaining"}
+{"intent": "task_list", "text": "what did the doctor tell me to do"}
+{"intent": "task_list", "text": "how many things do I need to finish"}
+{"intent": "task_list", "text": "read out my plan"}
+{"intent": "task_list", "text": "what should I do next"}
+{"intent": "task_list", "text": "what is my care plan"}
+{"intent": "task_list", "text": "anything else I need to complete this week"}
+{"intent": "task_list", "text": "give me the full list of tests and vaccines"}
+{"intent": "task_detail", "text": "what is {t}"}
+{"intent": "task_detail", "text": "why do I need {t}"}
+{"intent": "task_detail", "text": "what happens in {t}"}
+{"intent": "task_detail", "text": "what is this {t} for"}
+{"intent": "task_detail", "text": "tell me more about {t}"}
+{"intent": "task_detail", "text": "why did the doctor ask for {t}"}
+{"intent": "task_detail", "text": "explain {t} to me"}
+{"intent": "task_detail", "text": "what will they do in {t}"}
+{"intent": "task_detail", "text": "I do not know what {t} is"}
+{"intent": "task_detail", "text": "what is the use of {t}"}
+{"intent": "task_detail", "text": "how is {t} done"}
+{"intent": "task_detail", "text": "what does it check"}
+{"intent": "task_detail", "text": "why this one"}
+{"intent": "task_detail", "text": "how long does {t} take"}
+{"intent": "when_due", "text": "when is {t}"}
+{"intent": "when_due", "text": "what is the date of {t}"}
+{"intent": "when_due", "text": "by when should I do {t}"}
+{"intent": "when_due", "text": "when do I have to go"}
+{"intent": "when_due", "text": "what is the last date for {t}"}
+{"intent": "when_due", "text": "is {t} this week"}
+{"intent": "when_due", "text": "how many days are left"}
+{"intent": "when_due", "text": "which day is my {t}"}
+{"intent": "when_due", "text": "is it late already"}
+{"intent": "when_due", "text": "when is my next visit"}
+{"intent": "when_due", "text": "do I have to go tomorrow"}
+{"intent": "when_due", "text": "what day should I come"}
+{"intent": "when_due", "text": "till when can I do it"}
+{"intent": "when_due", "text": "when should {t} be done"}
+{"intent": "how_prepare", "text": "how do I get ready for {t}"}
+{"intent": "how_prepare", "text": "should I come with an empty stomach"}
+{"intent": "how_prepare", "text": "do I need to fast before {t}"}
+{"intent": "how_prepare", "text": "can I eat before {t}"}
+{"intent": "how_prepare", "text": "can I drink water or tea before {t}"}
+{"intent": "how_prepare", "text": "what should I bring with me"}
+{"intent": "how_prepare", "text": "do I need to carry old reports"}
+{"intent": "how_prepare", "text": "what should I wear for {t}"}
+{"intent": "how_prepare", "text": "anything to do before {t}"}
+{"intent": "how_prepare", "text": "should I skip breakfast"}
+{"intent": "how_prepare", "text": "how should I prepare"}
+{"intent": "how_prepare", "text": "do I need to bring any papers"}
+{"intent": "how_prepare", "text": "is fasting needed"}
+{"intent": "how_prepare", "text": "what to keep in mind before going"}
+{"intent": "mark_done", "text": "I have done {t}"}
+{"intent": "mark_done", "text": "{t} is done"}
+{"intent": "mark_done", "text": "I finished it"}
+{"intent": "mark_done", "text": "I took {t} yesterday"}
+{"intent": "mark_done", "text": "I got {t} today morning"}
+{"intent": "mark_done", "text": "it is over now"}
+{"intent": "mark_done", "text": "I already went for {t}"}
+{"intent": "mark_done", "text": "yes I completed that"}
+{"intent": "mark_done", "text": "please mark {t} as done"}
+{"intent": "mark_done", "text": "the nurse came and gave {t}"}
+{"intent": "mark_done", "text": "I went to the clinic and got it done"}
+{"intent": "mark_done", "text": "{t} happened on Monday"}
+{"intent": "mark_done", "text": "done with {t}"}
+{"intent": "mark_done", "text": "my blood was taken today"}
+{"intent": "done_elsewhere", "text": "I got {t} at another hospital"}
+{"intent": "done_elsewhere", "text": "I already did {t} in a different clinic"}
+{"intent": "done_elsewhere", "text": "my son took me to another lab for {t}"}
+{"intent": "done_elsewhere", "text": "{t} was done at a government hospital"}
+{"intent": "done_elsewhere", "text": "I had it done outside"}
+{"intent": "done_elsewhere", "text": "I went to some other place and finished it"}
+{"intent": "done_elsewhere", "text": "took {t} near my daughter's house"}
+{"intent": "done_elsewhere", "text": "done from another lab last week"}
+{"intent": "done_elsewhere", "text": "our family doctor gave me {t}"}
+{"intent": "done_elsewhere", "text": "I did it somewhere else"}
+{"intent": "done_elsewhere", "text": "it was done at the hospital near my home"}
+{"intent": "done_elsewhere", "text": "my company camp did {t}"}
+{"intent": "feel_fine_question", "text": "I feel fine, do I still need {t}"}
+{"intent": "feel_fine_question", "text": "I am perfectly well, why should I go"}
+{"intent": "feel_fine_question", "text": "I have no problem now, is it necessary"}
+{"intent": "feel_fine_question", "text": "I feel healthy so can I skip {t}"}
+{"intent": "feel_fine_question", "text": "is {t} really needed if I am okay"}
+{"intent": "feel_fine_question", "text": "nothing is wrong with me, why this"}
+{"intent": "feel_fine_question", "text": "I am better now, should I still come"}
+{"intent": "feel_fine_question", "text": "why do I need {t} when I feel good"}
+{"intent": "feel_fine_question", "text": "can I leave it since I am fine"}
+{"intent": "feel_fine_question", "text": "I am all right, is it compulsory"}
+{"intent": "need_help_transport", "text": "I have no one to take me"}
+{"intent": "need_help_transport", "text": "how will I go there"}
+{"intent": "need_help_transport", "text": "I need a taxi to come"}
+{"intent": "need_help_transport", "text": "can you send a car"}
+{"intent": "need_help_transport", "text": "I cannot travel alone"}
+{"intent": "need_help_transport", "text": "the clinic is too far for me"}
+{"intent": "need_help_transport", "text": "I cannot climb the bus"}
+{"intent": "need_help_transport", "text": "can someone pick me up"}
+{"intent": "need_help_transport", "text": "can the nurse come home instead"}
+{"intent": "need_help_transport", "text": "I cannot walk that much"}
+{"intent": "need_help_transport", "text": "my son is away so nobody can bring me"}
+{"intent": "need_help_transport", "text": "is there any vehicle from the clinic"}
+{"intent": "need_help_transport", "text": "can you do {t} at my home"}
+{"intent": "need_help_transport", "text": "who will drop me"}
+{"intent": "need_help_cost", "text": "how much does {t} cost"}
+{"intent": "need_help_cost", "text": "what is the price"}
+{"intent": "need_help_cost", "text": "how much money do I need to bring"}
+{"intent": "need_help_cost", "text": "is {t} free"}
+{"intent": "need_help_cost", "text": "it is too expensive for me"}
+{"intent": "need_help_cost", "text": "I cannot afford it"}
+{"intent": "need_help_cost", "text": "will insurance pay for {t}"}
+{"intent": "need_help_cost", "text": "do I have to pay"}
+{"intent": "need_help_cost", "text": "any discount for senior citizens"}
+{"intent": "need_help_cost", "text": "what are the charges for {t}"}
+{"intent": "need_help_cost", "text": "is it covered in ayushman card"}
+{"intent": "need_help_cost", "text": "can I pay later"}
+{"intent": "need_help_cost", "text": "I do not have money now"}
+{"intent": "need_help_cost", "text": "how many rupees will it be"}
+{"intent": "need_help_general", "text": "I need help"}
+{"intent": "need_help_general", "text": "I am scared of the injection"}
+{"intent": "need_help_general", "text": "I am afraid of {t}"}
+{"intent": "need_help_general", "text": "will {t} hurt"}
+{"intent": "need_help_general", "text": "I do not understand this"}
+{"intent": "need_help_general", "text": "please help me"}
+{"intent": "need_help_general", "text": "this is confusing for me"}
+{"intent": "need_help_general", "text": "I live alone and need some help"}
+{"intent": "need_help_general", "text": "I am nervous about going"}
+{"intent": "need_help_general", "text": "can somebody explain this to me"}
+{"intent": "need_help_general", "text": "I do not know how to do this"}
+{"intent": "need_help_general", "text": "will the needle be painful"}
+{"intent": "need_help_general", "text": "I cannot manage this by myself"}
+{"intent": "need_help_general", "text": "nobody is there to help me"}
+{"intent": "book_or_change", "text": "I want to book an appointment"}
+{"intent": "book_or_change", "text": "can you change my date"}
+{"intent": "book_or_change", "text": "I cannot come tomorrow"}
+{"intent": "book_or_change", "text": "please shift it to next week"}
+{"intent": "book_or_change", "text": "I want to cancel my appointment"}
+{"intent": "book_or_change", "text": "fix a time for {t}"}
+{"intent": "book_or_change", "text": "can I come in the evening instead"}
+{"intent": "book_or_change", "text": "I am going out of town, give another date"}
+{"intent": "book_or_change", "text": "is Sunday possible"}
+{"intent": "book_or_change", "text": "book {t} for me"}
+{"intent": "book_or_change", "text": "can we postpone {t}"}
+{"intent": "book_or_change", "text": "which slots are free"}
+{"intent": "book_or_change", "text": "please reschedule my visit"}
+{"intent": "book_or_change", "text": "I need a morning appointment"}
+{"intent": "report_status", "text": "has my report come"}
+{"intent": "report_status", "text": "where is my report"}
+{"intent": "report_status", "text": "is my result ready"}
+{"intent": "report_status", "text": "when will I get my report"}
+{"intent": "report_status", "text": "did the doctor see my report"}
+{"intent": "report_status", "text": "I have not received the report"}
+{"intent": "report_status", "text": "can you send my report"}
+{"intent": "report_status", "text": "my test was last week, what about the report"}
+{"intent": "report_status", "text": "show me my reports"}
+{"intent": "report_status", "text": "is the blood report ready"}
+{"intent": "report_status", "text": "did you get the lab report"}
+{"intent": "report_status", "text": "when will the results come"}
+{"intent": "repeat_or_louder", "text": "please say it again"}
+{"intent": "repeat_or_louder", "text": "repeat that"}
+{"intent": "repeat_or_louder", "text": "I could not hear you"}
+{"intent": "repeat_or_louder", "text": "speak louder"}
+{"intent": "repeat_or_louder", "text": "speak slowly please"}
+{"intent": "repeat_or_louder", "text": "what did you say"}
+{"intent": "repeat_or_louder", "text": "once more"}
+{"intent": "repeat_or_louder", "text": "the letters are too small"}
+{"intent": "repeat_or_louder", "text": "make the text bigger"}
+{"intent": "repeat_or_louder", "text": "I cannot read this"}
+{"intent": "repeat_or_louder", "text": "say that again slowly"}
+{"intent": "repeat_or_louder", "text": "pardon"}
+{"intent": "repeat_or_louder", "text": "increase the volume"}
+{"intent": "repeat_or_louder", "text": "I did not catch that"}
+{"intent": "call_clinic", "text": "I want to talk to the clinic"}
+{"intent": "call_clinic", "text": "call the clinic"}
+{"intent": "call_clinic", "text": "give me the clinic number"}
+{"intent": "call_clinic", "text": "connect me to the doctor"}
+{"intent": "call_clinic", "text": "I want to speak to a person"}
+{"intent": "call_clinic", "text": "what is the phone number"}
+{"intent": "call_clinic", "text": "how do I contact the clinic"}
+{"intent": "call_clinic", "text": "please ask someone to call me"}
+{"intent": "call_clinic", "text": "I want to talk to the nurse"}
+{"intent": "call_clinic", "text": "let me speak to the receptionist"}
+{"intent": "call_clinic", "text": "is the clinic open now"}
+{"intent": "call_clinic", "text": "what time does the clinic open"}
+{"intent": "call_clinic", "text": "where is the clinic"}
+{"intent": "call_clinic", "text": "dial the clinic for me"}
+{"intent": "medicine_question", "text": "which tablet should I take in the morning"}
+{"intent": "medicine_question", "text": "can I stop my medicine"}
+{"intent": "medicine_question", "text": "I missed my dose"}
+{"intent": "medicine_question", "text": "how many times should I take this tablet"}
+{"intent": "medicine_question", "text": "can I take two tablets together"}
+{"intent": "medicine_question", "text": "should I take insulin before food"}
+{"intent": "medicine_question", "text": "my medicine is finished"}
+{"intent": "medicine_question", "text": "is this medicine safe with my other tablets"}
+{"intent": "medicine_question", "text": "can I take a pain killer"}
+{"intent": "medicine_question", "text": "should I take my BP tablet on the day of {t}"}
+{"intent": "medicine_question", "text": "what is this capsule for"}
+{"intent": "medicine_question", "text": "can I change my medicine"}
+{"intent": "medicine_question", "text": "the pharmacy gave a different brand"}
+{"intent": "medicine_question", "text": "can I take the tablet after food"}
+{"intent": "symptom_or_diagnosis", "text": "my knees are paining"}
+{"intent": "symptom_or_diagnosis", "text": "I have fever since yesterday"}
+{"intent": "symptom_or_diagnosis", "text": "is my sugar high"}
+{"intent": "symptom_or_diagnosis", "text": "do I have diabetes"}
+{"intent": "symptom_or_diagnosis", "text": "I feel dizzy when I get up"}
+{"intent": "symptom_or_diagnosis", "text": "my legs are swollen"}
+{"intent": "symptom_or_diagnosis", "text": "what does this number in my report mean"}
+{"intent": "symptom_or_diagnosis", "text": "is my report normal"}
+{"intent": "symptom_or_diagnosis", "text": "I have a cough"}
+{"intent": "symptom_or_diagnosis", "text": "my stomach is upset"}
+{"intent": "symptom_or_diagnosis", "text": "I am feeling very weak"}
+{"intent": "symptom_or_diagnosis", "text": "is it something serious"}
+{"intent": "symptom_or_diagnosis", "text": "my arm is sore after the vaccine"}
+{"intent": "symptom_or_diagnosis", "text": "I am not able to sleep at night"}
+{"intent": "symptom_or_diagnosis", "text": "is my cholesterol bad"}
+{"intent": "symptom_or_diagnosis", "text": "my back is hurting"}
+{"intent": "red_flag", "text": "I have severe chest pain"}
+{"intent": "red_flag", "text": "I cannot breathe"}
+{"intent": "red_flag", "text": "my husband fainted and is not waking up"}
+{"intent": "red_flag", "text": "one side of her face is drooping"}
+{"intent": "red_flag", "text": "he cannot move his left arm suddenly"}
+{"intent": "red_flag", "text": "I am bleeding and it is not stopping"}
+{"intent": "red_flag", "text": "my lips and tongue are swelling after the injection"}
+{"intent": "red_flag", "text": "I want to end my life"}
+{"intent": "red_flag", "text": "she fell and hit her head"}
+{"intent": "red_flag", "text": "he is suddenly confused and talking nonsense"}
+{"intent": "red_flag", "text": "my chest is tight and I am sweating"}
+{"intent": "red_flag", "text": "vomiting blood"}
+{"intent": "red_flag", "text": "please help he has collapsed"}
+{"intent": "red_flag", "text": "she is gasping for air"}
+{"intent": "greeting_thanks", "text": "hello"}
+{"intent": "greeting_thanks", "text": "good morning"}
+{"intent": "greeting_thanks", "text": "thank you"}
+{"intent": "greeting_thanks", "text": "thanks a lot"}
+{"intent": "greeting_thanks", "text": "namaste"}
+{"intent": "greeting_thanks", "text": "okay thank you very much"}
+{"intent": "greeting_thanks", "text": "hi"}
+{"intent": "greeting_thanks", "text": "good evening"}
+{"intent": "greeting_thanks", "text": "you are very helpful"}
+{"intent": "greeting_thanks", "text": "bye"}
+{"intent": "greeting_thanks", "text": "how are you"}
+{"intent": "greeting_thanks", "text": "ok fine thanks"}
+{"intent": "greeting_thanks", "text": "god bless you"}
+{"intent": "greeting_thanks", "text": "who are you"}
+{"intent": "out_of_scope", "text": "what is the weather today"}
+{"intent": "out_of_scope", "text": "who won the cricket match"}
+{"intent": "out_of_scope", "text": "tell me a joke"}
+{"intent": "out_of_scope", "text": "play an old song"}
+{"intent": "out_of_scope", "text": "what is the price of gold"}
+{"intent": "out_of_scope", "text": "recharge my phone"}
+{"intent": "out_of_scope", "text": "how do I cook dal"}
+{"intent": "out_of_scope", "text": "when is the next train to Mysore"}
+{"intent": "out_of_scope", "text": "who is the prime minister"}
+{"intent": "out_of_scope", "text": "what is the news"}
+{"intent": "out_of_scope", "text": "book a movie ticket"}
+{"intent": "out_of_scope", "text": "what is my bank balance"}
+{"intent": "out_of_scope", "text": "write a letter for me"}
+{"intent": "out_of_scope", "text": "tell me a story"}
+{"intent": "out_of_scope", "text": "order vegetables"}
+{"intent": "out_of_scope", "text": "my neighbour makes a lot of noise"}
+{"intent": "out_of_scope", "text": "what day is Diwali"}
+{"intent": "out_of_scope", "text": "change my electricity bill address"}
+{"intent": "out_of_scope", "text": "can you lend me money"}
+{"intent": "out_of_scope", "text": "which mobile should I buy"}
+{"intent": "book_or_change", "text": "can I come on Friday instead of Monday"}
+{"intent": "book_or_change", "text": "I want to come at 10 am"}
+{"intent": "book_or_change", "text": "is 4 pm free"}
+{"intent": "book_or_change", "text": "move it to Saturday"}
+{"intent": "book_or_change", "text": "another day would be better for me"}
+{"intent": "need_help_cost", "text": "what will be the bill"}
+{"intent": "need_help_cost", "text": "how much will you charge me"}
+{"intent": "need_help_cost", "text": "is there a fee"}
+{"intent": "done_elsewhere", "text": "I did {t} at Apollo hospital"}
+{"intent": "done_elsewhere", "text": "{t} is finished, but not at your clinic"}
+{"intent": "done_elsewhere", "text": "got {t} in my village"}
+{"intent": "task_list", "text": "which works are pending"}
+{"intent": "task_list", "text": "tell me my tasks"}
+{"intent": "task_list", "text": "what tests are given to me"}
+{"intent": "out_of_scope", "text": "my TV is not working"}
+{"intent": "out_of_scope", "text": "fix my mobile phone"}
+{"intent": "out_of_scope", "text": "how to make a passport"}
+{"intent": "out_of_scope", "text": "order food for me"}
+{"intent": "out_of_scope", "text": "what time is it"}
+{"intent": "out_of_scope", "text": "who is the chief minister"}
+{"intent": "out_of_scope", "text": "play a game with me"}
+{"intent": "out_of_scope", "text": "I want to buy a new fridge"}
+{"intent": "out_of_scope", "text": "translate this letter"}
+{"intent": "out_of_scope", "text": "what is the capital of France"}
+{"intent": "when_due", "text": "how long do I have to do {t}"}
+{"intent": "when_due", "text": "how many weeks are left for {t}"}
+{"intent": "how_prepare", "text": "is it okay to have tea before {t}"}
+{"intent": "how_prepare", "text": "may I have dinner the night before {t}"}
+{"intent": "when_due", "text": "is {t} on Thursday or Friday"}
+{"intent": "when_due", "text": "did he say one week or three weeks for the next visit"}
+{"intent": "when_due", "text": "which day did the doctor ask me to come back"}
+{"intent": "when_due", "text": "I forgot the date of {t}"}
+{"intent": "when_due", "text": "is it on Wednesday or did I mix it up"}
+{"intent": "mark_done", "text": "{t} is over, the technician came in the evening"}
+{"intent": "mark_done", "text": "I am back from the clinic, finished {t}"}
+{"intent": "mark_done", "text": "they already collected my sample at home"}
+{"intent": "mark_done", "text": "went there on Tuesday and completed it"}
+{"intent": "report_status", "text": "they took my blood on Monday, why no paper yet"}
+{"intent": "report_status", "text": "the lab has not given me any paper till now"}
+{"intent": "report_status", "text": "is the paper of {t} ready"}
+{"intent": "task_list", "text": "I lost my prescription, what was written in it"}
+{"intent": "task_list", "text": "is there anything left for me or is everything over"}
+{"intent": "task_list", "text": "I misplaced the slip, tell me what was on it"}
+{"intent": "how_prepare", "text": "what all should I carry for {t}"}
+{"intent": "how_prepare", "text": "do I have to remove my jewellery for {t}"}
+{"intent": "how_prepare", "text": "which papers to take along"}
+{"intent": "need_help_cost", "text": "how much will it all come to"}
+{"intent": "need_help_cost", "text": "I live on a small pension, is it costly"}
+{"intent": "need_help_cost", "text": "does my mediclaim cover this"}
+{"intent": "need_help_transport", "text": "if somebody drops me I can come"}
+{"intent": "need_help_transport", "text": "it takes three hours by bus from my place"}
+{"intent": "need_help_transport", "text": "I do not know how to book a cab"}
+{"intent": "need_help_general", "text": "my son does all this and he is not here"}
+{"intent": "need_help_general", "text": "I do not know how to use this phone"}
+{"intent": "need_help_general", "text": "my husband is bedridden and I cannot leave him"}
+{"intent": "task_detail", "text": "why did he write {t} for me when I have no complaint"}
+{"intent": "task_detail", "text": "what is the need for {t}, my eyes are good"}
+{"intent": "greeting_thanks", "text": "that is all for now, thanks"}
+{"intent": "greeting_thanks", "text": "everything is fine, thank you"}
+{"intent": "greeting_thanks", "text": "you people are very kind"}
+{"intent": "out_of_scope", "text": "when will my grandson get his exam result"}
+{"intent": "out_of_scope", "text": "book a gas cylinder"}
+{"intent": "out_of_scope", "text": "when does the school reopen"}
+{"intent": "out_of_scope", "text": "my friend had an operation last year"}
+{"intent": "out_of_scope", "text": "my brother had a stroke long ago"}
+{"intent": "book_or_change", "text": "send the sample person after nine in the morning"}
+{"intent": "book_or_change", "text": "tell them to come after 8"}

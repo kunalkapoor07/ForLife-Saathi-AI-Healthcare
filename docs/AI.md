@@ -1,0 +1,74 @@
+# AI
+
+Design rule: **the model may choose, only approved words speak.** Software reads notes, reports and questions. What a patient reads comes from a doctor or from fixed text.
+
+## State of the demo
+
+No language model is connected. Everything below runs on rules and one small classifier, and the screens say so. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. It has not been tried with a real provider.
+
+## The four parts
+
+### 1. Drafting tasks from a note (`server/ai/extract.ts`, `due.ts`, `lexicon.ts`)
+
+The note is split into sentences and clauses. In each clause the rules look for a test, vaccine or visit, a date, and what the doctor said about it.
+
+- Refused, already done, "if needed" and past results do not become tasks. They are listed with the reason.
+- Medicines, doses and diagnoses never become tasks.
+- Every task keeps the exact words it came from, with their position in the note.
+- "2/52", "3 monthly", "15 din baad" and "by 15 Jan" are understood. A month counts as 30 days. "After Diwali" leaves the date empty for the doctor.
+- `confidence` is a fixed table of deductions. It is not a probability.
+
+The doctor must accept or remove each task. Until then the patient sees nothing.
+
+### 2. Explaining a report (`server/ai/report.ts`)
+
+- A number is compared only with the range printed on that report. No range means "unknown".
+- Named bands, such as "prediabetes", are not treated as a normal range.
+- Damaged or impossible numbers are flagged and kept out of the patient's text.
+- The draft uses fixed sentences. It says whether a number is inside, above or below the range, and not what that means.
+
+This feature is off by default. A doctor reads, edits and releases each text.
+
+### 3. Patient questions (`server/ai/intent.ts`, `redflags.ts`, `classifier.ts`, `answers.ts`)
+
+In this order:
+
+1. Emergency signs, by rules in English, Hindi, Hinglish and Kannada. The answer is fixed: 112 first, then 108. For self-harm: 14416 (Tele MANAS) or 112.
+2. Medicine and symptom words. These always go to the clinic.
+3. A classifier picks one of 20 intents: multinomial logistic regression on words, shared concepts and character pieces. About 210 KB, trained on 1,235 sentences we wrote with an AI assistant. `npm run train` rebuilds the same file every time.
+4. Not sure: the clinic gets the question, and the answer includes the 112 line.
+
+Asking never changes a task. The answer may offer a button, and the person has to press it.
+
+### 4. An outside language model, if one is set up (`server/ai/llm/`)
+
+- It may propose tasks and pick an intent. Both are choices from a list.
+- The rules run every time. A proposal is dropped if the task type is unknown, the quote is not exactly in the note, or the rules read that phrase as refused, done, conditional or a medicine.
+- The patient's name and phone-like numbers are masked first. Other names in the note are not.
+- 8 seconds per try, one retry, a daily limit, then back to the rules.
+- We store the size and cost of a call. We do not store or log the text.
+
+Set `LLM_PROVIDER`, `LLM_API_KEY` and `LLM_MODEL` to use it. There is no default model.
+
+## How good is it?
+
+All test sets are synthetic. An AI model wrote and labelled them. No clinician or native speaker has checked them. Details and every failure: [`eval/RESULTS.md`](../eval/RESULTS.md).
+
+| | v1, held-out | v2, not held-out |
+|---|---|---|
+| Emergency signs caught | 56 of 68 | 68 of 68 |
+| False alarms | 4 of 256 | 0 of 256 |
+| Intent accuracy | 77.2% | 92.9% |
+| Note tasks, F1 | 0.824 | 1.000 |
+| Forbidden text turned into a task | 4 | 0 |
+| Wrong lab numbers | 3 | 0 |
+
+v2 was scored after its author had read the v1 failures, so it says little about real use. A second author then wrote a fresh set and scored it once: **63 of 80** emergency signs caught ([`eval/BLIND2.md`](../eval/BLIND2.md)). Because of that result, patient questions are off by default for a clinic. They are on in this demo only, marked as a trial. Every patient screen has an emergency button that uses no AI.
+
+## Limits
+
+- Reading rules have a time test: no text the API accepts may take longer than 200 ms (`tests/speed.test.ts`).
+- The software misses emergencies that people describe in new ways. Self-harm and Kannada were weakest. Never rely on it.
+- Hindi and Kannada wording needs a review by native-speaking clinicians.
+- Notes were typed text. Handwriting, photos and real lab PDFs were not tested. Speech was not tested.
+- Nobody has measured whether patients understand the texts better.

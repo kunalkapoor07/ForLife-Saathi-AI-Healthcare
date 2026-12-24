@@ -1,0 +1,50 @@
+import { createHash } from 'node:crypto';
+
+/** All environment variables are read here and nowhere else. */
+export type LlmProvider = 'openai' | 'anthropic' | 'gemini' | 'groq';
+const PROVIDERS: readonly LlmProvider[] = ['openai', 'anthropic', 'gemini', 'groq'];
+
+export interface LlmConfig {
+  provider: LlmProvider;
+  apiKey: string;
+  model: string;
+  dailyCap: number;
+  timeoutMs: number;
+  /** Override for tests or a gateway. */
+  baseUrl?: string;
+}
+
+export interface Config {
+  databaseUrl: string;
+  /** Keys the hash of IP addresses. */
+  secret: string;
+  llm: LlmConfig | null;
+}
+
+export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const databaseUrl = env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL is not set');
+  return {
+    databaseUrl,
+    // Without APP_SECRET we derive one from DATABASE_URL, which is itself secret
+    // and the same for every instance.
+    secret: env.APP_SECRET || createHash('sha256').update(`saathi:${databaseUrl}`).digest('hex'),
+    llm: readLlm(env),
+  };
+}
+
+function readLlm(env: NodeJS.ProcessEnv): LlmConfig | null {
+  const provider = PROVIDERS.find((p) => p === env.LLM_PROVIDER);
+  // No default model: a wrong guess would fail or cost money.
+  const model = env.LLM_MODEL;
+  if (!provider || !env.LLM_API_KEY || !model) return null;
+  const cap = Number(env.LLM_DAILY_CAP);
+  return {
+    provider,
+    model,
+    apiKey: env.LLM_API_KEY,
+    dailyCap: env.LLM_DAILY_CAP && Number.isInteger(cap) && cap >= 0 ? cap : 200,
+    timeoutMs: 8000,
+    ...(env.LLM_BASE_URL ? { baseUrl: env.LLM_BASE_URL } : {}),
+  };
+}

@@ -1,0 +1,46 @@
+import { useSyncExternalStore } from 'react';
+import type { DemoStart, StaffRole } from '../../../shared/types.ts';
+import { startDemo } from './api.ts';
+
+/** The demo sandbox this browser is using. Synthetic data only; it expires after 24 hours. */
+export interface DemoSession extends DemoStart { role: StaffRole }
+
+const KEY = 'saathi.demo';
+const listeners = new Set<() => void>();
+let raw: string | null = read();
+let parsed: DemoSession | null = parse(raw);
+
+function read() { try { return localStorage.getItem(KEY); } catch { return null; } }
+function parse(s: string | null): DemoSession | null {
+  if (!s) return null;
+  try {
+    const d = JSON.parse(s) as DemoSession;
+    return new Date(d.expiresAt).getTime() > Date.now() ? d : null;
+  } catch { return null; }
+}
+function set(d: DemoSession | null) {
+  parsed = d;
+  raw = d ? JSON.stringify(d) : null;
+  try { if (raw) localStorage.setItem(KEY, raw); else localStorage.removeItem(KEY); } catch { /* private mode: keep it in memory */ }
+  listeners.forEach((l) => l());
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === KEY) { raw = e.newValue; parsed = parse(raw); listeners.forEach((l) => l()); }
+});
+
+export function useDemo(): DemoSession | null {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => parsed);
+}
+export async function newDemo(): Promise<DemoSession> {
+  const d: DemoSession = { ...(await startDemo()), role: 'doctor' };
+  set(d);
+  return d;
+}
+export async function currentOrNewDemo(): Promise<DemoSession> { return parsed ?? newDemo(); }
+export function setRole(role: StaffRole) { if (parsed) set({ ...parsed, role }); }
+/** A new link switches the older ones off, so keep the newest for the demo's own "see what they see" buttons. */
+export function rememberPatientLink(patientId: string, link: string) {
+  const token = new URLSearchParams(link.split('#')[1] ?? '').get('t');
+  if (parsed && token) set({ ...parsed, demoPatients: parsed.demoPatients.map((p) => (p.id === patientId ? { ...p, patientToken: token } : p)) });
+}
+export function endDemo() { set(null); }

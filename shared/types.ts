@@ -1,0 +1,628 @@
+/**
+ * Types shared by the API and the web app.
+ *
+ * Everything that crosses the network is described here, so a change in the
+ * API breaks the web build instead of breaking a patient's screen.
+ */
+
+// ---------------------------------------------------------------------------
+// Basic vocabularies
+// ---------------------------------------------------------------------------
+
+/** Languages the patient can read. */
+export type Lang = 'en' | 'hi' | 'kn';
+export const LANGS: readonly Lang[] = ['en', 'hi', 'kn'];
+
+/** Languages a patient can type or speak. Hinglish is Hindi in Latin script. */
+export type InputLang = Lang | 'hinglish';
+
+/** One text in every language we support. */
+export type Localized = Record<Lang, string>;
+
+export type TextSize = 'normal' | 'large' | 'xlarge';
+export type Role = 'doctor' | 'coordinator' | 'patient' | 'caregiver';
+export type StaffRole = Extract<Role, 'doctor' | 'coordinator'>;
+export type LivesWith = 'alone' | 'spouse' | 'family';
+
+export type TaskKind = 'vaccine' | 'test' | 'visit';
+
+export type TaskState =
+  | 'suggested' // drafted, only the clinic can see it
+  | 'approved' // the doctor approved it, the patient can see it
+  | 'understood' // the patient said the instruction is clear
+  | 'arranged' // someone has booked or organised it
+  | 'needs_help' // the patient or caregiver asked for help
+  | 'done_reported' // the patient says it is done; NOT counted as complete
+  | 'done_elsewhere' // done at another clinic or lab; the clinic still has to confirm it
+  | 'report_received' // tests only: the clinic has the report
+  | 'reviewed' // tests only: the doctor has read the report
+  | 'confirmed' // the clinic confirmed it; the only state that counts
+  | 'declined' // the patient said no
+  | 'cancelled'; // the clinic withdrew it
+
+/** 'feel_fine' = "I feel fine, do I still need it?". The clinic answers that, never the software. */
+export type HelpReason =
+  | 'feel_fine' | 'transport' | 'cost' | 'fear' | 'not_clear' | 'alone' | 'other';
+export const HELP_REASONS: readonly HelpReason[] = [
+  'feel_fine', 'transport', 'cost', 'fear', 'not_clear', 'alone', 'other',
+];
+
+export type TemplateKey =
+  | 'flu_vaccine' | 'pneumococcal_vaccine' | 'shingles_vaccine'
+  | 'hba1c_test' | 'fasting_sugar_test' | 'lipid_test' | 'kidney_test'
+  | 'cbc_test' | 'thyroid_test' | 'urine_acr_test'
+  | 'eye_check' | 'foot_check' | 'bp_check' | 'ecg_test' | 'bone_density_test'
+  | 'dietician_visit' | 'physio_visit' | 'follow_up_visit' | 'home_sample'
+  | 'custom';
+
+export type FeatureKey = 'plan_drafter' | 'report_explainer' | 'patient_qa';
+export type Features = Record<FeatureKey, boolean>;
+
+/** Dates are 'YYYY-MM-DD' (India time). Timestamps are ISO 8601 strings. */
+export type IsoDate = string;
+export type IsoTime = string;
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+export type ErrorCode =
+  | 'bad_request' | 'unauthorized' | 'forbidden' | 'feature_off'
+  | 'consent_required' | 'not_found' | 'invalid_transition' | 'conflict'
+  | 'too_large' | 'rate_limited' | 'internal';
+
+export interface ApiError {
+  error: { code: ErrorCode; message: string };
+}
+
+// ---------------------------------------------------------------------------
+// Demo and session
+// ---------------------------------------------------------------------------
+
+export interface DemoStart {
+  sandboxId: string;
+  expiresAt: IsoTime;
+  sessions: { doctor: string; coordinator: string };
+  demoPatients: Array<{ id: string; name: string; language: Lang; patientToken: string }>;
+}
+
+export interface Me {
+  role: Role;
+  clinic: { id: string; name: string; phone: string; features: Features };
+  /** Set for doctor and coordinator sessions. */
+  user?: { id: string; name: string };
+  /** Set for patient and caregiver sessions. */
+  patient?: { id: string; name: string; language: Lang; textSize: TextSize };
+  /**
+   * Set while patient questions are switched on: the feature is a trial and
+   * should stay off in a pilot until a clinician has tested it.
+   */
+  patientQaTrial?: true;
+  mode: { llm: boolean; provider?: string; engine: string };
+  /** Today's date on the demo clock. */
+  today: IsoDate;
+  expiresAt: IsoTime;
+}
+
+// ---------------------------------------------------------------------------
+// Clinic side
+// ---------------------------------------------------------------------------
+
+export type WorklistReason =
+  | 'red_flag_message' // P1 patient described an emergency sign
+  | 'help_requested' // P2 patient asked for help with a task
+  | 'question_for_clinic' // P2 or P3 a question only the clinic may answer
+  | 'report_to_review' // P2 doctor must read a report
+  | 'overdue_long' // P2 more than 7 days late (or any delay if living alone)
+  | 'overdue' // P3 1 to 7 days late
+  | 'unreachable' // P3 two calls without an answer, or marked unreachable
+  | 'declined' // P3 patient said no; talk to them
+  | 'confirm_done' // P3 patient says done (here or elsewhere); clinic must confirm
+  | 'plan_to_approve' // P3 draft plan is waiting for the doctor
+  | 'close_after_review' // P4 report reviewed; tell the patient and close
+  | 'due_soon' // P4 due within 3 days and not arranged
+  | 'not_opened' // P4 approved 2+ days ago, patient has not said it is clear
+  | 'recently_contacted' // P5 late or due soon, but someone reached them today
+  | 'no_date'; // P5 approved without a due date
+
+export type WorklistType = 'task' | 'message' | 'plan';
+export type Priority = 1 | 2 | 3 | 4 | 5;
+
+/** The one thing that moves a worklist item forward. */
+export type NextAction =
+  | 'call_now' // urgent message
+  | 'call' // speak to the patient
+  | 'try_other_time' // no answer so far: another time of day, or the family contact
+  | 'arrange' // organise transport, a slot or a home visit
+  | 'answer' // reply to a question, then close it
+  | 'confirm' // check that it was really done
+  | 'mark_received' // a test is reported done; get the report
+  | 'review' // doctor reads the report
+  | 'close' // confirm after the review
+  | 'approve_plan'
+  | 'set_date';
+
+export interface WorklistItem {
+  /** Stable key for lists: "task:<id>", "message:<id>" or "plan:<id>". */
+  key: string;
+  type: WorklistType;
+  /** Set for type 'task', and for messages that are about one task. */
+  taskId: string | null;
+  messageId?: string;
+  planId?: string;
+  patientId: string;
+  patientName: string;
+  /** Synthetic number that can never be dialled. */
+  phone: string;
+  age: number;
+  language: Lang;
+  livesWith: LivesWith;
+  title: string;
+  kind: TaskKind | null;
+  state: TaskState | null;
+  dueOn: IsoDate | null;
+  daysOverdue: number;
+  priority: Priority;
+  reason: WorklistReason;
+  /** One plain English sentence that says why this is on the list. */
+  reasonText: string;
+  nextAction: NextAction;
+  helpReason?: HelpReason;
+  helpNote?: string;
+  /** Active caregiver the patient agreed to share with, if any. */
+  familyContact?: { name: string; relation: string };
+  assignee: StaffRole;
+  lastContactAt: IsoTime | null;
+  lastContactOutcome: ContactOutcome | null;
+}
+
+export interface Worklist {
+  today: IsoDate;
+  items: WorklistItem[];
+  counts: { urgent: number; help: number; overdue: number; review: number; dueSoon: number };
+}
+
+export interface PatientSummary {
+  id: string;
+  name: string;
+  phone: string;
+  age: number;
+  language: Lang;
+  textSize: TextSize;
+  livesWith: LivesWith;
+  /** Short non-clinical context, for example "Son lives in Pune". */
+  about: string;
+  synthetic: true;
+  openTasks: number;
+  confirmedTasks: number;
+  overdueTasks: number;
+  nextDueOn: IsoDate | null;
+}
+
+export interface TransitionOption {
+  to: TaskState;
+  /** True when a note is expected with this change (UI should ask for one). */
+  noteExpected: boolean;
+}
+
+export interface ClinicTask {
+  id: string;
+  planId: string;
+  patientId: string;
+  templateKey: TemplateKey;
+  kind: TaskKind;
+  title: string;
+  state: TaskState;
+  dueOn: IsoDate | null;
+  assignee: StaffRole;
+  doctorNote: string | null;
+  sourceQuote: string | null;
+  sourceStart: number | null;
+  sourceEnd: number | null;
+  confidence: number | null;
+  flags: SuggestionFlag[];
+  edited: boolean;
+  helpReason: HelpReason | null;
+  helpNote: string | null;
+  helpSince: IsoTime | null;
+  approvedAt: IsoTime | null;
+  understoodAt: IsoTime | null;
+  confirmedAt: IsoTime | null;
+  /** True when it was done at another clinic or lab. */
+  doneElsewhere: boolean;
+  updatedAt: IsoTime;
+  /** Changes the signed-in user may make now. Draw buttons from this list. */
+  allowed: TransitionOption[];
+  /** Answers staff may record for the patient now (POST .../phone-answer). */
+  phoneAnswers: PhoneAnswer[];
+  contacts: Contact[];
+}
+
+export type ContactChannel = 'call' | 'whatsapp' | 'visit';
+export type ContactOutcome = 'reached' | 'no_answer' | 'unreachable' | 'arranged' | 'done';
+
+export interface Contact {
+  id: string;
+  channel: ContactChannel;
+  outcome: ContactOutcome;
+  note: string | null;
+  by: string;
+  at: IsoTime;
+}
+
+/**
+ * What the patient said on a phone call, recorded by staff. For people without
+ * a smartphone. The history always shows that staff recorded it by phone.
+ */
+export type PhoneAnswer =
+  | 'understood' | 'done_here' | 'done_elsewhere' | 'needs_help' | 'feel_fine' | 'declined' | 'no_answer';
+export const PHONE_ANSWERS: readonly PhoneAnswer[] = [
+  'understood', 'done_here', 'done_elsewhere', 'needs_help', 'feel_fine', 'declined', 'no_answer',
+];
+
+export type PlanEngine = 'rules' | 'manual' | `llm:${string}`;
+
+export interface Plan {
+  id: string;
+  status: 'draft' | 'approved' | 'discarded';
+  engine: PlanEngine;
+  noteText: string;
+  createdAt: IsoTime;
+  createdBy: string;
+  approvedAt: IsoTime | null;
+  approvedBy: string | null;
+}
+
+export type SuggestionFlag =
+  | 'due_not_stated' // the note gives no date; the doctor should set one
+  | 'due_from_followup' // tied to the review visit ("review with reports")
+  | 'due_unclear' // words like "after Diwali" that we do not turn into a date
+  | 'due_in_past' // the written date is before today
+  | 'conditional' // "if", "SOS", "consider"
+  | 'maybe_negated' // wording is close to a "no"; please check
+  | 'low_confidence'
+  | 'repeats'; // the note asks for this at an interval; only the next one is drafted
+
+export interface Suggestion {
+  taskId: string;
+  templateKey: TemplateKey;
+  kind: TaskKind;
+  title: string;
+  dueInDays: number | null;
+  dueOn: IsoDate | null;
+  /** Exact characters noteText.slice(sourceStart, sourceEnd). Empty for manual tasks. */
+  sourceQuote: string;
+  sourceStart: number;
+  sourceEnd: number;
+  confidence: number;
+  flags: SuggestionFlag[];
+}
+
+export type UnmatchedWhy =
+  | 'medicine_left_to_prescription'
+  | 'diagnosis_or_finding'
+  | 'already_done'
+  | 'negated'
+  | 'conditional'
+  | 'advice_not_tracked'
+  | 'not_recognised';
+
+export interface Unmatched {
+  text: string;
+  start: number;
+  end: number;
+  why: UnmatchedWhy;
+}
+
+export type DraftWarning =
+  | 'no_tasks_found'
+  | 'llm_unavailable_used_rules'
+  | 'llm_output_partly_rejected'
+  | 'instruction_like_text_ignored'
+  | 'duplicate_of_open_task';
+
+export interface DraftResult {
+  planId: string;
+  engine: PlanEngine;
+  noteText: string;
+  suggestions: Suggestion[];
+  unmatched: Unmatched[];
+  warnings: DraftWarning[];
+}
+
+/** Body for a plan or task written by hand (works with plan_drafter off). */
+export interface ManualTaskInput {
+  templateKey: TemplateKey;
+  /** Required when templateKey is 'custom'. */
+  title?: string;
+  dueOn?: IsoDate | null;
+  doctorNote?: string;
+}
+
+export interface PatientLinks {
+  /** Path with the token in the fragment, for example "/p#t=...". Shown once. */
+  patientLink: string;
+  /** Path of the print page, "/p/print#t=...". */
+  printLink: string;
+}
+
+export interface ApproveResult extends PatientLinks {
+  planId: string;
+  approved: number;
+  removed: number;
+}
+
+export type ReportKind =
+  | 'hba1c' | 'sugar' | 'lipid' | 'kidney' | 'cbc' | 'thyroid' | 'urine_acr' | 'other';
+export const REPORT_KINDS: readonly ReportKind[] = [
+  'hba1c', 'sugar', 'lipid', 'kidney', 'cbc', 'thyroid', 'urine_acr', 'other',
+];
+
+export interface ReportValue {
+  key: string;
+  name: string;
+  value: number;
+  /** Set when the lab printed "<20" or ">150" instead of an exact number. */
+  comparator?: '<' | '>';
+  unit: string | null;
+  refLow: number | null;
+  refHigh: number | null;
+  /** Compared only with the range printed on the report. No range: 'unknown'. */
+  flag: 'below' | 'within' | 'above' | 'unknown';
+  sourceQuote: string;
+  confidence: number;
+}
+
+export type ReportWarning =
+  | 'no_values_found'
+  | 'range_missing'
+  | 'unit_missing'
+  | 'value_looks_wrong'
+  | 'lab_flag_disagrees'
+  | 'duplicate_value'
+  | 'instruction_like_text_ignored';
+
+export interface ReportDraft {
+  reportId: string;
+  values: ReportValue[];
+  draftExplanation: Localized;
+  warnings: ReportWarning[];
+}
+
+export interface ClinicReport {
+  id: string;
+  taskId: string | null;
+  kind: ReportKind;
+  text: string;
+  values: ReportValue[];
+  warnings: ReportWarning[];
+  draftExplanation: Localized;
+  status: 'draft' | 'released';
+  explanation: Localized | null;
+  note: string | null;
+  createdAt: IsoTime;
+  releasedAt: IsoTime | null;
+}
+
+export interface ClinicMessage {
+  id: string;
+  /** Null when the question was answered from the plan: we keep only the intent. */
+  text: string | null;
+  lang: Lang;
+  via: 'voice' | 'text';
+  from: 'patient' | 'caregiver';
+  intent: Intent;
+  handoff: boolean;
+  urgent: boolean;
+  taskId: string | null;
+  at: IsoTime;
+  resolvedAt: IsoTime | null;
+}
+
+export type ConsentPurpose = 'caregiver_share' | 'voice';
+
+export interface ConsentRecord {
+  id: string;
+  purpose: ConsentPurpose;
+  granted: boolean;
+  caregiverId: string | null;
+  at: IsoTime;
+  revokedAt: IsoTime | null;
+}
+
+export interface Caregiver {
+  id: string;
+  name: string;
+  relation: string;
+  canAct: boolean;
+  since: IsoTime;
+  /** Null while access is active. */
+  revokedAt: IsoTime | null;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: IsoTime;
+  actorRole: Role | 'system';
+  actorName: string;
+  /** For example "task.transition", "plan.approve", "consent.revoke". */
+  action: string;
+  taskId: string | null;
+  /** Codes only (states, reasons, counts). Never free text. */
+  detail: Record<string, string | number | boolean | null>;
+}
+
+export interface PatientDetail {
+  today: IsoDate;
+  patient: PatientSummary;
+  plans: Plan[];
+  tasks: ClinicTask[];
+  reports: ClinicReport[];
+  messages: ClinicMessage[];
+  consents: ConsentRecord[];
+  caregivers: Caregiver[];
+  audit: AuditEntry[];
+}
+
+export interface Ratio {
+  num: number;
+  den: number;
+  /** num / den, or null when den is 0. */
+  rate: number | null;
+  definition: string;
+}
+
+export interface Metrics {
+  window: { from: IsoDate; to: IsoDate };
+  /** Confirmed (here or elsewhere), out of approved tasks whose due date has passed. */
+  northStar: Ratio & { confirmedHere: number; confirmedElsewhere: number };
+  /**
+   * Leading metric: the clinic knows what happened. Confirmed, or a reason is
+   * recorded (help asked, declined, unreachable). Same denominator.
+   */
+  knownOutcome: Ratio & { helpAsked: number; declined: number; unreachable: number };
+  onTime: Ratio;
+  /** byPhone: of `num`, how many staff recorded on a call for the patient. */
+  understood: Ratio & { byPhone: number };
+  helpResolved: Ratio & { medianHours: number | null };
+  draft: {
+    suggested: number;
+    approvedUnchanged: number;
+    edited: number;
+    removed: number;
+    pending: number;
+    definition: string;
+  };
+  byLanguage: Array<{ language: Lang; num: number; den: number; rate: number | null }>;
+  funnel: Array<{ stage: 'approved' | 'understood' | 'done_reported' | 'confirmed'; count: number }>;
+  funnelDefinition: string;
+  /** One row per day in the last 14 days, oldest first. */
+  activeDays: Array<{ date: IsoDate; actions: number }>;
+  activeDaysDefinition: string;
+  questions: { total: number; handedOff: number; urgent: number; definition: string };
+  staffMinutes: { measured: false; definition: string };
+}
+
+// ---------------------------------------------------------------------------
+// Patient and caregiver side
+// ---------------------------------------------------------------------------
+
+/** Where a task stands, in the few words the patient sees. */
+export type PatientStep =
+  | 'to_do' | 'arranged' | 'help_coming' | 'waiting_for_clinic' | 'done' | 'declined';
+
+/**
+ * What a patient or caregiver can send. 'undo' takes back their own help
+ * request or "done", as long as the clinic has not acted on it.
+ */
+export type PatientMove = TaskState | 'undo';
+
+export interface PatientTask {
+  id: string;
+  templateKey: TemplateKey;
+  kind: TaskKind;
+  /** Approved template title in the requested language, or the doctor's own words. */
+  title: string;
+  /** Set when the doctor changed the title; shown as "Your doctor wrote: ...". */
+  doctorTitle?: string;
+  what: string;
+  why: string;
+  prepare: string[];
+  dueOn: IsoDate | null;
+  /** Ready to show and to read aloud, for example "By Tuesday, 5 January". */
+  dueText: string;
+  overdue: boolean;
+  state: TaskState;
+  step: PatientStep;
+  /** Progress line, already in the requested language. */
+  steps: Array<{ key: string; label: string; done: boolean }>;
+  /** The doctor's own words, shown as written and not translated. */
+  doctorNote?: string;
+  helpReason?: HelpReason;
+  /** Changes this person may make now. Draw buttons from this list. */
+  allowed: PatientMove[];
+}
+
+export interface PatientReport {
+  id: string;
+  kind: ReportKind;
+  /** Released by the doctor, in the requested language. */
+  explanation: string;
+  note?: string;
+  releasedAt: IsoTime;
+}
+
+export interface PatientHome {
+  role: 'patient' | 'caregiver';
+  lang: Lang;
+  today: IsoDate;
+  patient: { name: string; language: Lang; textSize: TextSize };
+  /** Set for caregiver sessions: who is looking. `patient.name` shared the plan. */
+  viewer?: { name: string; relation: string };
+  clinic: { name: string; phone: string; doctorName: string };
+  tasks: PatientTask[];
+  reports: PatientReport[];
+  /** Consent to share is for the whole plan, not per task. Empty for caregivers. */
+  caregivers: Caregiver[];
+  /** Voice consent of the person who is looking. */
+  consents: { voice: boolean };
+  /** False only for a caregiver with view-only access. */
+  canAct: boolean;
+  qaEnabled: boolean;
+}
+
+export type Intent =
+  | 'task_list' | 'task_detail' | 'when_due' | 'how_prepare' | 'mark_done'
+  | 'done_elsewhere' | 'feel_fine_question'
+  | 'need_help_transport' | 'need_help_cost' | 'need_help_general'
+  | 'book_or_change' | 'report_status' | 'repeat_or_louder' | 'call_clinic'
+  | 'medicine_question' | 'symptom_or_diagnosis' | 'red_flag'
+  | 'self_harm' // urgent, with its own answer (14416 and 112)
+  | 'greeting_thanks' | 'out_of_scope';
+
+export const INTENTS: readonly Intent[] = [
+  'task_list', 'task_detail', 'when_due', 'how_prepare', 'mark_done',
+  'done_elsewhere', 'feel_fine_question',
+  'need_help_transport', 'need_help_cost', 'need_help_general',
+  'book_or_change', 'report_status', 'repeat_or_louder', 'call_clinic',
+  'medicine_question', 'symptom_or_diagnosis', 'red_flag', 'self_harm',
+  'greeting_thanks', 'out_of_scope',
+];
+
+/**
+ * A button the UI may offer after an answer. Free text never changes a task by
+ * itself: the person has to press the button.
+ */
+export type SuggestedAction =
+  | { type: 'transition'; taskId: string; to: TaskState; helpReason?: HelpReason }
+  | { type: 'call_clinic' }
+  | { type: 'call_emergency'; number: '112' | '14416' }
+  | { type: 'repeat_louder' };
+
+export interface AskResult {
+  messageId: string;
+  intent: Intent;
+  confidence: number;
+  answer: string;
+  answerLang: Lang;
+  answerSource: { type: 'approved_plan' | 'fixed_template' | 'none'; taskId?: string };
+  handoff: boolean;
+  urgent: boolean;
+  engine: string;
+  suggestedAction?: SuggestedAction;
+}
+
+export interface ConsentResult {
+  consentId: string;
+  purpose: ConsentPurpose;
+  granted: boolean;
+  /** Only when a caregiver was just added. The link is shown once. */
+  caregiver?: { id: string; token: string; link: string };
+}
+
+export interface Health {
+  ok: boolean;
+  db: boolean;
+  version: string;
+  llm: boolean;
+}

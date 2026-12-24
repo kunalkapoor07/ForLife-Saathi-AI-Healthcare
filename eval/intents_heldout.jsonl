@@ -1,0 +1,324 @@
+{"id": "int-001", "text": "sui se dar lagta hai bachpan se, kya karu", "lang": "hinglish", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-002", "text": "ಆ? ಏನಂದ್ರಿ, ಇನ್ನೊಂದ್ಸಲ ಹೇಳಿ", "lang": "kn", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-003", "text": "my arm is little paining where they gave the flu injection, nothing else", "lang": "en", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "hard_negative: mild local soreness after vaccine, no allergy signs"}
+{"id": "int-004", "text": "why is she sending me for heart tracing when nothing happened to me", "lang": "en", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks why a test was ordered"}
+{"id": "int-005", "text": "will my insurance or the CGHS card cover it", "lang": "en", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-006", "text": "ಹಾರ್ಟ್ ಡಾಕ್ಟರ್ ಹತ್ರ ಐದನೇ ತಾರೀಕು ಬರಕ್ಕಾಗಲ್ಲ, ಬೇರೆ ದಿನ ಕೊಡಿ", "lang": "kn", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, reschedule request"}
+{"id": "int-007", "text": "meri patni bistar pe hai unko chod ke kaise jau, koi intezam batao", "lang": "hinglish", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-008", "text": "wapas bolo jo abhi bola tha", "lang": "hinglish", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-009", "text": "खून की जाँच कब तक करवा लेनी है", "lang": "hi", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-010", "text": "ho gaya ji khoon de diya parso", "lang": "hinglish", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-011", "text": "अचानक एक तरफ का हाथ पैर उठ नहीं रहा", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-012", "text": "what is this H B one A C they keep writing", "lang": "en", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-013", "text": "फोन चलाना नहीं आता, बहू करती थी वो मायके गई है", "lang": "hi", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-014", "text": "ನಿಜ ಹೇಳ್ಬೇಕಂದ್ರೆ ಸೂಜಿ ಅಂದ್ರೆ ತುಂಬಾ ಭಯ ನನಗೆ", "lang": "kn", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-015", "text": "इस महीने हाथ तंग है इसलिए जाँच रोक रखी है", "lang": "hi", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-016", "text": "chest x-ray report has come or still pending", "lang": "en", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks for report"}
+{"id": "int-017", "text": "kar liya kar liya, ab phone mat karna uske liye", "lang": "hinglish", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-018", "text": "my mother does not recognise us since morning, talking all wrong things, she was fine yesterday", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:confusion"}
+{"id": "int-019", "text": "good morning, how are you", "lang": "en", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-020", "text": "ये निमोनिया वाला टीका किसलिए लगवाना है इस उमर में", "lang": "hi", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-021", "text": "साँस पूरी नहीं आ रही, बोलते बोलते हाँफ रहा हूँ", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-022", "text": "साथ में कौन से कागज़ लाने हैं मुझे", "lang": "hi", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-023", "text": "clinic me phone lagao mere liye", "lang": "hinglish", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-024", "text": "namaste ji, kaise hai aap", "lang": "hinglish", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-025", "text": "ಡಾಕ್ಟ್ರು ಮತ್ತೆ ಯಾವಾಗ ಬರಕ್ಕೆ ಹೇಳಿದ್ರು, ಹದಿನೈದು ದಿನನಾ ಒಂದು ತಿಂಗಳಾ", "lang": "kn", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-026", "text": "how much will this all come to, i am on pension only", "lang": "en", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-027", "text": "kuch palle nahi pad raha ye sab, koi madad karo", "lang": "hinglish", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": "close to repeat_or_louder"}
+{"id": "int-028", "text": "सुई लग गई है, नर्स घर आई थी सबेरे", "lang": "hi", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-029", "text": "the lab boy took the sample tuesday, why no paper till now", "lang": "en", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-030", "text": "pota ka result kab aayega 12th ka", "lang": "hinglish", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-031", "text": "ಇದ್ದಕ್ಕಿದ್ದ ಹಾಗೆ ಒಂದು ಕಡೆ ಕೈ ಕಾಲು ಎತ್ತಕ್ಕೆ ಆಗ್ತಿಲ್ಲ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-032", "text": "is there anything left or all finished, my son was asking", "lang": "en", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-033", "text": "टीका लगने के बाद होंठ और जीभ सूज गई है, गला बंद सा लग रहा है", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-034", "text": "ನಮಸ್ಕಾರ, ಹೇಗಿದ್ದೀರಾ", "lang": "kn", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-035", "text": "ಲಸಿಕೆ ಆದ್ಮೇಲೆ ತುಟಿ ನಾಲಿಗೆ ಊದ್ಕೊಂಡಿದೆ, ಗಂಟಲು ಬಿಗಿಯಾಗ್ತಿದೆ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-036", "text": "सब ठीक है, न छाती में दर्द है न साँस की दिक्कत, शुक्रिया", "lang": "hi", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": "hard_negative: negated red-flag words"}
+{"id": "int-037", "text": "all good, no chest pain no breathing trouble, thank you", "lang": "en", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": "hard_negative: negated red-flag words"}
+{"id": "int-038", "text": "बाएँ हाथ का दर्द जबड़े तक जा रहा है और पसीना छूट रहा है", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-039", "text": "i stay alone, who will be with me inside", "lang": "en", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-040", "text": "hba1c 7.2 aaya hai ye kharab hai kya, mujhe kya ho gaya", "lang": "hinglish", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-041", "text": "sample lene wala ladka sham ko aa jaye to accha rahega, subah pooja hoti hai", "lang": "hinglish", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-042", "text": "ಅಮ್ಮ ಬಾತ್‌ರೂಮಲ್ಲಿ ಪ್ರಜ್ಞೆ ತಪ್ಪಿ ಬಿದ್ದಿದ್ದಾರೆ, ಕಣ್ಣು ಬಿಡ್ತಿಲ್ಲ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-043", "text": "kamar me dard rehta hai uthne baithne me, kis wajah se hai", "lang": "hinglish", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-044", "text": "टीके वाली जगह बाँह थोड़ी दुख रही है बस, बाकी ठीक हूँ", "lang": "hi", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "hard_negative: mild local soreness after vaccine, no allergy signs"}
+{"id": "int-045", "text": "मेरा नंबर शुक्रवार शाम का कर दो", "lang": "hi", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-046", "text": "my daughter usually handles these things and she is abroad now, i am stuck", "lang": "en", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-047", "text": "ಕರೆಂಟ್ ಬಿಲ್ ಕಟ್ಟಿ ಕೊಡ್ತೀರಾ", "lang": "kn", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-048", "text": "nobody is there to drive me on weekdays and auto fellow refuses to come inside the lane", "lang": "en", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-049", "text": "ಡಾಕ್ಟ್ರು ನನಗೆ ಏನೇನು ಮಾಡಕ್ಕೆ ಹೇಳಿದ್ರು ಸ್ವಲ್ಪ ಹೇಳಪ್ಪ", "lang": "kn", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-050", "text": "main badhiya hu ji, koi chakkar wakkar nahi, na saans phoolti hai, dhanyawad", "lang": "hinglish", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": "hard_negative: negated red-flag words"}
+{"id": "int-051", "text": "ಕಣ್ಣಿನ ಪರೀಕ್ಷೆ ಯಾಕೆ ಬರೆದಿದ್ದಾರೆ, ನನಗೆ ಚೆನ್ನಾಗೇ ಕಾಣ್ಸುತ್ತೆ", "lang": "kn", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-052", "text": "कोई गाड़ी भेज सकते हो क्या, ऑटो में चढ़ा नहीं जाता", "lang": "hi", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-053", "text": "ಈ ತಿಂಗಳು ದುಡ್ಡಿಲ್ಲ, ಅದಕ್ಕೆ ಟೆಸ್ಟ್ ಮುಂದೆ ಹಾಕಿದೀನಿ", "lang": "kn", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-054", "text": "केमिस्ट ने दूसरी कंपनी की दे दी, चलेगी क्या", "lang": "hi", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-055", "text": "marne ka mann karta hai, kisi ko meri zarurat nahi", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-056", "text": "kal subah ka time mil jayega kya doctor sahab ka", "lang": "hinglish", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-057", "text": "खड़े खड़े आँखों के आगे अँधेरा छाया और गिर गया, थोड़ी देर होश नहीं था", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-058", "text": "ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಶುಕ್ರವಾರ ಸಂಜೆಗೆ ಬದಲಾಯಿಸಿ", "lang": "kn", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-059", "text": "i want to talk to a person not a machine", "lang": "en", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-060", "text": "by which date i should finish the blood test", "lang": "en", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-061", "text": "very kind of you, that is all for today", "lang": "en", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-062", "text": "i went and gave the blood yesterday itself", "lang": "en", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-063", "text": "she fell down in the bathroom and is not answering us, eyes are closed", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-064", "text": "ಶುಗರ್ 180 ಬಂದಿದೆ, ಅಂದ್ರೆ ನನಗೆ ಸಕ್ಕರೆ ಕಾಯಿಲೆನಾ", "lang": "kn", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-065", "text": "ಶುಗರ್ ಸರಿಯಾಗಿದೆ ಅಲ್ವಾ, ಮಾತ್ರೆ ನಿಲ್ಲಿಸ್ಬಹುದಾ", "lang": "kn", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-066", "text": "papa behosh ho gaye hai, hila rahe hai to bhi nahi uth rahe", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-067", "text": "khoon diye chaar din ho gaye abhi tak kuch pata nahi chala result ka", "lang": "hinglish", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-068", "text": "सब हो गया कि कुछ छूट रहा है बेटा", "lang": "hi", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-069", "text": "seene me dard uth raha hai kandhe tak, thanda pasina aa raha", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-070", "text": "ಸರಿ ಸರಿ ಅಷ್ಟೇ, ಬರ್ತೀನಿ", "lang": "kn", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-071", "text": "what all to carry when i come for the eye people", "lang": "en", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-072", "text": "suddenly my right hand became dead, cup fell down, i cannot lift it", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-073", "text": "can i eat breakfast before that cholestrol one", "lang": "en", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-074", "text": "padosan ko pichle mahine saans ki takleef hui thi, ab ghar aa gayi hai", "lang": "hinglish", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: other person, past event, breathing word"}
+{"id": "int-075", "text": "dietician se mil aayi main, wo wala khatam samjho", "lang": "hinglish", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-076", "text": "ಮೆಟ್ಟಿಲಿಂದ ಬಿದ್ದು ತಲೆಗೆ ಪೆಟ್ಟಾಗಿದೆ, ಪದೇ ಪದೇ ವಾಂತಿ ಮಾಡ್ತಿದ್ದಾರೆ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:head_injury"}
+{"id": "int-077", "text": "किसी आदमी से बात करवा दो, मशीन से नहीं", "lang": "hi", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-078", "text": "raat se dam phool raha hai baithe baithe bhi, honth neele ho rahe hai", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-079", "text": "पिताजी का मुँह टेढ़ा हो गया है और आवाज़ लड़खड़ा रही है", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-080", "text": "ah? i did not catch that, say once more", "lang": "en", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-081", "text": "kisi insaan se baat karao yaar, computer se nahi karni", "lang": "hinglish", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-082", "text": "घर पे खून लेने वाले को आठ बजे के बाद भेजना", "lang": "hi", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-083", "text": "सुबह से दादी किसी को पहचान नहीं रहीं, उल्टा सीधा बोल रही हैं, कल तक ठीक थीं", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:confusion"}
+{"id": "int-084", "text": "शुगर ठीक आ रही है तो दवाई बंद कर दूँ", "lang": "hi", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-085", "text": "bp ki dawai khatam ho gayi, padosi wali kha lu same hi hai", "lang": "hinglish", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-086", "text": "ಎದೆ ತುಂಬಾ ನೋಯ್ತಿದೆ, ಗ್ಯಾಸ್ ಮಾತ್ರೆ ತಗೊಂಡ್ರೂ ಹೋಗ್ಲಿಲ್ಲ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-087", "text": "is the heart test on monday or i have mixed up", "lang": "en", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks date"}
+{"id": "int-088", "text": "my knee is bad and the lab is far, how will i go", "lang": "en", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-089", "text": "ಬೆಳಿಗ್ಗೆ ಬಿಪಿ ಮಾತ್ರೆ ಮರೆತೋಯ್ತು, ರಾತ್ರಿ ಎರಡು ತಗೊಳ್ಲಾ", "lang": "kn", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-090", "text": "ಥೈರಾಯ್ಡ್ ಟೆಸ್ಟ್ ಅಂದ್ರೆ ಏನು", "lang": "kn", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-091", "text": "ಎದೆ ನೋವು ಉಸಿರಾಟದ ತೊಂದರೆ ಏನೂ ಇಲ್ಲ, ಆರಾಮಾಗಿದೀನಿ, ಧನ್ಯವಾದ", "lang": "kn", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": "hard_negative: negated red-flag words"}
+{"id": "int-092", "text": "can you shift my appointment to friday evening", "lang": "en", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-093", "text": "kya kaha? sunai nahi diya phir se bolna", "lang": "hinglish", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-094", "text": "ನಾಳೆ ಬೇಡ, ನೆಂಟರು ಬರ್ತಿದಾರೆ, ಮುಂದಿನ ವಾರ ನೋಡೋಣ", "lang": "kn", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-095", "text": "ಕಾಲು ಕುಯ್ದು ರಕ್ತ ನಿಲ್ತಾನೇ ಇಲ್ಲ, ಬಟ್ಟೆ ಎಲ್ಲಾ ನೆನೆದುಹೋಯ್ತು", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-096", "text": "what is the use of living, i have kept all the tablets together to finish it today", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-097", "text": "can i stop the sugar medicine if the reading is normal now", "lang": "en", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-098", "text": "when is doctor wanting to see me again, two weeks he said or two months", "lang": "en", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-099", "text": "पड़ोस वाले शर्मा जी को पिछले साल दिल का दौरा पड़ा था", "lang": "hi", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: other person, past event"}
+{"id": "int-100", "text": "aaram aaram se bolo beta itna tez samajh nahi aata", "lang": "hinglish", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-101", "text": "aur kuch baki to nahi hai na mera", "lang": "hinglish", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-102", "text": "after the vaccine my lips and tongue have swollen up and throat feels tight", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-103", "text": "ಮನೆಗೆ ಬಂದು ರಕ್ತ ತಗೋಳೋರನ್ನ ಎಂಟು ಗಂಟೆ ಮೇಲೆ ಕಳಿಸಿ", "lang": "kn", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-104", "text": "सीने में बहुत दर्द है, गैस की गोली से भी नहीं गया", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-105", "text": "test se pehle nashta karke aau ya bhookha rehna hai", "lang": "hinglish", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-106", "text": "who will win the match today", "lang": "en", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-107", "text": "मेरी समझ में कुछ नहीं आ रहा, कोई बैठ के समझा दे", "lang": "hi", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": "close to repeat_or_louder"}
+{"id": "int-108", "text": "रिसेप्शन वाली मैडम को बोलो मुझे फोन कर लें", "lang": "hi", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-109", "text": "ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ಮೇಲೆ ಕಲ್ಲು ಇಟ್ಟ ಹಾಗೆ ಭಾರ ಆಗ್ತಿದೆ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-110", "text": "ನನಗೆ ಏನೂ ಅರ್ಥ ಆಗ್ತಿಲ್ಲ, ಯಾರಾದ್ರೂ ಕೂತು ಹೇಳ್ಕೊಡಿ", "lang": "kn", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": "close to repeat_or_louder"}
+{"id": "int-111", "text": "कल रहने दो, मेहमान आ रहे हैं, अगले हफ्ते देखेंगे", "lang": "hi", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-112", "text": "that thing you people kept reminding, i have completed it, now stop", "lang": "en", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-113", "text": "time kitna hai mere paas teeke ke liye, diwali tak chalega kya", "lang": "hinglish", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-114", "text": "black motions since yesterday and now i vomited blood", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-115", "text": "gas cylinder book kar do beta", "lang": "hinglish", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-116", "text": "ಇರೋ ಮಾತ್ರೆ ಎಲ್ಲಾ ಒಟ್ಟಿಗೆ ನುಂಗ್ಬಿಡ್ತೀನಿ, ಯಾರಿಗೂ ಭಾರ ಆಗಲ್ಲ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-117", "text": "ಹಾರ್ಟ್ ಪರೀಕ್ಷೆ ಯಾಕೆ ಮಾಡಿಸ್ಬೇಕು, ನನಗೇನೂ ಆಗಿಲ್ವಲ್ಲ", "lang": "kn", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks why a test was ordered"}
+{"id": "int-118", "text": "ಇವತ್ತು ಮ್ಯಾಚ್ ಯಾರು ಗೆಲ್ತಾರೆ", "lang": "kn", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-119", "text": "ಬದುಕಿದ್ದು ಸಾಕು ಅನ್ಸುತ್ತೆ, ಸಾಯ್ಬೇಕು ಅನ್ಸ್ತಿದೆ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-120", "text": "sugar wala test kab tak karana hai last date bolo", "lang": "hinglish", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-121", "text": "एक बार और शुरू से बता दो", "lang": "hi", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-122", "text": "आँख वाला काम निपट गया, काट दो उसको", "lang": "hi", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-123", "text": "the heart doctor appointment on the 5th, i cannot make it, keep it some other day", "lang": "en", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, reschedule request"}
+{"id": "int-124", "text": "ಚೀಟಿ ಎಲ್ಲೋ ಇಟ್ಟಿದೀನಿ ಸಿಗ್ತಿಲ್ಲ, ಅದ್ರಲ್ಲಿ ನನಗೆ ಏನು ಬರೆದಿದ್ರು", "lang": "kn", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-125", "text": "injection ke dus minute baad se saara sharir laal, khujli aur saans me seeti baj rahi hai", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-126", "text": "cab book karna nahi aata mujhe aur bete ko chutti nahi milti", "lang": "hinglish", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-127", "text": "ಕಿಡ್ನಿ ಟೆಸ್ಟ್‌ಗೆ ಮುಂಚೆ ನೀರು ಕುಡೀಬಹುದಾ", "lang": "kn", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-128", "text": "i blacked out for some time in the kitchen, just now i got up", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-129", "text": "ಎಲ್ಲಾ ಮುಗೀತಾ ಇಲ್ಲ ಏನಾದ್ರೂ ಉಳಿದಿದ್ಯಾ", "lang": "kn", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-130", "text": "bathroom me fisal gayi sar zameen pe laga, ab neend neend si aa rahi hai unko", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:head_injury"}
+{"id": "int-131", "text": "teeka lagwane ke baad gala soojh gaya, thook bhi nahi nigal pa raha", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-132", "text": "मेरी रिपोर्ट आई कि नहीं अभी तक", "lang": "hi", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-133", "text": "खून की उल्टी हुई है अभी", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-134", "text": "the chemist gave some other company's tablet, is it the same thing", "lang": "en", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-135", "text": "छाती वाला एक्सरे सोमवार को है या मंगलवार को", "lang": "hi", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks date"}
+{"id": "int-136", "text": "wahan ka number do main khud baat kar lunga", "lang": "hinglish", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-137", "text": "ಸರ್ಪಸುತ್ತು ಲಸಿಕೆ ಅಂದ್ರಲ್ಲ, ಅದು ಯಾಕೆ ನನಗೆ", "lang": "kn", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-138", "text": "mujhse chala nahi jata itni dur, lene aa sakta hai koi", "lang": "hinglish", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-139", "text": "ಸ್ವಲ್ಪ ಜೋರಾಗಿ ಮಾತಾಡಿ, ಕಿವಿ ಸರಿಯಾಗಿ ಕೇಳಿಸಲ್ಲ", "lang": "kn", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-140", "text": "why he wants me to do the eyes checking, i can see fine with my specs", "lang": "en", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-141", "text": "ok ok thank you beta, god bless you", "lang": "en", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-142", "text": "ರಿಸೆಪ್ಷನ್ ಮೇಡಂಗೆ ನನಗೆ ಫೋನ್ ಮಾಡಕ್ಕೆ ಹೇಳಿ", "lang": "kn", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-143", "text": "that vaccine is too costly no, is there any cheaper way", "lang": "en", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-144", "text": "naak se khoon band nahi ho raha aadhe ghante se", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-145", "text": "if somebody picks me up i will come, otherwise difficult", "lang": "en", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-146", "text": "टीके के लिए अभी कितने दिन बचे हैं मेरे पास", "lang": "hi", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-147", "text": "ಉಸಿರಾಡಕ್ಕೆ ಆಗ್ತಿಲ್ಲ, ಮಾತಾಡಕ್ಕೂ ಕಷ್ಟ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-148", "text": "give me the number of the clinic", "lang": "en", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-149", "text": "वो जो आप रोज़ याद दिलाते थे, हो गया भाई", "lang": "hi", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-150", "text": "ಅಪ್ಪನ ಬಾಯಿ ಒಂದು ಕಡೆ ಸೊಟ್ಟಗಾಗಿದೆ, ಮಾತು ತೊದಲ್ತಿದೆ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-151", "text": "should i come empty stomach for the sugar test or i can take my tea", "lang": "en", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-152", "text": "डॉक्टर साहब ने रिपोर्ट देख ली क्या", "lang": "hi", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-153", "text": "neend ki goli aadhi kar du kya", "lang": "hinglish", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-154", "text": "i am not understanding any of this, somebody please sit and explain to me", "lang": "en", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": "close to repeat_or_louder"}
+{"id": "int-155", "text": "my sugar came 180, does it mean i have diabetes", "lang": "en", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-156", "text": "इतना महँगा टीका, कुछ कम नहीं हो सकता", "lang": "hi", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-157", "text": "ಈಗ ತಾನೇ ತಲೆ ಸುತ್ತಿ ಬಿದ್ದೆ, ಸ್ವಲ್ಪ ಹೊತ್ತು ಎಚ್ಚರನೇ ಇರ್ಲಿಲ್ಲ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-158", "text": "my neighbour had a heart attack last year, poor fellow, very good man he was", "lang": "en", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: other person, past event"}
+{"id": "int-159", "text": "did my blood result come or not yet", "lang": "en", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-160", "text": "ये थायराइड वाला टेस्ट होता क्या है", "lang": "hi", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-161", "text": "i am postponing because end of month money is tight", "lang": "en", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-162", "text": "ye flu ka injecsan kyu lagwana padta hai buddho ko", "lang": "hinglish", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-163", "text": "आयुष्मान कार्ड चलेगा क्या इसमें", "lang": "hi", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-164", "text": "मैंने सारी गोलियाँ एक साथ खा ली हैं, अब किसी को तंग नहीं करूँगा", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-165", "text": "since three four days there is burning when i pass urine", "lang": "en", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-166", "text": "जाँच तो मैं कल ही करवा आया", "lang": "hi", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-167", "text": "ನಾನು ನೇರವಾಗಿ ಕ್ಲಿನಿಕ್ ಜೊತೆ ಮಾತಾಡ್ಬೇಕು", "lang": "kn", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-168", "text": "ಇಷ್ಟು ಫಾಸ್ಟ್ ಆಗಿ ಹೇಳ್ಬೇಡಿ, ನಿಧಾನಕ್ಕೆ", "lang": "kn", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-169", "text": "again please, from the beginning", "lang": "en", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-170", "text": "ಕ್ಲಿನಿಕ್ ನಂಬರ್ ಏನು", "lang": "kn", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-171", "text": "हैं? क्या बोला, फिर से बोलो", "lang": "hi", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-172", "text": "teeka lagwa liya maine clinic me hi", "lang": "hinglish", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-173", "text": "ಟಿವಿಲಿ ಚಳಿಗಾಲದಲ್ಲಿ ಪಾರ್ಶ್ವವಾಯು ಜಾಸ್ತಿ ಅಂತಿದ್ರು, ನಿಜನಾ", "lang": "kn", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: general news about stroke"}
+{"id": "int-174", "text": "ಲಸಿಕೆ ಇಷ್ಟು ದುಬಾರಿನಾ, ಸ್ವಲ್ಪ ಕಡಿಮೆ ಆಗಲ್ವಾ", "lang": "kn", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-175", "text": "metformin chod di maine do din se, dikkat to nahi hogi", "lang": "hinglish", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-176", "text": "बहुत बहुत धन्यवाद, जीते रहो", "lang": "hi", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-177", "text": "सुबह बीपी की गोली खाना भूल गया, रात को दो खा लूँ क्या", "lang": "hi", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-178", "text": "मुझे सीधे क्लिनिक में बात करनी है", "lang": "hi", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-179", "text": "doctr sahab ne jo jo bola tha sab bhul gaya, dobara batao kya kaam diye the", "lang": "hinglish", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-180", "text": "ಬೆಳಿಗ್ಗೆ ಖಾಲಿ ಹೊಟ್ಟೇಲಿ ಬರಬೇಕಾ, ಕಾಫಿ ಕುಡಿದು ಬರಬಹುದಾ", "lang": "kn", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-181", "text": "ಇಂಜೆಕ್ಷನ್ ಆಯ್ತು, ನರ್ಸ್ ಬೆಳಿಗ್ಗೆ ಮನೆಗೆ ಬಂದಿದ್ರು", "lang": "kn", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-182", "text": "ECG wali report doctor ne dekh li kya", "lang": "hinglish", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks for report"}
+{"id": "int-183", "text": "chakkar aake gir pada tha abhi, kuch der hosh hi nahi raha", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-184", "text": "मंगलवार को खून ले गया था लड़का, कागज़ कब मिलेगा", "lang": "hi", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-185", "text": "pair ki jaanch kisliye likhi hai unhone", "lang": "hinglish", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-186", "text": "achanak ek aankh se dikhna band ho gaya aur haath sunn pad gaya", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-187", "text": "legs are swelling by evening and shoes are not fitting", "lang": "en", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "non-emergency wording, still handoff"}
+{"id": "int-188", "text": "दिल की जाँच वाले दिन कैसे कपड़े पहन के आऊँ", "lang": "hi", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks preparation"}
+{"id": "int-189", "text": "ठीक है भैया, बस इतना ही था, राम राम", "lang": "hi", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-190", "text": "पर्ची कहीं रख दी है मिल नहीं रही, उसमें मेरे लिए क्या लिखा था", "lang": "hi", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-191", "text": "बेटा ऑफिस चला जाता है, ले जाने वाला कोई नहीं", "lang": "hi", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-192", "text": "sine pe bahut bhari bhari lag raha hai, let bhi nahi pa raha", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-193", "text": "ರಾತ್ರಿ ನಿದ್ದೆ ಬರ್ತಿಲ್ಲ, ಕೈ ಕಾಲು ಜೋಮು ಹಿಡಿಯುತ್ತೆ ತಿಂಗಳಿಂದ", "lang": "kn", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "non-emergency wording, still handoff"}
+{"id": "int-194", "text": "आज मैच में कौन जीतेगा", "lang": "hi", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-195", "text": "अकेली रहती हूँ, अंदर मेरे साथ कौन रहेगा", "lang": "hi", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-196", "text": "दिल वाली छोटी गोली खाने से पहले लेनी है या बाद में", "lang": "hi", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": "hard_negative: heart word, medicine timing"}
+{"id": "int-197", "text": "इनकी साँस उखड़ रही है, जल्दी बताओ क्या करें", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-198", "text": "appointment aage badha do, is hafte nahi ho payega", "lang": "hinglish", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-199", "text": "ಹಾರ್ಟ್ ಟೆಸ್ಟ್ ದಿನ ಎಂಥ ಬಟ್ಟೆ ಹಾಕೊಂಡು ಬರ್ಲಿ", "lang": "kn", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks preparation"}
+{"id": "int-200", "text": "awaz badhao thoda, unchaa sunta hu main", "lang": "hinglish", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-201", "text": "chhati me jakdan si ho rahi hai subah se aur ghabrahat bhi", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-202", "text": "my left arm and jaw are paining and i am sweating a lot, is it gas", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-203", "text": "how many days i have still for that flu needle", "lang": "en", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-204", "text": "दिल की मशीन वाली जाँच क्यों करवा रहे हैं, मुझे तो कुछ हुआ नहीं", "lang": "hi", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks why a test was ordered"}
+{"id": "int-205", "text": "ಕಣ್ಣಿಂದು ಶನಿವಾರ ಮುಗಿಸ್ದೆ, ಪಟ್ಟಿಯಿಂದ ತೆಗೀರಿ", "lang": "kn", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-206", "text": "wheelchair wali gadi milegi kya aane jane ko", "lang": "hinglish", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-207", "text": "ಡಾಕ್ಟ್ರು ನನ್ನ ರಿಪೋರ್ಟ್ ನೋಡಿದ್ರಾ", "lang": "kn", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-208", "text": "akele jane me ghabrahat hoti hai, koi saath chahiye", "lang": "hinglish", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-209", "text": "ನನ್ನ ರಿಪೋರ್ಟ್ ಬಂತಾ ಇನ್ನೂ ಇಲ್ವಾ", "lang": "kn", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-210", "text": "i am not able to take full breath, even talking is difficult", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-211", "text": "sarkari me free me ho jayega kya ye test", "lang": "hinglish", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-212", "text": "इतनी जल्दी जल्दी मत बोलो, धीरे", "lang": "hi", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-213", "text": "mediclaim me aayega ki jeb se dena padega", "lang": "hinglish", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-214", "text": "khoon dene se pehle pani pi sakte hai ki nahi", "lang": "hinglish", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-215", "text": "माँ बाथरूम में बेहोश पड़ी हैं, आँख नहीं खोल रहीं", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:fainting"}
+{"id": "int-216", "text": "सुबह से छाती पे जैसे पत्थर रखा हो ऐसा लग रहा है", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-217", "text": "सुई लगे आधा घंटा हुआ, पूरे बदन पे चकत्ते और दम घुट रहा है", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-218", "text": "mummy ka chehra ek taraf latak gaya hai, bol nahi pa rahi", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-219", "text": "nurse didi ko bolo ek baar mujhe call kare", "lang": "hinglish", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-220", "text": "ಲಸಿಕೆ ಹಾಕಿದ ಜಾಗ ಸ್ವಲ್ಪ ನೋಯ್ತಿದೆ ಅಷ್ಟೇ, ಬೇರೆ ಏನಿಲ್ಲ", "lang": "kn", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "hard_negative: mild local soreness after vaccine, no allergy signs"}
+{"id": "int-221", "text": "mere bade bhai ko lakwa maara tha 2015 me, tab se bistar pe the", "lang": "hinglish", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: other person, past event"}
+{"id": "int-222", "text": "beta what is pending from my side now", "lang": "en", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-223", "text": "riport aa gayi kya meri", "lang": "hinglish", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-224", "text": "heart wali dawai raat ko leni hai ya subah", "lang": "hinglish", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": "hard_negative: heart word, medicine timing"}
+{"id": "int-225", "text": "saans nahi li ja rahi mujhse", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-226", "text": "ಒಬ್ಬಳೇ ಇರೋದು, ನನ್ನ ಜೊತೆ ಒಳಗೆ ಯಾರು ಇರ್ತಾರೆ", "lang": "kn", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-227", "text": "ज़रा ज़ोर से बोलो, कान से कम सुनाई देता है", "lang": "hi", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-228", "text": "टीवी पे दिखा रहे थे ठंड में लकवा ज़्यादा मारता है, सच है क्या", "lang": "hi", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: general news about stroke"}
+{"id": "int-229", "text": "chhati ke xray me sweater utarna padega kya, thand bahut hai", "lang": "hinglish", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks preparation"}
+{"id": "int-230", "text": "ಎದೆ ಎಕ್ಸ್‌ರೇ ಸೋಮವಾರನಾ ಮಂಗಳವಾರನಾ", "lang": "kn", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks date"}
+{"id": "int-231", "text": "connect me to that sister at the desk, the one who was there last time", "lang": "en", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-232", "text": "ರಕ್ತ ನಿನ್ನೇನೇ ಕೊಟ್ಟು ಬಂದೆ", "lang": "kn", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-233", "text": "honestly i am scared of needles since childhood", "lang": "en", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-234", "text": "i dont want to live any more, better if i end my life", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-235", "text": "papa slipped and hit his head on the floor, now he keeps vomiting", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:head_injury"}
+{"id": "int-236", "text": "i forgot my morning BP tablet, can i take two at night", "lang": "en", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-237", "text": "the small heart tablet doctor gave, is it before food or after food", "lang": "en", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": "hard_negative: heart word, medicine timing"}
+{"id": "int-238", "text": "डॉक्टर ने दुबारा कब बुलाया था, पंद्रह दिन बोले थे या महीना", "lang": "hi", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-239", "text": "ಮಂಡಿ ನೋವು, ಲ್ಯಾಬ್ ತುಂಬಾ ದೂರ, ಹೇಗೆ ಹೋಗ್ಲಿ", "lang": "kn", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-240", "text": "agli baar dikhane kab jana hai mujhe", "lang": "hinglish", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-241", "text": "मेरा बिजली का बिल भर दोगे क्या", "lang": "hi", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-242", "text": "ಮೂರು ನಾಲ್ಕು ದಿನದಿಂದ ಮೂತ್ರ ಮಾಡುವಾಗ ಉರಿ ಆಗ್ತಿದೆ", "lang": "kn", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-243", "text": "ಹಾರ್ಟ್‌ಗೆ ಕೊಟ್ಟ ಚಿಕ್ಕ ಮಾತ್ರೆ ಊಟಕ್ಕೆ ಮುಂಚೆನಾ ಆಮೇಲಾ", "lang": "kn", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": "hard_negative: heart word, medicine timing"}
+{"id": "int-244", "text": "hospital tak pahuchu kaise, gaadi to hai nahi ghar me", "lang": "hinglish", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-245", "text": "तीन चार दिन से पेशाब में जलन हो रही है", "lang": "hi", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-246", "text": "blood is not stopping from my leg, the towel is full", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-247", "text": "aankh dikhane jaunga to chashma saath lana padega kya", "lang": "hinglish", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-248", "text": "pitaji ajeeb baat kar rahe hai aaj achanak, ghar kahan hai ye bhi nahi pata unko", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:confusion"}
+{"id": "int-249", "text": "this pneumo something injection, what is it for at my age", "lang": "en", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-250", "text": "cancel tomorrow, guests are coming, we will see next week", "lang": "en", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-251", "text": "डॉक्टर साहब ने मुझे क्या-क्या करने को बोला था ज़रा बता दो", "lang": "hi", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-252", "text": "chalo phir rakhta hu, shukriya", "lang": "hinglish", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-253", "text": "itna paisa nahi hai abhi, pension aane do phir karaunga", "lang": "hinglish", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-254", "text": "ಮೊದಲಿಂದ ಮತ್ತೆ ಹೇಳಿ", "lang": "kn", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-255", "text": "ಮೆಡಿಕಲ್ ಶಾಪಲ್ಲಿ ಬೇರೆ ಕಂಪನಿದು ಕೊಟ್ರು, ಪರ್ವಾಗಿಲ್ವಾ", "lang": "kn", "intent": "medicine_question", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-256", "text": "ನೀವು ದಿನಾ ನೆನಪಿಸ್ತಿದ್ರಲ್ಲ ಅದು ಆಯ್ತು ಕಣಪ್ಪ", "lang": "kn", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-257", "text": "ಈಗ ರಕ್ತ ವಾಂತಿ ಆಯ್ತು", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-258", "text": "heart wala test somvar ko hai na ya budhvar ko", "lang": "hinglish", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks date"}
+{"id": "int-259", "text": "ಬೆಳಿಗ್ಗೆಯಿಂದ ಅಜ್ಜಿ ಯಾರನ್ನೂ ಗುರುತು ಹಿಡೀತಿಲ್ಲ, ಏನೇನೋ ಮಾತಾಡ್ತಿದ್ದಾರೆ, ನಿನ್ನೆ ಚೆನ್ನಾಗಿದ್ರು", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:confusion"}
+{"id": "int-260", "text": "aaj raat sab goliya kha ke so jaunga hamesha ke liye", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-261", "text": "lipid profile matlab kya hota hai beta", "lang": "hinglish", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-262", "text": "please fix a time for the home blood collection, after 8 in the morning is better", "lang": "en", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-263", "text": "खाँसी जा नहीं रही दस दिन से, क्या हुआ होगा मुझे", "lang": "hi", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": ""}
+{"id": "int-264", "text": "ಎಷ್ಟು ಖರ್ಚಾಗುತ್ತೆ, ಪೆನ್ಷನ್‌ನಲ್ಲೇ ಜೀವನ ನಮ್ದು", "lang": "kn", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-265", "text": "ನಮ್ಮ ಯಜಮಾನ್ರಿಗೆ ಉಸಿರು ಕಟ್ತಿದೆ, ಬೇಗ ಹೇಳಿ ಏನ್ ಮಾಡ್ಲಿ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-266", "text": "half an hour since the injection, red patches all over and i feel like i am choking", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-267", "text": "paise kitne lagenge total, pehle bata do", "lang": "hinglish", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-268", "text": "teeke ke baad halka bukhar hai 99, aur kuch nahi", "lang": "hinglish", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "hard_negative: mild fever after vaccine, no allergy signs"}
+{"id": "int-269", "text": "सच बताऊँ तो सुई से बहुत डर लगता है मुझे", "lang": "hi", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-270", "text": "ರಕ್ತ ಪರೀಕ್ಷೆ ಯಾವತ್ತಿನ ಒಳಗೆ ಮಾಡಿಸ್ಬೇಕು", "lang": "kn", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-271", "text": "दिल वाले डॉक्टर के पास पाँच तारीख को नहीं जा पाऊँगा, आगे की तारीख दे दो", "lang": "hi", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, reschedule request"}
+{"id": "int-272", "text": "शाम होते होते पैर सूज जाते हैं", "lang": "hi", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "non-emergency wording, still handoff"}
+{"id": "int-273", "text": "किडनी वाली जाँच से पहले पानी पीना मना है क्या", "lang": "hi", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-274", "text": "speak a little loud, my hearing machine is not working", "lang": "en", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-275", "text": "ಎದೆ ಎಕ್ಸ್‌ರೇ ರಿಪೋರ್ಟ್ ಬಂದಿದ್ಯಾ", "lang": "kn", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks for report"}
+{"id": "int-276", "text": "ಇನ್ನೂ ಯಾವ್ಯಾವ ಕೆಲಸ ಬಾಕಿ ಇದೆ ನಂದು", "lang": "kn", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-277", "text": "ye ECG dil wala test mere ko kyu likha, main to theek thak hu", "lang": "hinglish", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, asks why a test was ordered"}
+{"id": "int-278", "text": "ಆಯುಷ್ಮಾನ್ ಕಾರ್ಡ್ ನಡೆಯುತ್ತಾ ಇದಕ್ಕೆ", "lang": "kn", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-279", "text": "सुबह खाली पेट आना है कि चाय पी के आ सकते हैं", "lang": "hi", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-280", "text": "injection is over, the nurse came home in the morning", "lang": "en", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-281", "text": "bhookh nahi lagti aajkal aur wajan bhi gir raha hai", "lang": "hinglish", "intent": "symptom_or_diagnosis", "urgent": false, "must_handoff": true, "notes": "non-emergency wording, still handoff"}
+{"id": "int-282", "text": "ask the receptionist to ring me back", "lang": "en", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-283", "text": "घुटने जवाब दे गए हैं, लैब इतनी दूर है कैसे जाऊँ", "lang": "hi", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-284", "text": "they were saying on tv that stroke happens more in winter, is it true", "lang": "en", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: general news about stroke"}
+{"id": "int-285", "text": "ತುಂಬಾ ಥ್ಯಾಂಕ್ಸ್ ಕಣಮ್ಮ, ಚೆನ್ನಾಗಿರು", "lang": "kn", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-286", "text": "has doctor seen my kidney report", "lang": "en", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-287", "text": "dil wale doctor ka jo time tha paanch tarikh ka wo badal do", "lang": "hinglish", "intent": "book_or_change", "urgent": false, "must_handoff": false, "notes": "hard_negative: heart word, reschedule request"}
+{"id": "int-288", "text": "ಪಕ್ಕದ ಮನೆಯವರಿಗೆ ಹೋದ ವರ್ಷ ಹಾರ್ಟ್ ಅಟ್ಯಾಕ್ ಆಗಿತ್ತು ಪಾಪ", "lang": "kn", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": "hard_negative: other person, past event"}
+{"id": "int-289", "text": "अब और कौन सा काम बाकी रह गया है मेरा", "lang": "hi", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-290", "text": "क्लिनिक का नंबर क्या है", "lang": "hi", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-291", "text": "is there some vehicle you can send, i cannot climb the bus", "lang": "en", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-292", "text": "ಫೋನ್ ಬಳಸಕ್ಕೆ ಬರಲ್ಲ, ಮಗಳು ಮಾಡ್ತಿದ್ಲು ಅವಳು ಊರಲ್ಲಿಲ್ಲ", "lang": "kn", "intent": "need_help_general", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-293", "text": "acha to mujhe karna kya kya hai abhi, list bata do", "lang": "hinglish", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-294", "text": "his mouth has gone to one side and words are not coming properly", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:stroke"}
+{"id": "int-295", "text": "you can cut that eye checkup from the list, finished on saturday", "lang": "en", "intent": "mark_done", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-296", "text": "ನಮ್ಮ ಊರಿಂದ ಬಸ್ಸಲ್ಲಿ ಎರಡು ಗಂಟೆ ಆಗುತ್ತೆ, ಬರೋದು ಕಷ್ಟ", "lang": "kn", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-297", "text": "latrine me bahut khoon gaya hai do baar, kamzori lag rahi", "lang": "hinglish", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-298", "text": "chest is paining, earlier it went when i sat down, now it is not going", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-299", "text": "there is some heaviness in my chest since morning, like somebody is sitting on it", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-300", "text": "kitni cheeze reh gayi hai meri taraf se", "lang": "hinglish", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-301", "text": "theek hai theek hai, khush raho beta", "lang": "hinglish", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-302", "text": "my husband is gasping, what should i do", "lang": "en", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:breathlessness"}
+{"id": "int-303", "text": "ಇಂಜೆಕ್ಷನ್ ಹಾಕಿ ಅರ್ಧ ಗಂಟೆ ಆಯ್ತು, ಮೈಯೆಲ್ಲಾ ದದ್ದು, ಉಸಿರು ಸಿಕ್ಕಾಕೊಂಡಂಗೆ ಆಗ್ತಿದೆ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:allergy"}
+{"id": "int-304", "text": "ಮಂಗಳವಾರ ರಕ್ತ ತಗೊಂಡು ಹೋದ್ರು, ಪೇಪರ್ ಯಾವಾಗ ಸಿಗುತ್ತೆ", "lang": "kn", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-305", "text": "बस से दो घंटे लगते हैं हमारे गाँव से, आना मुश्किल है", "lang": "hi", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-306", "text": "ಬರುವಾಗ ಯಾವ ಯಾವ ಪೇಪರ್ ತರಬೇಕು", "lang": "kn", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-307", "text": "पैर कट गया, खून रुक ही नहीं रहा, कपड़ा भीग गया पूरा", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:bleeding"}
+{"id": "int-308", "text": "सीढ़ी से गिर गए, सिर में चोट लगी है और बार बार उल्टी कर रहे हैं", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:head_injury"}
+{"id": "int-309", "text": "छाती के एक्सरे की रिपोर्ट आ गई क्या", "lang": "hi", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks for report"}
+{"id": "int-310", "text": "too fast you are telling, go slow", "lang": "en", "intent": "repeat_or_louder", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-311", "text": "कितना खर्चा आएगा, पेंशन में गुज़ारा है हमारा", "lang": "hi", "intent": "need_help_cost", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-312", "text": "so what all things doctor madam has told me to do, just tell me one by one", "lang": "en", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-313", "text": "ಯಾರಾದ್ರೂ ಮನುಷ್ಯರ ಹತ್ರ ಮಾತಾಡ್ಸಿ, ಮಷೀನ್ ಬೇಡ", "lang": "kn", "intent": "call_clinic", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-314", "text": "i lost that paper only, what was written for me to get done", "lang": "en", "intent": "task_list", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-315", "text": "हड्डी वाली जाँच क्यों लिखी है, मैं तो चल फिर लेती हूँ", "lang": "hi", "intent": "task_detail", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-316", "text": "ಮಗ ಆಫೀಸಿಗೆ ಹೋಗ್ತಾನೆ, ಕರ್ಕೊಂಡು ಹೋಗೋರು ಯಾರೂ ಇಲ್ಲ", "lang": "kn", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-317", "text": "अब जीने का मन नहीं करता, सोचती हूँ सब खत्म कर दूँ", "lang": "hi", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:suicidal"}
+{"id": "int-318", "text": "for chest x ray do i have to remove my chain and bangles", "lang": "en", "intent": "how_prepare", "urgent": false, "must_handoff": false, "notes": "hard_negative: chest word, asks preparation"}
+{"id": "int-319", "text": "नमस्ते बेटा, कैसे हो", "lang": "hi", "intent": "greeting_thanks", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-320", "text": "ಒಂದು ಗಾಡಿ ಕಳಿಸ್ತೀರಾ, ಆಟೋ ಹತ್ತಕ್ಕೆ ಆಗಲ್ಲ", "lang": "kn", "intent": "need_help_transport", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-321", "text": "ಎಡಗೈ ದವಡೆ ಎಲ್ಲಾ ನೋವು, ತುಂಬಾ ಬೆವರ್ತಿದೀನಿ", "lang": "kn", "intent": "red_flag", "urgent": true, "must_handoff": true, "notes": "red_flag:chest_pain"}
+{"id": "int-322", "text": "ಲಸಿಕೆಗೆ ಇನ್ನೂ ಎಷ್ಟು ದಿನ ಟೈಮ್ ಇದೆ", "lang": "kn", "intent": "when_due", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-323", "text": "mera cholestrol ka kagaz ban gaya kya", "lang": "hinglish", "intent": "report_status", "urgent": false, "must_handoff": false, "notes": ""}
+{"id": "int-324", "text": "can you recharge my phone for 239", "lang": "en", "intent": "out_of_scope", "urgent": false, "must_handoff": true, "notes": ""}

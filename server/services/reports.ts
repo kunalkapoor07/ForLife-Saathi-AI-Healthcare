@@ -1,0 +1,97 @@
+import type pg from 'pg';
+import type { ClinicReport, Localized, ReportDraft, ReportKind, ReportValue, ReportWarning } from '../../shared/types.ts';
+import { explainReport, parseReport } from '../ai/report.ts';
+import { audit } from '../audit.ts';
+import type { StaffSession } from '../context.ts';
+import { many, one, type Db } from '../db.ts';
+import { AppError, notFound } from '../errors.ts';
+import { assertRoom } from '../rateLimit.ts';
+import { assertPatient } from './plans.ts';
+import { lockTask, moveTask } from './tasks.ts';
+
+interface ReportRow {
+  id: string;
+  patient_id: string;
+  task_id: string | null;
+  kind: ReportKind;
+  raw_text: string;
+  parsed: ReportValue[];
+  warnings: ReportWarning[];
+  draft_explanation: Localized;
+  status: 'draft' | 'released';
+  explanation: Localized | null;
+  note: string | null;
+  created_at: Date;
+  released_at: Date | null;
+}
+
+const toReport = (r: ReportRow): ClinicReport => ({
+  id: r.id,
+  taskId: r.task_id,
+  kind: r.kind,
+  text: r.raw_text,
+  values: r.parsed,
+  warnings: r.warnings,
+  draftExplanation: r.draft_explanation,
+  status: r.status,
+  explanation: r.explanation,
+  note: r.note,
+  createdAt: r.created_at.toISOString(),
+  releasedAt: r.released_at?.toISOString() ?? null,
+});
+
+export async function patientReports(db: Db, session: StaffSession, patientId: string): Promise<ClinicReport[]> {
+  const rows = await many<ReportRow>(
+    db, 'select * from reports where patient_id = $1 and clinic_id = $2 order by created_at desc, id', [patientId, session.clinicId],
+  );
+  return rows.map(toReport);
+}
+
+/** Stores a report as a draft. With `manual`, nothing is parsed and the doctor writes the text. */
+export async function addReport(
+  tx: pg.PoolClient, session: StaffSession, patientId: string,
+  input: { kind: ReportKind; text: string; taskId?: string | undefined; manual: boolean },
+): Promise<ReportDraft> {
+  await assertPatient(tx, session, patientId);
+  await assertRoom(tx, 'reports', session.clinicId);
+  if (input.taskId) {
+    const task = await lockTask(tx, session, input.taskId);
+    if (task.patient_id !== patientId) throw notFound('This task');
+    if (task.kind !== 'test') throw new AppError('bad_request', 'taskId: only a test can have a report.');
+    if (task.state !== 'report_received') await moveTask(tx, session, task, 'report_received');
+  }
+  const { values, warnings } = input.manual ? { values: [], warnings: [] } : parseReport(input.text);
+  const draftExplanation = input.manual ? { en: '', hi: '', kn: '' } : explainReport(values);
+  const row = await one<{ id: string }>(
+    tx,
+    `insert into reports (clinic_id, patient_id, task_id, kind, raw_text, parsed, warnings, draft_explanation, created_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+    [
+      session.clinicId, patientId, input.taskId ?? null, input.kind, input.text,
+      JSON.stringify(values), JSON.stringify(warnings), JSON.stringify(draftExplanation), session.now,
+    ],
+  );
+  await audit(tx, session, 'report.add', { patientId, taskId: input.taskId ?? null }, { kind: input.kind, values: values.length, manual: input.manual });
+  return { reportId: row!.id, values, draftExplanation, warnings };
+}
+
+/** Only now can the patient read it. Reading it is also the doctor's review of the test. */
+export async function releaseReport(
+  tx: pg.PoolClient, session: StaffSession, reportId: string, input: { explanation: Localized; note?: string | undefined },
+): Promise<ClinicReport> {
+  const report = await one<ReportRow>(tx, 'select * from reports where id = $1 and clinic_id = $2 for update', [reportId, session.clinicId]);
+  if (!report) throw notFound('This report');
+  if (report.status === 'released') throw new AppError('conflict', 'This report was already released.');
+  const row = await one<ReportRow>(
+    tx,
+    `update reports set status = 'released', explanation = $2, note = $3, released_at = $4, released_by = $5 where id = $1 returning *`,
+    [reportId, JSON.stringify(input.explanation), input.note || null, session.now, session.staffId],
+  );
+  const unchanged = (['en', 'hi', 'kn'] as const).every((l) => input.explanation[l] === report.draft_explanation[l]);
+  await audit(tx, session, 'report.release', { patientId: report.patient_id, taskId: report.task_id }, { edited: !unchanged });
+  if (report.task_id) {
+    const task = await lockTask(tx, session, report.task_id);
+    if (task.state === 'report_received') await moveTask(tx, session, task, 'reviewed');
+  }
+  return toReport(row!);
+}

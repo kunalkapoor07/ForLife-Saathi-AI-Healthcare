@@ -1,0 +1,61 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import type { DemoStart, Lang, PatientDetail } from '../../shared/types.ts';
+
+const demos = new Map<string, DemoStart>();
+
+/** One sandbox per test file: the server allows only ten an hour from one address. */
+export async function startDemo(page: Page): Promise<DemoStart> {
+  const file = test.info().file;
+  let demo = demos.get(file);
+  if (!demo) {
+    const res = await page.request.post('/api/demo/start', { data: {} });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    demo = (await res.json()) as DemoStart;
+    demos.set(file, demo);
+    // Off or on by default, these tests cover patient questions.
+    await page.request.patch('/api/clinic/features', { data: { patient_qa: true }, headers: { Authorization: `Bearer ${demo.sessions.doctor}` } });
+  }
+  await page.addInitScript((d) => {
+    if (!localStorage.getItem('saathi.demo')) localStorage.setItem('saathi.demo', JSON.stringify({ ...d, role: 'doctor' }));
+  }, demo);
+  return demo;
+}
+
+export function rememberLang(page: Page, token: string, lang: Lang) {
+  return page.addInitScript(([t, l]) => localStorage.setItem(`saathi.lang.${t!.slice(0, 10)}`, l!), [token, lang] as const);
+}
+
+export async function patientDetail(request: APIRequestContext, demo: DemoStart, id: string): Promise<PatientDetail> {
+  const res = await request.get(`/api/clinic/patients/${id}`, { headers: { Authorization: `Bearer ${demo.sessions.doctor}` } });
+  return (await res.json()) as PatientDetail;
+}
+
+/** WCAG 2.2 A and AA, plus the stricter 7:1 contrast rule on patient screens. */
+export async function expectNoAxeViolations(page: Page, strictContrast = false) {
+  // Sticky bars hide whatever is half scrolled under them, and a scroll clears it. Let them flow with the page while
+  // axe measures, so the size check judges the layout and not the scroll position.
+  const stick = (value: string) => page.evaluate((v) => document.querySelectorAll<HTMLElement>('.sticky').forEach((el) => { el.style.position = v; }), value);
+  await stick('static');
+  const axe = new AxeBuilder({ page }).options({
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
+    rules: { 'color-contrast-enhanced': { enabled: strictContrast }, 'target-size': { enabled: true } },
+  });
+  const { violations } = await axe.analyze();
+  await stick('');
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')} ${v.nodes[0]?.any[0]?.message ?? ''}`)).toEqual([]);
+}
+
+/** Nothing may stick out past the right edge of the screen. */
+export async function expectNoOverflow(page: Page) {
+  const wide = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const out = document.documentElement.scrollWidth > w ? [`page is ${document.documentElement.scrollWidth}px on a ${w}px screen`] : [];
+    for (const el of document.querySelectorAll('main *, header *, nav *, footer *, dialog *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 1 && r.right > w + 1 && !el.closest('.overflow-x-auto')) out.push(`${el.tagName} "${(el.textContent ?? '').slice(0, 30)}"`);
+    }
+    return out.slice(0, 5);
+  });
+  expect(wide).toEqual([]);
+}

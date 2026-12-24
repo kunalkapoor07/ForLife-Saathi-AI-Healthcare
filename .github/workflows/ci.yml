@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: saathi
+          POSTGRES_PASSWORD: saathi
+          POSTGRES_DB: saathi_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U saathi" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://saathi:saathi@localhost:5432/saathi_test
+      DATABASE_URL: postgres://saathi:saathi@localhost:5432/saathi_test
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run typecheck:web
+      - run: npm test
+      - run: npm run build
+      - name: The built file starts and serves the app
+        run: |
+          node dist/node.mjs &
+          for i in $(seq 1 20); do curl -fs localhost:8787/healthz && break; sleep 1; done
+          curl -fs localhost:8787/ | grep -q '<div id="root"'
+          curl -fs -X POST localhost:8787/api/demo/start -d '{}' > /dev/null
+      - name: The released file matches its checksum
+        working-directory: release
+        run: sha256sum -c index.mjs.sha256

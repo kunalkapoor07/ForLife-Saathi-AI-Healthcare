@@ -1,0 +1,100 @@
+# API
+
+JSON over HTTPS. The exact shapes are in [`shared/types.ts`](../shared/types.ts), which the web app also uses. The routes are in `server/app.ts` and `server/routes/`.
+
+## Basics
+
+- Send the token as `Authorization: Bearer <token>`. Only its SHA-256 is stored.
+- Patient and family links carry the token after `#` (`/p#t=...`), so it does not reach any server or log with the page request.
+- Errors look like `{"error":{"code":"forbidden","message":"..."}}`. The message is a plain sentence for the user.
+- Something that belongs to another clinic gives the same 404 as something that does not exist.
+- Limits: body 64 KB, 60 changes and 300 reads a minute per session, 10 new sandboxes an hour per address and 1,000 in total. A sandbox holds at most 100 plans, 100 reports and 300 questions; an emergency question is always taken.
+- A note can have 4,000 characters, a report 10,000, a question 1,000.
+- Dates are `YYYY-MM-DD` in India time. Times are ISO 8601.
+
+| Status | Codes |
+|---|---|
+| 400 | `bad_request` |
+| 401 | `unauthorized` |
+| 403 | `forbidden`, `feature_off`, `consent_required` |
+| 404 | `not_found` |
+| 409 | `invalid_transition`, `conflict` |
+| 413 | `too_large` |
+| 429 | `rate_limited` |
+| 500 | `internal` |
+
+## Open to all
+
+| Route | What it does |
+|---|---|
+| `POST /api/demo/start` `{}` | Makes a sandbox clinic with 8 invented patients. Returns tokens for the doctor, the coordinator and each patient. Lasts 24 hours |
+| `GET /healthz` | `{ok, db, version, llm}` |
+
+## Any signed-in person
+
+| Route | What it does |
+|---|---|
+| `GET /api/me` | Role, clinic, feature switches, whether a language model is in use, today's date on the demo clock |
+
+## Clinic staff
+
+D = doctor only. Everything else is for the doctor and the coordinator.
+
+| Route | What it does |
+|---|---|
+| `GET /api/clinic/worklist` | Items in order, each with a reason, a sentence and one next action |
+| `GET /api/clinic/patients` | All patients with task counts |
+| `GET /api/clinic/patients/:id` | One patient: plans, tasks, reports, questions, consents, family, history |
+| `POST /api/clinic/patients/:id/plan/draft` `{noteText}` | Drafts tasks from a note. 403 `feature_off` when `plan_drafter` is off |
+| `POST /api/clinic/patients/:id/plans` `{noteText?}` | An empty draft, filled by hand. Works with every AI switch off |
+| `POST /api/clinic/plans/:id/tasks` `{templateKey, title?, dueOn?, doctorNote?}` | Adds one task to a draft |
+| `POST /api/clinic/plans/:id/approve` `{taskIds, removedTaskIds}` D | Every suggestion needs a yes or a no. Publishes the plan and returns a new patient link and print link |
+| `POST /api/clinic/plans/:id/discard` | Drops a draft |
+| `POST /api/clinic/patients/:id/link` | New patient link. The old one stops working |
+| `PATCH /api/clinic/tasks/:id` | `title`, `dueOn`, `templateKey`, `doctorNote` are D. `assignee` is for both |
+| `POST /api/clinic/tasks/:id/transition` `{to, note?}` | Moves a task. See the table of moves below |
+| `POST /api/clinic/tasks/:id/contact` `{channel, outcome, note?}` | Logs a call, message or visit |
+| `POST /api/clinic/tasks/:id/phone-answer` `{answer, via?, helpReason?, note?}` | Records what the patient said on a call or in person |
+| `GET /api/clinic/tasks/:id/message-draft?lang=` | Text to copy into WhatsApp. Nothing is sent |
+| `POST /api/clinic/patients/:id/reports` `{kind, text, taskId?, manual?}` | Reads a report and drafts an explanation, or stores it with `manual: true` |
+| `POST /api/clinic/reports/:id/release` `{explanation, note?}` D | Shows the explanation to the patient |
+| `POST /api/clinic/messages/:id/resolve` | Closes a question |
+| `PATCH /api/clinic/features` D | Turns `plan_drafter`, `report_explainer` and `patient_qa` on or off |
+| `GET /api/clinic/metrics` | Numbers, each with its definition |
+| `POST /api/clinic/demo/advance` `{days}` | Moves the demo clock forward |
+
+## Patient and family
+
+| Route | What it does |
+|---|---|
+| `GET /api/p/home?lang=` | Approved tasks, released reports, family members, what this person may do |
+| `PATCH /api/p/prefs` `{language?, textSize?}` | Saves the reader's own settings |
+| `POST /api/p/tasks/:id/transition` `{to, helpReason?, note?}` | "Clear", "done", "done elsewhere", "need help", "no" or `undo` |
+| `POST /api/p/ask` `{text, lang, via, taskId?}` | Answers from the approved plan, or passes the question to the clinic. Never changes a task |
+| `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent |
+
+An emergency question is answered even when questions are switched off or voice consent is missing.
+
+## Who may move a task
+
+The rules are one table in `server/domain/stateMachine.ts`. "Open" means approved, understood, arranged or needs_help.
+
+| From | To | Who |
+|---|---|---|
+| suggested | approved | Doctor, through plan approval |
+| approved | understood | Patient |
+| open | done_reported, declined | Patient |
+| open | done_elsewhere | Patient, family who may act, staff |
+| approved, understood, arranged | needs_help | Patient, family who may act |
+| approved, understood, needs_help | arranged | Family who may act, staff |
+| needs_help | the state before it | Staff |
+| done_reported | confirmed (not for tests) or arranged | Staff |
+| open, done_reported, done_elsewhere | report_received (tests only) | Staff |
+| report_received | reviewed | Doctor |
+| reviewed | confirmed | Staff |
+| done_elsewhere | confirmed | Staff. For a test: doctor only, with a note |
+| done_elsewhere | approved | Staff |
+| declined | approved | Doctor |
+| any but confirmed | cancelled | Staff |
+
+Only `confirmed` counts as complete.

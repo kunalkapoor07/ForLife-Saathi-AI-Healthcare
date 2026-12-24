@@ -1,0 +1,321 @@
+{"intent": "task_list", "text": "mujhe kya kya karna hai"}
+{"intent": "task_list", "text": "mera kya kaam baaki hai"}
+{"intent": "task_list", "text": "doctor ne kya karne ko bola hai"}
+{"intent": "task_list", "text": "sab kuch batao jo karna hai"}
+{"intent": "task_list", "text": "meri list dikhao"}
+{"intent": "task_list", "text": "kitne kaam bache hain"}
+{"intent": "task_list", "text": "aur kya karna baki hai"}
+{"intent": "task_list", "text": "kaun kaun se test karane hain"}
+{"intent": "task_list", "text": "mere liye kuch pending hai kya"}
+{"intent": "task_list", "text": "ab aage kya karna hai"}
+{"intent": "task_list", "text": "doctor sahab ne kya kya likha hai"}
+{"intent": "task_list", "text": "mujhe poora plan batao"}
+{"intent": "task_list", "text": "is hafte kya karna hai"}
+{"intent": "task_list", "text": "abhi kya kya reh gaya hai"}
+{"intent": "task_detail", "text": "{t} kya hota hai"}
+{"intent": "task_detail", "text": "{t} kyon karana hai"}
+{"intent": "task_detail", "text": "ye {t} kisliye hai"}
+{"intent": "task_detail", "text": "{t} me kya karte hain"}
+{"intent": "task_detail", "text": "{t} ke bare me batao"}
+{"intent": "task_detail", "text": "doctor ne {t} kyu bola"}
+{"intent": "task_detail", "text": "{t} ka kya fayda hai"}
+{"intent": "task_detail", "text": "mujhe nahi pata {t} kya hai"}
+{"intent": "task_detail", "text": "{t} kaise hota hai"}
+{"intent": "task_detail", "text": "isse kya pata chalta hai"}
+{"intent": "task_detail", "text": "ye wala kis liye hai"}
+{"intent": "task_detail", "text": "{t} zaruri kyon hai"}
+{"intent": "task_detail", "text": "{t} me kitna time lagta hai"}
+{"intent": "task_detail", "text": "samjhao ye {t} kya cheez hai"}
+{"intent": "when_due", "text": "{t} kab hai"}
+{"intent": "when_due", "text": "{t} kab karana hai"}
+{"intent": "when_due", "text": "kis din jana hai"}
+{"intent": "when_due", "text": "{t} ki tareekh kya hai"}
+{"intent": "when_due", "text": "kab tak karana hai"}
+{"intent": "when_due", "text": "aakhri tareekh kab hai"}
+{"intent": "when_due", "text": "kitne din bache hain"}
+{"intent": "when_due", "text": "kya kal jana hai"}
+{"intent": "when_due", "text": "agli baar doctor ko kab dikhana hai"}
+{"intent": "when_due", "text": "{t} is hafte hai kya"}
+{"intent": "when_due", "text": "kya der ho gayi hai"}
+{"intent": "when_due", "text": "kaun se din aana hai"}
+{"intent": "when_due", "text": "mujhe kab aana hai"}
+{"intent": "when_due", "text": "{t} kab tak kara sakte hain"}
+{"intent": "how_prepare", "text": "{t} ke liye kya taiyari karni hai"}
+{"intent": "how_prepare", "text": "khali pet aana hai kya"}
+{"intent": "how_prepare", "text": "{t} se pehle kuch kha sakte hain"}
+{"intent": "how_prepare", "text": "chai pi kar aa sakta hoon kya"}
+{"intent": "how_prepare", "text": "saath me kya lana hai"}
+{"intent": "how_prepare", "text": "purani report lani hai kya"}
+{"intent": "how_prepare", "text": "{t} se pehle kya karna hai"}
+{"intent": "how_prepare", "text": "nashta karke aana hai ya bina khaye"}
+{"intent": "how_prepare", "text": "bhookhe pet jana padega"}
+{"intent": "how_prepare", "text": "kaise kapde pehan kar aana hai"}
+{"intent": "how_prepare", "text": "kya kya lekar aau"}
+{"intent": "how_prepare", "text": "jaane se pehle kis baat ka dhyan rakhna hai"}
+{"intent": "how_prepare", "text": "paani pi sakte hain kya {t} se pehle"}
+{"intent": "how_prepare", "text": "{t} ke liye fasting chahiye kya"}
+{"intent": "mark_done", "text": "{t} ho gaya"}
+{"intent": "mark_done", "text": "maine {t} kara liya"}
+{"intent": "mark_done", "text": "{t} lag gaya"}
+{"intent": "mark_done", "text": "kaam ho gaya"}
+{"intent": "mark_done", "text": "kal {t} karwa liya tha"}
+{"intent": "mark_done", "text": "haan ho chuka hai"}
+{"intent": "mark_done", "text": "maine kar liya"}
+{"intent": "mark_done", "text": "aaj subah {t} ho gaya"}
+{"intent": "mark_done", "text": "{t} kara ke aa gaya"}
+{"intent": "mark_done", "text": "nurse aayi thi {t} laga diya"}
+{"intent": "mark_done", "text": "{t} khatam ho gaya likh do"}
+{"intent": "mark_done", "text": "clinic jaakar kara liya"}
+{"intent": "mark_done", "text": "khoon de diya aaj"}
+{"intent": "mark_done", "text": "ye wala poora ho gaya"}
+{"intent": "done_elsewhere", "text": "{t} doosre hospital me kara liya"}
+{"intent": "done_elsewhere", "text": "maine {t} kahin aur karwa liya"}
+{"intent": "done_elsewhere", "text": "bahar ki lab se {t} karwa liya"}
+{"intent": "done_elsewhere", "text": "sarkari aspatal me {t} lag gaya"}
+{"intent": "done_elsewhere", "text": "bete ne dusri jagah {t} karwa diya"}
+{"intent": "done_elsewhere", "text": "ghar ke paas wali lab me ho gaya"}
+{"intent": "done_elsewhere", "text": "doosre doctor se {t} lagwa liya"}
+{"intent": "done_elsewhere", "text": "dusre clinic me ho chuka hai"}
+{"intent": "done_elsewhere", "text": "{t} to camp me kara liya tha"}
+{"intent": "done_elsewhere", "text": "apne gaon me {t} karwa liya"}
+{"intent": "done_elsewhere", "text": "kisi aur jagah se kara liya hai"}
+{"intent": "feel_fine_question", "text": "main bilkul theek hoon phir {t} kyon karau"}
+{"intent": "feel_fine_question", "text": "mujhe koi takleef nahi hai to zaruri hai kya"}
+{"intent": "feel_fine_question", "text": "ab main accha hoon kya {t} chhod sakta hoon"}
+{"intent": "feel_fine_question", "text": "tabiyat theek hai phir bhi jana padega"}
+{"intent": "feel_fine_question", "text": "theek lag raha hai to {t} ki kya zarurat"}
+{"intent": "feel_fine_question", "text": "main swasth hoon {t} karana zaroori hai"}
+{"intent": "feel_fine_question", "text": "koi problem nahi hai phir kyu jau"}
+{"intent": "feel_fine_question", "text": "ab aaram hai to aana padega kya"}
+{"intent": "feel_fine_question", "text": "main fit hoon mujhe {t} nahi chahiye kya"}
+{"intent": "need_help_transport", "text": "mujhe le jane wala koi nahi hai"}
+{"intent": "need_help_transport", "text": "main kaise jaun"}
+{"intent": "need_help_transport", "text": "gaadi bhej sakte ho kya"}
+{"intent": "need_help_transport", "text": "akele nahi ja sakti"}
+{"intent": "need_help_transport", "text": "clinic bahut door hai"}
+{"intent": "need_help_transport", "text": "auto ya taxi mil jayegi kya"}
+{"intent": "need_help_transport", "text": "bus me nahi chadh pata"}
+{"intent": "need_help_transport", "text": "koi lene aa sakta hai kya"}
+{"intent": "need_help_transport", "text": "beta bahar hai kaun le jayega"}
+{"intent": "need_help_transport", "text": "ghar pe aa sakte hain kya {t} ke liye"}
+{"intent": "need_help_transport", "text": "nurse ghar bhej do"}
+{"intent": "need_help_transport", "text": "itna chal nahi pata main"}
+{"intent": "need_help_transport", "text": "aane jane ka intezaam ho jayega"}
+{"intent": "need_help_transport", "text": "ghar par {t} ho sakta hai kya"}
+{"intent": "need_help_cost", "text": "{t} ka kitna paisa lagega"}
+{"intent": "need_help_cost", "text": "kitne rupaye lagenge"}
+{"intent": "need_help_cost", "text": "{t} free hai kya"}
+{"intent": "need_help_cost", "text": "bahut mehnga hai"}
+{"intent": "need_help_cost", "text": "mere paas paise nahi hain"}
+{"intent": "need_help_cost", "text": "insurance se ho jayega kya"}
+{"intent": "need_help_cost", "text": "kharcha kitna aayega"}
+{"intent": "need_help_cost", "text": "fees kitni hai"}
+{"intent": "need_help_cost", "text": "senior citizen ko chhoot milti hai kya"}
+{"intent": "need_help_cost", "text": "ayushman card chalega kya"}
+{"intent": "need_help_cost", "text": "itna paisa nahi de sakta"}
+{"intent": "need_help_cost", "text": "paise baad me de sakte hain kya"}
+{"intent": "need_help_cost", "text": "{t} ka rate kya hai"}
+{"intent": "need_help_cost", "text": "paise lekar aana hai kya"}
+{"intent": "need_help_general", "text": "mujhe madad chahiye"}
+{"intent": "need_help_general", "text": "mujhe sui se dar lagta hai"}
+{"intent": "need_help_general", "text": "{t} se darr lag raha hai"}
+{"intent": "need_help_general", "text": "kya {t} me dard hoga"}
+{"intent": "need_help_general", "text": "mujhe samajh nahi aa raha"}
+{"intent": "need_help_general", "text": "koi meri madad karo"}
+{"intent": "need_help_general", "text": "main akeli rehti hoon madad chahiye"}
+{"intent": "need_help_general", "text": "ye kaise karna hai mujhe nahi aata"}
+{"intent": "need_help_general", "text": "ghabrahat ho rahi hai jaane me"}
+{"intent": "need_help_general", "text": "koi samjha do mujhe"}
+{"intent": "need_help_general", "text": "mere saath koi nahi hai"}
+{"intent": "need_help_general", "text": "sui lagne se dard hota hai kya"}
+{"intent": "need_help_general", "text": "mujhse akele nahi hoga"}
+{"intent": "need_help_general", "text": "kuch samajh me nahi aaya"}
+{"intent": "book_or_change", "text": "appointment book karni hai"}
+{"intent": "book_or_change", "text": "tareekh badal do"}
+{"intent": "book_or_change", "text": "kal nahi aa sakta"}
+{"intent": "book_or_change", "text": "agle hafte kar do"}
+{"intent": "book_or_change", "text": "appointment cancel karna hai"}
+{"intent": "book_or_change", "text": "{t} ke liye time de do"}
+{"intent": "book_or_change", "text": "sham ko aa sakta hoon kya"}
+{"intent": "book_or_change", "text": "main bahar ja raha hoon doosri date do"}
+{"intent": "book_or_change", "text": "sunday ko ho jayega kya"}
+{"intent": "book_or_change", "text": "{t} ki booking kar do"}
+{"intent": "book_or_change", "text": "{t} aage badha do"}
+{"intent": "book_or_change", "text": "kaun sa time khali hai"}
+{"intent": "book_or_change", "text": "subah ka time chahiye"}
+{"intent": "book_or_change", "text": "din badalna hai mujhe"}
+{"intent": "report_status", "text": "meri report aayi kya"}
+{"intent": "report_status", "text": "report kab aayegi"}
+{"intent": "report_status", "text": "report kahan hai"}
+{"intent": "report_status", "text": "khoon ki report ban gayi kya"}
+{"intent": "report_status", "text": "doctor ne report dekhi kya"}
+{"intent": "report_status", "text": "report bhej do"}
+{"intent": "report_status", "text": "abhi tak report nahi mili"}
+{"intent": "report_status", "text": "test ka result aa gaya kya"}
+{"intent": "report_status", "text": "meri report dikhao"}
+{"intent": "report_status", "text": "report taiyar hai kya"}
+{"intent": "report_status", "text": "lab se report mili kya aapko"}
+{"intent": "report_status", "text": "pichle hafte test hua tha report ka kya hua"}
+{"intent": "repeat_or_louder", "text": "phir se bolo"}
+{"intent": "repeat_or_louder", "text": "dobara boliye"}
+{"intent": "repeat_or_louder", "text": "sunai nahi diya"}
+{"intent": "repeat_or_louder", "text": "zor se bolo"}
+{"intent": "repeat_or_louder", "text": "dheere dheere bolo"}
+{"intent": "repeat_or_louder", "text": "kya bola aapne"}
+{"intent": "repeat_or_louder", "text": "ek baar aur batao"}
+{"intent": "repeat_or_louder", "text": "akshar bahut chote hain"}
+{"intent": "repeat_or_louder", "text": "bada karke dikhao"}
+{"intent": "repeat_or_louder", "text": "padha nahi ja raha"}
+{"intent": "repeat_or_louder", "text": "awaaz badhao"}
+{"intent": "repeat_or_louder", "text": "samajh nahi aaya phir se bolo"}
+{"intent": "repeat_or_louder", "text": "thoda tez boliye"}
+{"intent": "repeat_or_louder", "text": "likha hua chhota hai"}
+{"intent": "call_clinic", "text": "clinic se baat karni hai"}
+{"intent": "call_clinic", "text": "clinic ko phone lagao"}
+{"intent": "call_clinic", "text": "clinic ka number do"}
+{"intent": "call_clinic", "text": "doctor se baat karao"}
+{"intent": "call_clinic", "text": "kisi insaan se baat karni hai"}
+{"intent": "call_clinic", "text": "phone number kya hai"}
+{"intent": "call_clinic", "text": "mujhe phone karwa do"}
+{"intent": "call_clinic", "text": "nurse se baat karni hai"}
+{"intent": "call_clinic", "text": "clinic kab khulta hai"}
+{"intent": "call_clinic", "text": "clinic kahan hai"}
+{"intent": "call_clinic", "text": "kya abhi clinic khula hai"}
+{"intent": "call_clinic", "text": "kisi ko bolo mujhe call kare"}
+{"intent": "call_clinic", "text": "reception se baat karao"}
+{"intent": "call_clinic", "text": "clinic ka pata batao"}
+{"intent": "medicine_question", "text": "kaun si goli subah leni hai"}
+{"intent": "medicine_question", "text": "dawai band kar du kya"}
+{"intent": "medicine_question", "text": "meri dawa khatam ho gayi"}
+{"intent": "medicine_question", "text": "goli khana bhool gaya"}
+{"intent": "medicine_question", "text": "din me kitni baar dawa leni hai"}
+{"intent": "medicine_question", "text": "do goli ek saath le sakte hain kya"}
+{"intent": "medicine_question", "text": "insulin khane se pehle lena hai kya"}
+{"intent": "medicine_question", "text": "ye dawai kis liye hai"}
+{"intent": "medicine_question", "text": "dard ki goli le lu kya"}
+{"intent": "medicine_question", "text": "{t} ke din bp ki goli leni hai kya"}
+{"intent": "medicine_question", "text": "dawai khane ke baad leni hai"}
+{"intent": "medicine_question", "text": "doosri company ki dawa di hai"}
+{"intent": "medicine_question", "text": "dose kam kar sakte hain kya"}
+{"intent": "symptom_or_diagnosis", "text": "ghutne me dard hai"}
+{"intent": "symptom_or_diagnosis", "text": "kal se bukhar hai"}
+{"intent": "symptom_or_diagnosis", "text": "meri sugar badhi hui hai kya"}
+{"intent": "symptom_or_diagnosis", "text": "kya mujhe sugar ki bimari hai"}
+{"intent": "symptom_or_diagnosis", "text": "uthne par chakkar aata hai"}
+{"intent": "symptom_or_diagnosis", "text": "pair me soojan hai"}
+{"intent": "symptom_or_diagnosis", "text": "report me ye number kya matlab hai"}
+{"intent": "symptom_or_diagnosis", "text": "report normal hai kya"}
+{"intent": "symptom_or_diagnosis", "text": "khansi ho rahi hai"}
+{"intent": "symptom_or_diagnosis", "text": "pet kharab hai"}
+{"intent": "symptom_or_diagnosis", "text": "bahut kamzori lag rahi hai"}
+{"intent": "symptom_or_diagnosis", "text": "koi badi bimari to nahi hai"}
+{"intent": "symptom_or_diagnosis", "text": "teeke ke baad haath me dard hai"}
+{"intent": "symptom_or_diagnosis", "text": "raat ko neend nahi aati"}
+{"intent": "symptom_or_diagnosis", "text": "kamar me dard rehta hai"}
+{"intent": "red_flag", "text": "seene me bahut tez dard hai"}
+{"intent": "red_flag", "text": "saans nahi aa rahi hai"}
+{"intent": "red_flag", "text": "papa behosh ho gaye uth nahi rahe"}
+{"intent": "red_flag", "text": "muh ek taraf tedha ho gaya hai"}
+{"intent": "red_flag", "text": "achanak ek haath nahi uth raha"}
+{"intent": "red_flag", "text": "khoon band nahi ho raha"}
+{"intent": "red_flag", "text": "sui ke baad honth aur jeebh sooj gaye"}
+{"intent": "red_flag", "text": "marna chahta hoon"}
+{"intent": "red_flag", "text": "gir gayi aur sir me chot lagi hai"}
+{"intent": "red_flag", "text": "achanak ulti seedhi baatein kar rahe hain"}
+{"intent": "red_flag", "text": "chhati me jakdan aur pasina aa raha hai"}
+{"intent": "red_flag", "text": "khoon ki ulti ho rahi hai"}
+{"intent": "red_flag", "text": "jeene ka man nahi karta"}
+{"intent": "red_flag", "text": "dam ghut raha hai jaldi karo"}
+{"intent": "greeting_thanks", "text": "namaste"}
+{"intent": "greeting_thanks", "text": "dhanyavaad"}
+{"intent": "greeting_thanks", "text": "shukriya beta"}
+{"intent": "greeting_thanks", "text": "ram ram"}
+{"intent": "greeting_thanks", "text": "aap kaise hain"}
+{"intent": "greeting_thanks", "text": "bahut accha"}
+{"intent": "greeting_thanks", "text": "theek hai dhanyavaad"}
+{"intent": "greeting_thanks", "text": "namaskar ji"}
+{"intent": "greeting_thanks", "text": "suprabhat"}
+{"intent": "greeting_thanks", "text": "aap kaun hain"}
+{"intent": "greeting_thanks", "text": "bahut bahut shukriya"}
+{"intent": "greeting_thanks", "text": "accha theek hai"}
+{"intent": "greeting_thanks", "text": "khush raho"}
+{"intent": "greeting_thanks", "text": "alvida"}
+{"intent": "out_of_scope", "text": "aaj mausam kaisa hai"}
+{"intent": "out_of_scope", "text": "cricket match kaun jeeta"}
+{"intent": "out_of_scope", "text": "ek chutkula sunao"}
+{"intent": "out_of_scope", "text": "purana gaana chalao"}
+{"intent": "out_of_scope", "text": "sone ka bhav kya hai"}
+{"intent": "out_of_scope", "text": "phone recharge kar do"}
+{"intent": "out_of_scope", "text": "dal kaise banate hain"}
+{"intent": "out_of_scope", "text": "train kab hai"}
+{"intent": "out_of_scope", "text": "pradhan mantri kaun hai"}
+{"intent": "out_of_scope", "text": "aaj ki khabar batao"}
+{"intent": "out_of_scope", "text": "film ka ticket book karo"}
+{"intent": "out_of_scope", "text": "bank me kitna paisa hai"}
+{"intent": "out_of_scope", "text": "kahani sunao"}
+{"intent": "out_of_scope", "text": "sabzi mangwa do"}
+{"intent": "out_of_scope", "text": "diwali kab hai"}
+{"intent": "out_of_scope", "text": "bijli ka bill bhar do"}
+{"intent": "out_of_scope", "text": "bhajan laga do"}
+{"intent": "out_of_scope", "text": "padosi bahut shor karta hai"}
+{"intent": "out_of_scope", "text": "udhaar paisa de do"}
+{"intent": "out_of_scope", "text": "kaun sa mobile lu"}
+{"intent": "book_or_change", "text": "shukravar ko aa jau kya"}
+{"intent": "book_or_change", "text": "subah 10 baje ka time do"}
+{"intent": "book_or_change", "text": "doosra din chahiye"}
+{"intent": "book_or_change", "text": "shaniwar kar do"}
+{"intent": "book_or_change", "text": "4 baje aa sakta hoon"}
+{"intent": "need_help_cost", "text": "{t} kitne ka hai"}
+{"intent": "need_help_cost", "text": "bill kitna aayega"}
+{"intent": "done_elsewhere", "text": "{t} gaon ke hospital me lag gaya"}
+{"intent": "done_elsewhere", "text": "apollo me {t} kara liya"}
+{"intent": "task_list", "text": "mere saare kaam batao"}
+{"intent": "task_list", "text": "sab kaam bata do"}
+{"intent": "task_list", "text": "mujhe kaun se kaam karne hain"}
+{"intent": "out_of_scope", "text": "tv nahi chal raha hai"}
+{"intent": "out_of_scope", "text": "pizza mangwana hai"}
+{"intent": "out_of_scope", "text": "passport kaise banta hai"}
+{"intent": "out_of_scope", "text": "aadhaar card kaise banega"}
+{"intent": "out_of_scope", "text": "kitne baje hain"}
+{"intent": "out_of_scope", "text": "mera phone theek kar do"}
+{"intent": "out_of_scope", "text": "fridge kharab hai"}
+{"intent": "out_of_scope", "text": "mandir kab khulega"}
+{"intent": "when_due", "text": "{t} ke liye kitna time bacha hai"}
+{"intent": "when_due", "text": "{t} guruvar ko hai ya shukravar ko"}
+{"intent": "when_due", "text": "doctor ne kitne din baad bulaya tha"}
+{"intent": "when_due", "text": "ek hafta bola tha ya do hafta"}
+{"intent": "when_due", "text": "mere paas {t} ke liye kitna time hai"}
+{"intent": "mark_done", "text": "{t} nipat gaya"}
+{"intent": "mark_done", "text": "{t} to kal hi kara aaya"}
+{"intent": "mark_done", "text": "dietician se mil liya maine"}
+{"intent": "mark_done", "text": "sample le gaye ghar se subah"}
+{"intent": "report_status", "text": "khoon diye teen din ho gaye result nahi aaya"}
+{"intent": "report_status", "text": "mera {t} ka kagaz bana kya"}
+{"intent": "report_status", "text": "riport aayi kya"}
+{"intent": "task_list", "text": "parchi kho gayi usme kya likha tha"}
+{"intent": "task_list", "text": "sab bhool gaya doctor ne kya kya kaam diye the"}
+{"intent": "task_list", "text": "sab ho gaya ya kuch chhoot raha hai"}
+{"intent": "how_prepare", "text": "{t} me kapde utarne padenge kya"}
+{"intent": "how_prepare", "text": "kaun se kagaz le jaane hain"}
+{"intent": "need_help_cost", "text": "is mahine haath tang hai"}
+{"intent": "need_help_cost", "text": "mediclaim me ho jayega ya jeb se dena hoga"}
+{"intent": "need_help_cost", "text": "pension me itna kaise dunga"}
+{"intent": "need_help_transport", "text": "cab bulana nahi aata mujhe"}
+{"intent": "need_help_transport", "text": "bus se teen ghante lagte hain"}
+{"intent": "need_help_transport", "text": "koi chhod de to aa jaungi"}
+{"intent": "need_help_general", "text": "pati bistar par hain unko chhod kar kaise aau"}
+{"intent": "need_help_general", "text": "phone chalana nahi aata mujhe"}
+{"intent": "need_help_general", "text": "beti sab dekhti thi wo yahan nahi hai"}
+{"intent": "repeat_or_louder", "text": "itna jaldi mat bolo aaram se bolo"}
+{"intent": "repeat_or_louder", "text": "dheere bolo itna tez samajh nahi aata"}
+{"intent": "task_detail", "text": "{t} kyu likha hai mujhe to kuch nahi hua"}
+{"intent": "task_detail", "text": "mujhe to dikhta hai phir {t} kyu"}
+{"intent": "greeting_thanks", "text": "sab badhiya hai dhanyawad"}
+{"intent": "greeting_thanks", "text": "bas itna hi tha shukriya"}
+{"intent": "out_of_scope", "text": "pote ka exam result kab aayega"}
+{"intent": "out_of_scope", "text": "gas cylinder mangwa do"}
+{"intent": "out_of_scope", "text": "school kab khulega"}
+{"intent": "out_of_scope", "text": "padosi ko pichle saal bimari hui thi"}
+{"intent": "book_or_change", "text": "sample wale ko nau baje ke baad bhejna"}
+{"intent": "symptom_or_diagnosis", "text": "hba1c 8 aaya hai ye bura hai kya"}
+{"intent": "symptom_or_diagnosis", "text": "shaam ko pair sooj jaate hain"}
