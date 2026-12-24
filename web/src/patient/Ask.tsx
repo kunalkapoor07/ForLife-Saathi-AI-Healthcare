@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UiKey } from '../../../shared/i18n.ts';
+import { retrieveEducationTopic, resolveEducationFollowup, type KnowledgeTopic } from '../../../server/ai/knowledge.ts';
 import type { AskResult, PatientTask } from '../../../shared/types.ts';
 import type { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
@@ -8,6 +9,12 @@ import { Icon } from '../ui/icons.tsx';
 import { CarePanel, ListenButton, PatientError, PatientSheet, UrgentPanel } from './parts.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
+
+const HEALTH_PROMPTS = {
+  en: { title: 'Common health questions', more: 'Tell me more', source: 'Source', questions: ['What is fever?', 'What is blood pressure?', 'What is diabetes?', 'What is HbA1c?', 'What is dehydration?'] },
+  hi: { title: 'सामान्य स्वास्थ्य के सवाल', more: 'और बताइए', source: 'स्रोत', questions: ['बुखार क्या है?', 'रक्तचाप क्या है?', 'मधुमेह क्या है?', 'HbA1c क्या है?', 'निर्जलीकरण क्या है?'] },
+  kn: { title: 'ಸಾಮಾನ್ಯ ಆರೋಗ್ಯ ಪ್ರಶ್ನೆಗಳು', more: 'ಇನ್ನಷ್ಟು ಹೇಳಿ', source: 'ಮೂಲ', questions: ['ಜ್ವರ ಎಂದರೇನು?', 'ರಕ್ತದೊತ್ತಡ ಎಂದರೇನು?', 'ಮಧುಮೇಹ ಎಂದರೇನು?', 'HbA1c ಎಂದರೇನು?', 'ನಿರ್ಜಲೀಕರಣ ಎಂದರೇನು?'] },
+} as const;
 
 const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare', 'q_why', 'q_transport', 'q_report'];
 
@@ -29,6 +36,10 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   const [choosing, setChoosing] = useState<Flow | null>(null);
   const mic = useMic(lang, setHeard);
   const answerRef = useRef<HTMLDivElement>(null);
+  const lastEducation = useRef<KnowledgeTopic | null>(null);
+  const lastTask = useRef<string | undefined>(undefined);
+  const healthCopy = HEALTH_PROMPTS[lang];
+  useEffect(() => { lastEducation.current = null; lastTask.current = undefined; }, [ctx.token, lang]);
 
   useEffect(() => { if (result) answerRef.current?.focus(); }, [result]);
 
@@ -39,7 +50,11 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
     setError(null);
     setResult(null);
     try {
-      const r = await api.ask(q, lang, via, focusTask?.id);
+      const query = resolveEducationFollowup(q, lastEducation.current);
+      const taskFollowup = [t('q_when'), t('q_prepare'), t('q_why')].includes(q) || /^(?:when is it due|how (?:do|should) i prepare|why is it (?:needed|important))[?.!]?$ /i.test(q + ' ');
+      const r = await api.ask(query, lang, via, focusTask?.id ?? (taskFollowup ? lastTask.current : undefined));
+      lastEducation.current = !r.handoff && !r.urgent && r.answer.includes('\n\nSource: ') ? retrieveEducationTopic(query) : null;
+      lastTask.current = !r.handoff && !r.urgent && r.answerSource.type === 'approved_plan' ? r.answerSource.taskId : undefined;
       if (r.urgent) setUrgent(r);
       setResult(r);
       if (via === 'text') setText('');
@@ -57,6 +72,9 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   }
 
   const action = result?.suggestedAction;
+  const sourceParts = result?.answer.split('\n\nSource: ');
+  const citation = sourceParts?.length === 2 ? /^(.+) — (https:\/\/www\.(?:nhs\.uk|diabetes\.org\.uk)\/[^\s]+)$/.exec(sourceParts[1] ?? '') : null;
+  const answerBody = citation ? sourceParts?.[0] ?? result?.answer ?? '' : result?.answer ?? '';
   function startAction() {
     if (action?.type !== 'transition') return;
     const task = home.tasks.find((x) => x.id === action.taskId);
@@ -85,7 +103,8 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
       {result && !busy && (
         <div ref={answerRef} tabIndex={-1} className="mb-6 rounded-2xl border-2 border-pen bg-white p-4 outline-none">
           {asked && <p className="mt-0 mb-3 text-soft">“{asked.q}”</p>}
-          <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
+          <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{answerBody}</p>
+          {citation && <p className="mt-0 mb-3 text-sm"><strong>{healthCopy.source}: </strong><a className="underline text-pen" href={citation[2]} target="_blank" rel="noreferrer">{citation[1]}</a></p>}
           {result.handoff ? (
             <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('askHandoff')}</p>
           ) : result.answerSource.type !== 'none' && (
@@ -100,7 +119,8 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
             {(result.handoff || action?.type === 'call_clinic') && (
               <a className="btn btn-xl btn-pen" href={`tel:${home.clinic.phone}`}><Icon name="phone" />{t('callClinic')}</a>
             )}
-            <ListenButton key={result.messageId} text={result.answer} lang={result.answerLang} t={t} quiet />
+            {lastEducation.current && !result.handoff && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(healthCopy.more, 'text')}>{healthCopy.more}</button>}
+            <ListenButton key={result.messageId} text={answerBody} lang={result.answerLang} t={t} quiet />
           </div>
         </div>
       )}
@@ -139,6 +159,8 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
           <div className="grid gap-3">
             {READY.map((k) => <button key={k} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(t(k), 'text')}>{t(k)}</button>)}
           </div>
+          <h2 className="mt-8 mb-3 text-[1.1rem]">{healthCopy.title}</h2>
+          <div className="grid gap-3">{healthCopy.questions.map((q) => <button key={q} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(q, 'text')}>{q}</button>)}</div>
         </>
       )}
 
