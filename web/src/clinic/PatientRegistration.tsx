@@ -4,7 +4,7 @@ import { call } from '../lib/http.ts';
 import { useAction,useLoad } from '../lib/useLoad.ts';
 import { ErrorNote } from '../ui/common.tsx';
 import { useClinic } from './ctx.tsx';
-export function PatientRegistration({patient,onSaved}:{patient?:PatientSummary;onSaved:()=>void}){
+export function PatientRegistration({patient,onSaved,onInvited}:{patient?:PatientSummary;onSaved:()=>void;onInvited?:(id:string,token:string)=>void}){
   const {demo,role}=useClinic(), token=demo.sessions[role], base='/api/clinic/operations/patients';
   const [name,setName]=useState(patient?.name??'');
   const [age,setAge]=useState(patient?.age??70);
@@ -15,7 +15,6 @@ export function PatientRegistration({patient,onSaved}:{patient?:PatientSummary;o
   const [link,setLink]=useState('');
   const [phone,setPhone]=useState(patient?.phone??'');
   const [permission,setPermission]=useState(!!patient);
-  const [invite,setInvite]=useState('');
   const [birthDate,setBirthDate]=useState(patient?.birthDate??'');
   const [gender,setGender]=useState(patient?.gender??'');
   const [address,setAddress]=useState(patient?.address??'');
@@ -26,8 +25,10 @@ export function PatientRegistration({patient,onSaved}:{patient?:PatientSummary;o
 
   const action=useAction();
   return <form className="rounded-xl border border-line bg-white p-4 my-4" onSubmit={e=>{e.preventDefault();void action.run(async()=>{
-    const d=await call<{patientLink?:string;invite?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})});
-    setLink(d.patientLink??'');setInvite(d.invite??'');onSaved();if(!patient){setName('');setAbout('');setPhone('');setPermission(false);setBirthDate('');setGender('');setAddress('');setEmergencyName('');setEmergencyPhone('');setAssignedDoctorId('');}
+    const d=await call<{id?:string;patientLink?:string;invite?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})});
+    setLink(d.patientLink??'');
+    if(d.id&&d.invite) onInvited?.(d.id,d.invite);
+    onSaved();if(!patient){setName('');setAbout('');setPhone('');setPermission(false);setBirthDate('');setGender('');setAddress('');setEmergencyName('');setEmergencyPhone('');setAssignedDoctorId('');}
   });}}>
     <h2 className="mt-0">{patient?'Edit fictional patient':'Register fictional patient'}</h2><p>{demo.persistent?'Use fictional care records. Only enter contact details you are authorized to store. Phone verification is completed by the patient after account registration.':'Use made-up information only. No real phone numbers are accepted.'}</p>
     {action.error&&<ErrorNote error={action.error}/>}
@@ -44,8 +45,6 @@ export function PatientRegistration({patient,onSaved}:{patient?:PatientSummary;o
     {demo.persistent&&<label className="flex gap-2 mt-3"><input type="checkbox" required checked={permission} onChange={e=>setPermission(e.target.checked)}/> Patient has authorized storage of these contact details.</label>}
     <button className="btn btn-pen mt-3" disabled={action.busy}>{patient?'Save changes':'Register patient'}</button>
     {patient&&<button type="button" className="btn ml-3" disabled={action.busy} onClick={()=>{if(window.confirm('Archive this fictional patient and revoke portal access?'))void action.run(async()=>{await call('POST',base+'/'+patient.id+'/archive',token,{});onSaved();});}}>Archive patient</button>}
-    {demo.persistent&&patient&&<button type="button" className="btn ml-2" disabled={action.busy} onClick={()=>void action.run(async()=>{const r=await call<{invite:string}>('POST',base+'/'+patient.id+'/invite',token,{});setInvite(r.invite);})}>Issue patient signup code</button>}
-    {invite&&<section className="mt-3"><label>Private patient signup code<input readOnly className="field" value={invite} onFocus={e=>e.target.select()}/></label><p>Share securely with the patient. Single use; expires in seven days.</p><a href="/signup?role=patient" className="btn">Patient registration</a></section>}
     {link&&<p><a className="btn" href={link} target="_blank" rel="noreferrer">Open patient portal</a></p>}
   </form>;
 }

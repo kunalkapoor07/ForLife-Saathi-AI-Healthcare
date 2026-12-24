@@ -28,6 +28,10 @@ export function AccountPages(){
  const [staffInvite,setStaffInvite]=useState(query.get('invite')==='1');
  const joining=kind==='patient'||staffInvite;
  const creatingClinic=signup&&!joining;
+ const linkInvite=signup&&initial==='patient'&&kind==='patient'
+   ? new URLSearchParams(location.hash.slice(1)).get('invite')
+   : null;
+ const patientInvite=linkInvite&&/^[\w-]{43}$/.test(linkInvite)?linkInvite:null;
  const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const [name,setName]=useState(''),[phone,setPhone]=useState('');
  const [invite,setInvite]=useState(''),[permission,setPermission]=useState(false);
@@ -47,8 +51,9 @@ export function AccountPages(){
      setSubmitted(true);
      if(creatingClinic&&(!validUsername||!validPassword)) return;
      const r=joining
-       ? await call<LoginResult>('POST','/api/accounts/register-invite',undefined,{identity:{username,password,name,phone,email:'',contactPermission:permission},invite:invite.trim(),audience:kind})
+       ? await call<LoginResult>('POST','/api/accounts/register-invite',undefined,{identity:{username,password,name,phone,email:'',contactPermission:permission},invite:patientInvite??invite.trim(),audience:kind})
        : await call<LoginResult>('POST','/api/accounts/register-clinic',undefined,{username,password});
+     if(patientInvite) window.history.replaceState(window.history.state,'',location.pathname+location.search);
      setResult(r);setNewCode(r.recoveryCode!);
    }else await finishLogin(await call<LoginResult>('POST','/api/accounts/login',undefined,{username,password}));
  });
@@ -60,7 +65,9 @@ export function AccountPages(){
  {signup&&<>
  <div role="group" aria-label="Account type" className="grid grid-cols-2 gap-2 mb-4">{(['clinic','patient'] as const).map(k=><button key={k} type="button" className={`btn min-h-12 ${kind===k?'btn-pen':'btn-plain border border-line'}`} aria-pressed={kind===k} onClick={()=>{setKind(k);setStaffInvite(false);}}><Icon name={k==='clinic'?'clinic':'people'}/>{k==='clinic'?'Clinic / Doctor':'Patient'}</button>)}</div>
  {joining&&<>
- <label className="block mb-3">Clinic invitation code<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">Use the code and mobile number supplied by your clinic.</span></label>
+ {patientInvite
+   ? <p className="mb-3 text-soft">Use the mobile number your clinic registered for you.</p>
+   : <label className="block mb-3">Clinic invitation code<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">Use the code and mobile number supplied by your clinic.</span></label>}
  <div className="grid gap-3 sm:grid-cols-2"><label>Full name<input className="field" required autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>Mobile number<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>
  </>}</>}
  {!signup&&!recover&&<p className="text-soft">Use your account to open your clinic or patient dashboard.</p>}

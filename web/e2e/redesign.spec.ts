@@ -53,6 +53,83 @@ test('clinic can book appointment and see it from a patient session',async({page
  expect(r.ok()).toBeTruthy();expect((await r.json()).appointments.length).toBe(1);
 });
 
+test.describe('mobile patient enrollment',()=>{
+ test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
+
+ test('staff copies a patient signup link and the patient enrolls and signs in',async({page,request})=>{
+  const suffix=randomUUID().slice(0,8),password='SaathiDemo1!';
+  const clinicUsername='clinic'+suffix, patientUsername='patient'+suffix;
+  const name='Fictional invite patient',phone='+910000000013';
+  const clinic=await request.post('/api/accounts/register-clinic',{data:{username:clinicUsername,password}});
+  expect(clinic.status()).toBe(201);
+
+  // Verify what is copied without writing to the computer's clipboard.
+  await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'clipboard',{value:{
+    writeText:async (value:string)=>sessionStorage.setItem('testCopiedSignupLink',value),
+   }});
+  });
+  await page.goto('/login');
+  await page.getByLabel('Username',{exact:true}).fill(clinicUsername);
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Sign in',exact:true}).tap();
+  await expect(page).toHaveURL(/\/clinic$/);
+  await page.goto('/clinic/patients');
+  await page.getByRole('button',{name:'Add patient'}).tap();
+  await page.getByLabel('Name',{exact:true}).fill(name);
+  await page.getByLabel('Patient phone number').fill(phone);
+  await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('en');
+  await page.getByLabel('Patient has authorized storage').check();
+  await page.getByRole('button',{name:'Register patient'}).tap();
+  const initialLink=page.getByLabel('Private patient signup link');
+  await expect(initialLink).toHaveValue(/#invite=[\w-]{43}$/);
+  const firstInvite=await initialLink.inputValue();
+
+  await page.getByRole('button',{name:'Close registration'}).tap();
+  const row=page.getByRole('listitem').filter({has:page.getByRole('link',{name,exact:true})});
+  await row.getByRole('button',{name:'Invite patient',exact:true}).tap();
+  const privateLink=row.getByLabel('Private patient signup link');
+  await expect(privateLink).not.toHaveValue(firstInvite);
+  await row.getByRole('button',{name:'Copy signup link'}).tap();
+  await expect(row.getByRole('status')).toHaveText('Signup link copied.');
+  const copied=await page.evaluate(()=>sessionStorage.getItem('testCopiedSignupLink'));
+  expect(copied).toBe(await privateLink.inputValue());
+  expect(copied).toMatch(/\/signup\?role=patient#invite=[\w-]{43}$/);
+  await expectNoOverflow(page);
+
+  const patient=await page.context().newPage();
+  try{
+   await patient.goto(copied!);
+   await expect(patient.getByRole('button',{name:'Patient',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(patient.getByLabel('Clinic invitation code')).toHaveCount(0);
+   await expectNoOverflow(patient);
+   await patient.getByLabel('Full name').fill(name);
+   await patient.getByLabel('Mobile number').fill('+910000000014');
+   await patient.getByLabel('Username',{exact:true}).fill(patientUsername);
+   await patient.getByLabel('Password',{exact:true}).fill(password);
+   await patient.getByLabel('I authorize storing these contact details').check();
+   await patient.getByRole('button',{name:'Create account',exact:true}).tap();
+   await expect(patient.getByRole('alert')).toContainText('Use the phone number registered with your clinic.');
+   await patient.getByLabel('Mobile number').fill(phone);
+   await patient.getByRole('button',{name:'Create account',exact:true}).tap();
+   await expect(patient.getByRole('heading',{name:'Save your recovery code'})).toBeVisible();
+   expect(new URL(patient.url()).hash).toBe('');
+   await patient.getByRole('button',{name:'I have saved my code'}).tap();
+   await expect(patient.getByRole('heading',{name:'Hello, '+name})).toBeVisible();
+   await patient.getByRole('button',{name:'Settings and reports',exact:true}).tap();
+   await patient.getByRole('button',{name:'Sign out',exact:true}).tap();
+   await expect(patient).toHaveURL(/\/login$/);
+   await patient.getByLabel('Username',{exact:true}).fill(patientUsername);
+   await patient.getByLabel('Password',{exact:true}).fill(password);
+   await patient.getByRole('button',{name:'Sign in',exact:true}).tap();
+   await expect(patient).toHaveURL(/\/p$/);
+   await expect(patient.getByRole('heading',{name:'Hello, '+name})).toBeVisible();
+  }finally{
+   await patient.close();
+  }
+ });
+});
+
 test('signed-in patient sees only their personal appointment and care actions',async({page,request})=>{
  const suffix=Date.now().toString(36),password='Synthetic QA password 42!';
  const identity={username:'clinic_'+suffix,password,name:'Fictional QA admin',phone:'+910000000001',email:'',contactPermission:true};
