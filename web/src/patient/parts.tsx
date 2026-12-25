@@ -69,7 +69,7 @@ export function SizeControl({ size, onChange, t }: { size: TextSize; onChange: (
           aria-pressed={size === s.v}
           aria-label={`${s.label} ${t(s.key)}`}
           onClick={() => onChange(s.v)}
-          className={`min-h-14 min-w-14 border-0 px-2 font-bold ${size === s.v ? 'bg-pen text-white' : 'bg-white text-pen'}`}
+          className={`min-h-14 min-w-14 border-0 px-2 font-bold focus:outline-none focus:ring-2 focus:ring-black focus:ring-inset ${size === s.v ? 'bg-pen text-white' : 'bg-white text-pen'}`}
           style={{ fontSize: s.px }}
         >
           {s.label}
