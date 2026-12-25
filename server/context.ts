@@ -34,7 +34,7 @@ export interface HomeSession extends BaseSession {
   name: string;
   language: Lang;
   textSize: TextSize;
-  caregiver: { id: string; relation: string; canAct: boolean } | null;
+  caregiver: { id: string; relation: string; canAct: boolean; scheduleAccess: boolean } | null;
 }
 
 export type Session = StaffSession | HomeSession;

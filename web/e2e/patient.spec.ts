@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ui, type UiKey } from '../../shared/i18n.ts';
+import { addDays } from '../../server/domain/dates.ts';
 import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
 
 const en = (k: UiKey, v?: Record<string, string>) => ui('en', k, v);
@@ -62,9 +63,28 @@ test('health education shows the source, follows up, and starts a fresh chat on 
   await expect(page.getByText('“What is HbA1c?”')).toBeVisible();
   await expectNoOverflow(page);
   await expectNoAxeViolations(page, true);
+  await page.getByRole('button', { name: en('back'), exact: true }).click();
+  await page.getByRole('button', { name: en('askSaathi') }).click();
+  await expect(page.getByText('“Tell me more”')).toBeVisible();
   await page.getByRole('button', { name: 'Start a new chat' }).click();
   await expect(page.getByText('Earlier in this chat')).toHaveCount(0);
   await expect(page.locator('#ask-text')).toBeFocused();
+});
+
+test('a booked appointment answer opens the authorized appointment page', async ({ page }) => {
+  const { demo, patient } = await openPatient(page);
+  const home = await page.request.get('/api/p/home', { headers: { Authorization: `Bearer ${patient.patientToken}` } });
+  const day = addDays((await home.json()).today, 2);
+  const appointment = await page.request.post('/api/clinic/operations/appointments', {
+    headers: { Authorization: `Bearer ${demo.sessions.doctor}` },
+    data: { patientId: patient.id, day, slot: '16:00', purpose: 'consultation' },
+  });
+  expect(appointment.ok(), await appointment.text()).toBeTruthy();
+  await page.getByRole('button', { name: en('askSaathi') }).click();
+  await page.getByRole('button', { name: 'When is my next appointment?', exact: true }).click();
+  await page.getByRole('button', { name: 'Booked appointment', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My appointments', exact: true })).toBeVisible();
+  await expect(page.getByText('Consultation · Booked')).toBeVisible();
 });
 
 test('a missing voice shows large text instead of failing', async ({ page }) => {

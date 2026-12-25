@@ -36,3 +36,29 @@ test('clinic staff can take an urgent alert to the mobile worklist and filter it
   await homepage.press('Enter');
   await expect(page.getByRole('heading', { name: 'Care that stays with you.' })).toBeVisible();
 });
+
+test('clinic staff can block and reopen an appointment time from the mobile calendar', async ({ page }) => {
+  const demo = await startDemo(page);
+  await page.goto('/clinic/appointments');
+  await page.getByRole('button', { name:'Month', exact:true }).click();
+  await expect(page.getByRole('button', { name:'Next month' })).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole('button', { name:'Week', exact:true }).click();
+  await page.locator('[data-today=true]').click();
+  await page.getByRole('button', { name:'Block a time', exact:true }).click();
+  const block = page.getByRole('dialog', { name:'Block a clinic appointment time' });
+  await block.getByLabel(/Time on/).fill('17:45');
+  await block.getByRole('button', { name:'Block time', exact:true }).click();
+  await expect(page.getByRole('button', { name:'Unblock 17:45', exact:true })).toBeVisible();
+
+  await page.getByRole('button', { name:'Book this date', exact:true }).click();
+  const booking = page.getByRole('dialog', { name:'Book appointment' });
+  await booking.getByLabel('Patient', { exact:true }).selectOption(demo.demoPatients[0]!.id);
+  await booking.getByLabel('Time (IST)').fill('17:45');
+  await expect(booking.getByRole('status')).toContainText('Clinic blocked');
+  await booking.getByRole('button', { name:'Confirm booking', exact:true }).click();
+  await expect(booking.getByText('This time is blocked by the clinic.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name:'Unblock 17:45', exact:true }).click();
+  await expect(page.getByRole('button', { name:'Unblock 17:45', exact:true })).toHaveCount(0);
+});
