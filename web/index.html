@@ -9,9 +9,16 @@
     <meta name="description" content="Assignment prototype with synthetic data: a doctor-approved plan that patients over 60 can understand, and a clinic list that shows what is not finished." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>ForLife Saathi (prototype)</title>
+    <script src="/startup-recovery.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="mx-auto max-w-[600px] px-5 py-12">
+        <p id="startup-status" role="status">Loading ForLife Saathi…</p>
+        <button class="btn btn-xl" id="startup-retry" type="button" hidden>Reload this page</button>
+        <noscript>Enable JavaScript and reload this page to open ForLife Saathi.</noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
