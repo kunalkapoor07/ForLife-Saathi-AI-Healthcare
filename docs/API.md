@@ -57,11 +57,15 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 | `POST /api/clinic/tasks/:id/phone-answer` `{answer, via?, helpReason?, note?}` | Records what the patient said on a call or in person |
 | `GET /api/clinic/tasks/:id/message-draft?lang=` | Text to copy into WhatsApp. Nothing is sent |
 | `POST /api/clinic/patients/:id/reports` `{kind, text, taskId?, manual?}` | Reads a report and drafts an explanation, or stores it with `manual: true` |
-| `POST /api/clinic/reports/:id/release` `{explanation, note?}` D | Shows the explanation to the patient |
+| `PUT /api/clinic/reports/:id` `{kind, text, manual?}` | Reads corrected text into the same draft. Replaces its values and explanation. A released report gives 409 |
+| `DELETE /api/clinic/reports/:id` | Deletes a draft. Its test stays `report_received`. A released report gives 409 |
+| `POST /api/clinic/reports/:id/release` `{explanation, note?, reviewedText?}` D | Shows the explanation to the patient. With `reviewedText`, gives 409 if the text was corrected after the doctor opened it |
 | `POST /api/clinic/messages/:id/resolve` | Closes a question |
 | `PATCH /api/clinic/features` D | Turns `plan_drafter`, `report_explainer` and `patient_qa` on or off |
 | `GET /api/clinic/metrics` | Numbers, each with its definition |
 | `POST /api/clinic/demo/advance` `{days}` | Moves the demo clock forward |
+
+The browser reads an imported PDF, JPEG or PNG on the device (`web/src/clinic/report-document.ts`). The file is never uploaded. Only the text staff submit is saved.
 
 ## Patient and family
 
@@ -70,8 +74,10 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 | `GET /api/p/home?lang=` | Approved tasks, released reports, family members, what this person may do |
 | `PATCH /api/p/prefs` `{language?, textSize?}` | Saves the reader's own settings |
 | `POST /api/p/tasks/:id/transition` `{to, helpReason?, note?}` | "Clear", "done", "done elsewhere", "need help", "no" or `undo` |
-| `POST /api/p/ask` `{text, lang, via, taskId?}` | Answers from the approved plan, or passes the question to the clinic. Never changes a task |
+| `POST /api/p/ask` `{text, lang, via, taskId?, previousTopic?, previousMessageId?}` | Answers from the approved plan, a released report, a booked appointment or a reviewed health topic, or passes the question to the clinic. Never changes a task |
 | `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent |
+
+Each sourced answer to a question carries `evidence`: health pages with a name and address, or the care task, report or appointment it came from, with its date. "What is …" questions with no reviewed source and no matching task go to the clinic.
 
 An emergency question is answered even when questions are switched off or voice consent is missing.
 

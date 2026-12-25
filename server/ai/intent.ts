@@ -1,4 +1,4 @@
-import type { Intent, TemplateKey } from '../../shared/types.ts';
+import type { Intent, PatientTask, TemplateKey } from '../../shared/types.ts';
 import { guessIntent, THRESHOLD } from './classifier.ts';
 import { INSTRUCTION_LIKE } from './extract.ts';
 import { normalise } from './normalise.ts';
@@ -136,4 +136,42 @@ export function findTask<T extends AskableTask>(input: string, tasks: T[]): T | 
   const kind = VACCINE.test(text) ? 'vaccine' : TEST.test(text) ? 'test' : null;
   const sameKind = kind ? tasks.filter((t) => t.kind === kind) : [];
   return sameKind.length === 1 ? sameKind[0]! : null;
+}
+
+/** Questions that ask what a thing is or what causes it, with the thing they name. */
+const DEFINITION: readonly RegExp[] = [
+  /^(?:(?:can|could|would) you )?(?:please )?(?:what is|what s|whats|what are|what does|define|explain|describe|meaning of|tell me (?:more )?about) (.+?)(?: mean| means)?$/u,
+  /^(?:is|are) (.+?) (?:a|an) .+$/u,
+  /^(?:what causes|what can cause|how do (?:you|people|i) get|why do (?:people|i) get|symptoms of|causes of) (.+)$/u,
+  /^(.+?) (?:क्या है|क्या होता है|क्या होती है|होता क्या है|क्या होते हैं|किसे कहते हैं|का मतलब क्या है|का मतलब|के बारे में (?:बताइए|बताओ|बताएं|समझाइए))$/u,
+  /^(.+?) (?:kya hai|kya hota hai|kya hoti hai|kya hote hain|kise kehte hain|ka matlab kya hai|ka matlab|ke baare? (?:me|mein) (?:batao|bataiye|bataye))$/u,
+  new RegExp(`^(.+?) (?:${['ಎಂದರೇನು', 'ಅಂದರೇನು', 'ಎಂದರೆ ಏನು', 'ಅಂದರೆ ಏನು', 'ಅಂದ್ರೆ ಏನು', 'ಬಗ್ಗೆ ತಿಳಿಸಿ', 'ಬಗ್ಗೆ ಹೇಳಿ'].map(normalise).join('|')})$`, 'u'),
+];
+const words = (list: string) => new Set(normalise(list).split(' '));
+/** Any of these points at the care plan itself: "what is this for", "what is the last date". */
+const POINTS_AT_PLAN = words('this that these those it there next due date left pending ready prepare preparation task tasks plan todo remaining '
+  + 'यह ये इस इसका इसके वह तारीख बाकी अगला अगली yeh ye yah is iska iske woh tareekh tarikh baki agla agli ಇದು ಈ ಇದರ ಅದು ದಿನಾಂಕ ಬಾಕಿ ಮುಂದಿನ');
+/** Words that add nothing to the subject. "The test" names no subject; "an MRI test" does. */
+const GENERIC = words('a an the my me to of for in on and i do does use need purpose reason test tests scan check checkup examination vaccine vaccination injection shot '
+  + 'visit sample function strength density profile count tracing report clinic doctor s '
+  + 'का की के को में मेरा मेरी मेरे मुझे नहीं पता मालूम वाला वाली टेस्ट जांच टीका टीके सुई ka ki ke ko mera meri mere mujhe nahi nahin pata maloom wala wali jaanch janch teeka tika sui '
+  + 'ನನ್ನ ನನಗೆ ಪರೀಕ್ಷೆ ಟೆಸ್ಟ್ ಲಸಿಕೆ ಇಂಜೆಕ್ಷನ್');
+
+/**
+ * True for "what is asthma?" when no task of this patient is about asthma.
+ * Such a question must never be answered with whichever task comes next.
+ */
+export function asksAboutSomethingElse(input: string, tasks: Array<Pick<PatientTask, 'templateKey' | 'title' | 'doctorTitle'>>): boolean {
+  const text = normalise(input.split(/[,;]/u)[0]!); // "What is this scan, I see well" asks about the scan
+  const subject = DEFINITION.map((pattern) => text.match(pattern)?.[1]).find(Boolean);
+  if (!subject) return false;
+  const named = (from: string) => from.split(' ').filter((word) => word && !GENERIC.has(word));
+  if (subject.split(' ').some((word) => POINTS_AT_PLAN.has(word)) || named(subject).length === 0) return false;
+  return !tasks.some((task) => {
+    const title = new Set(normalise(`${task.title} ${task.doctorTitle ?? ''}`).split(' '));
+    const pattern = TASK_WORDS.find(([key]) => key === task.templateKey)?.[1];
+    // The patterns match stems, so the rest of the word goes with them.
+    const rest = pattern ? subject.replace(new RegExp(`${pattern.source}[\\p{L}\\p{M}\\p{N}]*`, 'gu'), ' ') : subject;
+    return named(rest).every((word) => title.has(word));
+  });
 }

@@ -1,5 +1,5 @@
 import { ui } from '../../shared/i18n.ts';
-import type { AskResult, Intent, Lang, PatientReport } from '../../shared/types.ts';
+import type { AskResult, Intent, Lang, PatientReport, PatientTask } from '../../shared/types.ts';
 import type { HomeSession } from '../context.ts';
 import { one, type Db } from '../db.ts';
 
@@ -28,14 +28,47 @@ const RECORDS = {
 };
 
 function normalized(question: string) {
-  return question.normalize('NFKC').toLowerCase().trim().replace(/[?.!।]+$/u, '').replace(/\s+/gu, ' ');
+  return question.normalize('NFKC').replace(/[\u200c\u200d]/gu, '').toLowerCase().trim().replace(/[?.!।]+$/u, '').replace(/\s+/gu, ' ').trim()
+    .replace(/^(?:please|कृपया|ದಯವಿಟ್ಟು) /u, '').replace(/ please$/u, '');
 }
 
+// Whole questions only. A longer question may ask for more than the record says,
+// such as what a result means, and that stays with the clinic.
+const RECORD_PHRASES: Record<RecordRequest, readonly string[]> = {
+  appointment: [
+    'मेरी अगली अपॉइंटमेंट कब है', 'मेरी अपॉइंटमेंट कब है', 'अगली अपॉइंटमेंट कब है', 'मेरी अपॉइंटमेंट का समय क्या है',
+    'डॉक्टर से कब मिलना है', 'मुझे डॉक्टर से कब मिलना है', 'डॉक्टर से अगली मुलाकात कब है', 'डॉक्टर से अगली मुलाक़ात कब है',
+    'meri agli appointment kab hai', 'meri appointment kab hai', 'agli appointment kab hai', 'doctor se kab milna hai', 'mujhe doctor se kab milna hai',
+    'ನನ್ನ ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ', 'ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ', 'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ', 'ನನ್ನ ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ', 'ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ',
+    'ವೈದ್ಯರನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬೇಕು', 'ಡಾಕ್ಟರನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬೇಕು',
+  ],
+  report: [
+    ...['', 'नवीनतम ', 'पिछली '].flatMap((which) => ['पढ़िए', 'पढ़ें', 'पढ़ो', 'दिखाइए', 'दिखाओ', 'में क्या है', 'में क्या लिखा है'].map((end) => `मेरी ${which}रिपोर्ट ${end}`)),
+    'meri report padho', 'meri report padhiye', 'meri report dikhao', 'meri report dikhaiye',
+    ...['me', 'mein', 'main'].flatMap((word) => [`meri report ${word} kya hai`, `meri report ${word} kya likha hai`]),
+    ...['', 'ಇತ್ತೀಚಿನ '].flatMap((which) => ['ವರದಿಯನ್ನು ಓದಿ', 'ವರದಿ ಓದಿ', 'ವರದಿಯನ್ನು ತೋರಿಸಿ', 'ವರದಿ ತೋರಿಸಿ', 'ವರದಿಯಲ್ಲಿ ಏನಿದೆ'].map((end) => `ನನ್ನ ${which}${end}`)),
+  ],
+};
+const RECORD_INDEX = new Map((Object.keys(RECORD_PHRASES) as RecordRequest[]).flatMap((kind) =>
+  RECORD_PHRASES[kind].map((phrase) => [normalized(phrase), kind] as const)));
+const APPOINTMENT_EN = [
+  /^(?:when is|what time is|show(?: me)?|tell me) my (?:next |upcoming )?(?:doctor(?:'s)? )?(?:appointment|visit)$/u,
+  /^(?:what is |what's |tell me )?my (?:next |upcoming )?appointment (?:date|time|date and time)$/u,
+  /^when (?:do i|will i|should i|am i) (?:next )?(?:see|seeing|meet|meeting|visit|visiting) (?:the|my) doctor(?: next| again)?$/u,
+  /^(?:my )?next appointment$/u,
+  /^do i have (?:an|any) (?:upcoming )?appointments?$/u,
+];
+const REPORT_EN = [
+  /^(?:can you |could you )?(?:read|show|open)(?: me)? my (?:latest |last |new )?reports?$/u,
+  /^what (?:does|did|do) my (?:latest |last |new )?reports? say$/u,
+  /^what(?: is|'s) in my (?:latest |last |new )?report$/u,
+];
+
 export function recordRequest(question: string): RecordRequest | null {
-  const q = normalized(question);
-  if (/^(?:(?:when is|what time is|show me) my (?:next )?appointment|next appointment|मेरी अगली अपॉइंटमेंट कब है|meri agli appointment kab hai|ನನ್ನ ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ|ನನ್ನ ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ)$/u.test(q)) return 'appointment';
-  if (/^(?:(?:read|show) (?:me )?my (?:latest |last )?report|what does my (?:latest |last )?report say|मेरी (?:नवीनतम |पिछली )?रिपोर्ट (?:पढ़िए|पढ़ें|दिखाइए)|meri report padho|ನನ್ನ (?:ಇತ್ತೀಚಿನ )?ವರದಿಯನ್ನು ಓದಿ)$/u.test(q)) return 'report';
-  return null;
+  const q = normalized(question).replace(/’/gu, "'");
+  if (APPOINTMENT_EN.some((pattern) => pattern.test(q))) return 'appointment';
+  if (REPORT_EN.some((pattern) => pattern.test(q))) return 'report';
+  return RECORD_INDEX.get(q) ?? null;
 }
 
 export function explicitTaskFollowup(question: string): 'when_due' | 'how_prepare' | 'task_detail' | null {
@@ -80,14 +113,22 @@ export function explainReport(session: HomeSession, lang: Lang, reports: Patient
 
 const LOCALES = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
 
-export async function upcomingAppointment(db: Db, session: HomeSession, lang: Lang): Promise<RecordAnswer> {
+export async function upcomingAppointment(db: Db, session: HomeSession, lang: Lang, tasks: PatientTask[]): Promise<RecordAnswer> {
   if (session.caregiver && !session.caregiver.scheduleAccess) return directAnswer(RECORDS[lang].unavailable);
   const visit = await one<{ id: string; day: string; slot: string }>(db, `
     select id, day::text, to_char(slot, 'HH24:MI') as slot from appointments
     where clinic_id = $1 and patient_id = $2 and status = 'booked' and day >= $3
       and (day > $3 or slot >= ($4::timestamptz at time zone 'Asia/Kolkata')::time)
     order by day, slot, id limit 1`, [session.clinicId, session.patientId, session.today, session.now]);
-  if (!visit) return directAnswer(RECORDS[lang].noAppointment);
+  if (!visit) {
+    // Nothing is booked, but the doctor may have asked for a visit by some date.
+    const planned = tasks.find((task) => task.templateKey === 'follow_up_visit' && (task.step === 'to_do' || task.step === 'arranged'));
+    if (!planned) return directAnswer(RECORDS[lang].noAppointment);
+    return {
+      ...directAnswer(`${RECORDS[lang].noAppointment}\n\n${planned.title}: ${planned.dueText}`),
+      evidence: [{ kind: 'care', recordId: planned.id, label: planned.title }],
+    };
+  }
   const display = new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
     .format(new Date(`${visit.day}T${visit.slot}:00+05:30`));
   return {
