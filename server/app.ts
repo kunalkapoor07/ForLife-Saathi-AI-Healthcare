@@ -47,6 +47,7 @@ export function createApp(services: Services) {
   let ready: Promise<void> | null = null;
   const ensureReady = () => (ready ??= migrate(pool, config.upgradeDatabase).catch((error) => {
     ready = null;
+    log('db_not_ready', { code: errorCode(error) });
     throw error;
   }));
 
