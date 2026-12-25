@@ -9,6 +9,7 @@ import type { AppEnv, Services, StaffSession } from '../context.ts';
 import { many, one, withTx, type Db } from '../db.ts';
 import { ANSWER_STATE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
+import { closeCallback } from '../services/callbacks.ts';
 import { messageDraft, patientCaregivers } from '../services/home.ts';
 import { buildMetrics } from '../services/metrics.ts';
 import { addDays, daysBetween } from '../domain/dates.ts';
@@ -270,6 +271,7 @@ export function clinicRoutes(services: Services) {
         [id, session.clinicId, session.now, session.staffId],
       );
       if (!row) throw notFound('This open question');
+      await closeCallback(tx, session, { patientId: row.patient_id }, 'message');
       await audit(tx, session, 'question.resolve', { patientId: row.patient_id, taskId: row.task_id }, { hasNote: Boolean(note) });
     });
     return c.json({ ok: true });
