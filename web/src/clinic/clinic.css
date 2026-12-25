@@ -36,6 +36,22 @@ a.clinic-metric:hover, button.clinic-metric:hover, button.clinic-metric[aria-pre
 .clinic-urgent { border: 1px solid #e9adab; background: #fff3f2; color: #9a211c; }
 .clinic-urgent p { color: #732924; }
 
+/* Enhanced status colors for better visual hierarchy */
+.clinic-queue-group[data-priority='urgent'] { border-color: #d94848; box-shadow: 0 2px 8px #d948481a; }
+.clinic-queue-group[data-priority='late'] { border-color: #c97824; }
+.clinic-queue-group[data-priority='help'] { border-color: #b8860b; }
+
+/* Improved focus states for accessibility */
+.clinic-nav a:focus-visible, .clinic-topbar a:focus-visible, .clinic-topbar button:focus-visible {
+  outline: 2px solid #1d3b82;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Better hover transitions for interactive elements */
+.clinic-metric, .clinic-stat { transition: all 0.2s ease-in-out; }
+.clinic-metric:hover { transform: translateY(-2px); box-shadow: 0 4px 12px #13213f14; }
+
 .clinic-queue-tools { padding: 16px; margin-top: 23px; }
 .clinic-queue-tools h2 { margin: 0; font-size: 1.35rem; }
 .clinic-queue-tools p { margin: 2px 0 0; color: var(--color-soft); }

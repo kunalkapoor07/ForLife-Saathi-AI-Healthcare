@@ -98,8 +98,8 @@ function PatientInner({ token }: { token: string }) {
       <PatientTop lang={lang} />
       <main id="patient-main" ref={main} tabIndex={-1} className={`patient-main mx-auto w-full flex-1 px-4 pt-4 pb-10 ${dashboard && view === 'home' ? 'patient-dashboard' : ''}`}>
         <div className="patient-access-controls flex items-stretch justify-between gap-2">
-          <button className="btn min-h-14 min-w-0 flex-1 rounded-xl border-2 border-pen px-2 font-bold text-pen" style={{ fontSize: 18 }} onClick={() => setPickLang(true)}>
-            <Icon name="globe" size={22} /><span className="sr-only">{t('changeLanguage')}: </span>{LANG_NAME[lang]}
+          <button className="btn btn-xl min-w-0 flex-1 rounded-xl border-2 border-pen px-4 font-bold text-pen focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2" onClick={() => setPickLang(true)}>
+            <Icon name="globe" size={24} /><span className="sr-only">{t('changeLanguage')}: </span>{LANG_NAME[lang]}
           </button>
           <SizeControl size={p.size} onChange={p.setSize} t={t} />
         </div>
@@ -120,7 +120,7 @@ function PatientInner({ token }: { token: string }) {
       {!(dashboard && view==='home') && <footer className={`border-t-2 border-pen bg-white px-3 py-2 ${view === 'ask' ? '' : 'sticky bottom-0'}`}>
         <div className={`mx-auto grid max-w-[576px] gap-2 ${view === 'ask' || !home.qaEnabled ? '' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
           {view !== 'ask' && home.qaEnabled && (
-            <button className="btn btn-xl btn-pen min-w-0 flex-col gap-1 px-1 py-1.5 text-[0.95rem]" onClick={() => { setNotice(null); open('ask'); }}><span className="flex items-center gap-2"><Icon name="mic" /><span className="rounded bg-marigold px-1.5 text-[0.8rem] text-ink">{t('trial')}</span></span>{t('askSaathi')}</button>
+            <button className="btn btn-xl btn-pen min-w-0 flex-col gap-1 px-1 py-1.5 text-[0.95rem] focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2" onClick={() => { setNotice(null); open('ask'); }}><span className="flex items-center gap-2"><Icon name="mic" /><span className="rounded bg-marigold px-1.5 text-[0.8rem] text-ink">{t('trial')}</span></span>{t('askSaathi')}</button>
           )}
           <ClinicContact ctx={ctx} className="btn btn-xl min-w-0 flex-col gap-1 px-1 py-1.5 text-[0.95rem]" />
         </div>

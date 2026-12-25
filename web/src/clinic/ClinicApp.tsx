@@ -26,12 +26,12 @@ import { Today } from './Today.tsx';
 import './clinic.css';
 
 const NAV:{to:string;label:string;icon:IconName}[] = [
-  { to: '/clinic', label: 'Overview',icon:'overview' },
-  { to: '/clinic/patients', label: 'Patients',icon:'people' },
-  { to: '/clinic/appointments', label: 'Appointments',icon:'calendar' },
-  { to: '/clinic/reminders', label: 'AI reminders',icon:'phone' },
-  { to: '/clinic/numbers', label: 'Reports',icon:'file' },
-  { to: '/clinic/settings', label: 'Settings',icon:'settings' },
+  { to: '/clinic', label: 'Overview', icon: 'overview' },
+  { to: '/clinic/patients', label: 'Patients', icon: 'people' },
+  { to: '/clinic/appointments', label: 'Appointments', icon: 'calendar' },
+  { to: '/clinic/reminders', label: 'Calls & Messages', icon: 'phone' },
+  { to: '/clinic/numbers', label: 'Analytics', icon: 'file' },
+  { to: '/clinic/settings', label: 'Settings', icon: 'settings' },
 ];
 export function ClinicApp() {
   const demo = useDemo();
