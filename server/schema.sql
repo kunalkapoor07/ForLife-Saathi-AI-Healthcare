@@ -409,6 +409,40 @@ create table if not exists identity_audit (
   at timestamptz not null default now()
 );
 create index if not exists identity_audit_sandbox_idx on identity_audit(sandbox_id,at desc);
+
+-- A patient login survives changes to any individual clinic record.
+create table if not exists patient_clinic_links (
+  patient_id uuid primary key,
+  clinic_id uuid not null,
+  account_id uuid not null references accounts(id) on delete cascade,
+  linked_at timestamptz not null default now(),
+  revoked_at timestamptz,
+  foreign key (patient_id,clinic_id) references patients(id,clinic_id) on delete cascade
+);
+create unique index if not exists patient_clinic_links_active_idx
+  on patient_clinic_links(account_id,clinic_id) where revoked_at is null;
+
+insert into patient_clinic_links(patient_id,clinic_id,account_id,linked_at,revoked_at)
+select a.patient_id,a.clinic_id,a.id,a.created_at,case when p.archived then coalesce(a.disabled_at,now()) end
+from accounts a join patients p on p.id=a.patient_id and p.clinic_id=a.clinic_id
+where a.role='patient'
+on conflict (patient_id) do nothing;
+
+alter table accounts alter column sandbox_id drop not null;
+alter table identity_audit alter column sandbox_id drop not null;
+alter table accounts drop constraint if exists accounts_check;
+update accounts set sandbox_id=null,clinic_id=null,patient_id=null
+where role='patient' and sandbox_id is not null;
+do $$ begin
+ if not exists (select 1 from pg_constraint where conname='accounts_role_scope' and conrelid='accounts'::regclass) then
+  alter table accounts add constraint accounts_role_scope check (
+    (role='admin' and sandbox_id is not null and staff_id is null and patient_id is null and clinic_id is null)
+    or (role in ('doctor','coordinator') and sandbox_id is not null and staff_id is not null and patient_id is null and clinic_id is not null)
+    or (role='patient' and sandbox_id is null and staff_id is null and patient_id is null and clinic_id is null)
+  );
+ end if;
+end $$;
+
 create table if not exists phone_challenges (
   account_id uuid primary key references accounts(id) on delete cascade,
   phone text not null,
@@ -416,6 +450,35 @@ create table if not exists phone_challenges (
   clinic_id uuid references clinics(id) on delete cascade,
   expires_at timestamptz not null
 );
+create table if not exists patient_invite_challenges (
+  account_id uuid not null references accounts(id) on delete cascade,
+  invite_id uuid not null references account_invites(id) on delete cascade,
+  phone text not null,
+  provider_id text not null,
+  expires_at timestamptz not null,
+  primary key(account_id,invite_id)
+);
+-- The clinic code routes a request. It never grants portal access.
+create table if not exists clinic_patient_invite_codes (
+  clinic_id uuid primary key references clinics(id) on delete cascade,
+  code text not null unique default upper(substr(replace(gen_random_uuid()::text,'-',''),1,12))
+);
+create table if not exists patient_clinic_requests (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references accounts(id) on delete cascade,
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  patient_id uuid,
+  phone text not null,
+  phone_verified boolean not null default false,
+  status text not null default 'pending' check (status in ('pending','approved','declined')),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references staff(id) on delete set null,
+  foreign key (patient_id,clinic_id) references patients(id,clinic_id) on delete cascade
+);
+create unique index if not exists patient_clinic_requests_pending_idx
+  on patient_clinic_requests(account_id,clinic_id) where status='pending';
+create index if not exists patient_clinic_requests_clinic_idx on patient_clinic_requests(clinic_id,status,created_at);
 alter table patients add column if not exists birth_date date;
 alter table patients add column if not exists gender text not null default '' check (gender in ('','female','male','other','prefer_not_to_say'));
 alter table patients add column if not exists address text not null default '';
@@ -455,3 +518,51 @@ create table if not exists reminder_attempts (
   status text not null,
   unique(job_id,attempt)
 );
+
+-- Scheduling information is an independent patient-controlled sharing permission.
+alter table caregivers add column if not exists schedule_access boolean not null default false;
+
+create index if not exists tasks_clinic_due_approved_idx on tasks (clinic_id, due_on) where approved_at is not null;
+create index if not exists audit_clinic_at_idx on audit_log (clinic_id, at);
+
+-- Bookable slots and reminder jobs for clinic visits.
+alter table appointments add column if not exists doctor_id uuid;
+alter table appointments add column if not exists reminder_revision integer not null default 1;
+alter table appointments drop constraint if exists appointments_status_check;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_allowed_status') then
+    alter table appointments add constraint appointment_allowed_status check (status in ('booked','completed','cancelled','no_show'));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_doctor_clinic_fk') then
+    alter table appointments add constraint appointment_doctor_clinic_fk foreign key (doctor_id,clinic_id) references staff(id,clinic_id);
+  end if;
+end $$;
+create unique index if not exists appointment_clinic_patient_key on appointments(id,clinic_id,patient_id);
+create unique index if not exists appointment_doctor_slot_unique on appointments(doctor_id,day,slot)
+  where doctor_id is not null and status='booked';
+
+create table if not exists clinic_appointment_blocks (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  day date not null,
+  slot time(0) not null,
+  unique(clinic_id,day,slot)
+);
+
+alter table reminder_jobs alter column task_id drop not null;
+alter table reminder_jobs add column if not exists appointment_id uuid;
+alter table reminder_jobs add column if not exists appointment_revision integer;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='reminder_jobs'::regclass and conname='reminder_appointment_patient_fk') then
+    alter table reminder_jobs add constraint reminder_appointment_patient_fk foreign key (appointment_id,clinic_id,patient_id)
+      references appointments(id,clinic_id,patient_id) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='reminder_jobs'::regclass and conname='reminder_single_source') then
+    alter table reminder_jobs add constraint reminder_single_source check (
+      (task_id is not null and appointment_id is null and appointment_revision is null)
+      or (task_id is null and appointment_id is not null and appointment_revision is not null)
+    );
+  end if;
+end $$;
+create unique index if not exists reminder_appointment_revision on reminder_jobs(appointment_id,appointment_revision);
+alter table callback_requests add column if not exists reason text not null default 'requested';

@@ -1,5 +1,6 @@
-import type { Ratio } from '../../../shared/types.ts';
-import { longDate } from '../lib/dates.ts';
+import { useState } from 'react';
+import type { Metrics, Ratio } from '../../../shared/types.ts';
+import { dayDiff, longDate } from '../lib/dates.ts';
 import { useLoad } from '../lib/useLoad.ts';
 import { ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -10,8 +11,9 @@ const pct = (r: number | null) => (r === null ? '' : `${Math.round(r * 100)}%`);
 const STAGE = { approved: 'Approved', understood: 'Understood', done_reported: 'Patient says done', confirmed: 'Confirmed' };
 
 export function Numbers() {
-  const { api, demo, tick } = useClinic();
-  const { data: m, error, reload } = useLoad(() => api.metrics(), [api, tick]);
+  const { api, demo, me, tick } = useClinic();
+  const [range, setRange] = useState<Metrics['window']>();
+  const { data: m, error, loading, reload } = useLoad(() => api.metrics(range), [api, tick, range]);
   if (!m) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="Numbers could not load" /> : <p role="status">Counting…</p>;
 
   const due = m.knownOutcome.den;
@@ -27,12 +29,16 @@ export function Numbers() {
 
   const directQuestions = Math.max(0, m.questions.total - m.questions.handedOff);
   const directPct = m.questions.total ? Math.round(directQuestions / m.questions.total * 100) : null;
+  const { operations } = m;
 
   return (
     <>
       <div className="clinic-page-heading"><div><h1>Reports</h1><p>Care outcomes and follow-up activity for this clinic.</p></div><span className="clinic-report-period"><Icon name="calendar" size={18} /> {longDate(m.window.from)} to {longDate(m.window.to)}</span></div>
       {!demo.persistent && <p className="text-soft">Demo data from fictional patients.</p>}
+      <RangePicker key={`${m.window.from}/${m.window.to}`} range={m.window} today={me.today} loading={loading} onApply={setRange} />
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="These numbers may be out of date" />}
+
+      <OperationalPanels operations={operations} />
 
       <section aria-labelledby="lead" className="sheet mt-5 p-5">
         <h2 id="lead" className="mt-0 mb-3 text-xl">Do we know what happened?</h2>
@@ -71,6 +77,10 @@ export function Numbers() {
               ['metric', 'value'], ['window_from', m.window.from], ['window_to', m.window.to],
               ['due_tasks', due], ['confirmed_tasks', confirmed], ['known_outcomes', m.knownOutcome.num],
               ['questions', m.questions.total], ['no_handoff', directQuestions], ['clinic_follow_up', m.questions.handedOff], ['urgent_flags', m.questions.urgent],
+              ['appointments_completed', operations.appointments.completed], ['appointments_cancelled', operations.appointments.cancelled], ['appointments_no_show', operations.appointments.noShow],
+              ['reminder_attempts', operations.reminders.attempts], ['reminder_responses', operations.reminders.responses], ['reminder_escalations', operations.reminders.escalated],
+              ['engaged_patients', operations.engagement.patients], ['engagement_actions', operations.engagement.actions], ['caregiver_actions', operations.engagement.caregiverActions],
+              ...operations.completion.flatMap(row => [[`due_${row.date}`, row.due], [`confirmed_${row.date}`, row.confirmed]]),
             ];
             const blob = new Blob([rows.map((row) => row.join(',')).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
             const url = URL.createObjectURL(blob);
@@ -126,6 +136,44 @@ export function Numbers() {
       </div>
     </>
   );
+}
+
+function RangePicker({ range, today, loading, onApply }: { range: Metrics['window']; today: string; loading: boolean; onApply: (range?: Metrics['window']) => void }) {
+  const [error, setError] = useState(false);
+  return <form className="sheet mt-4 flex flex-wrap items-end gap-3 p-4" onSubmit={event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const from = String(fields.get('from'));
+    const to = String(fields.get('to'));
+    const valid = from <= to && to <= today && dayDiff(from, to) < 90;
+    setError(!valid);
+    if (valid) onApply({ from, to });
+  }}>
+    <label className="grid min-w-0 gap-1 font-semibold">From<input className="field" type="date" name="from" defaultValue={range.from} max={today} required /></label>
+    <label className="grid min-w-0 gap-1 font-semibold">Through<input className="field" type="date" name="to" defaultValue={range.to} max={today} required /></label>
+    <button className="btn btn-pen" disabled={loading}>Apply dates</button>
+    <button className="btn" type="button" disabled={loading} onClick={() => { setError(false); onApply(); }}>Reset dates</button>
+    {error && <p role="alert" className="m-0 w-full text-alarm">Choose up to 90 days ending no later than today.</p>}
+  </form>;
+}
+
+function OperationalPanels({ operations }: { operations: Metrics['operations'] }) {
+  const { appointments, reminders, engagement, completion } = operations;
+  const closed = appointments.completed + appointments.noShow;
+  return <section className="mt-6" aria-labelledby="operational-metrics">
+    <h2 id="operational-metrics" className="text-xl">Clinic activity</h2>
+    <div className="grid gap-3 md:grid-cols-3">
+      <article className="sheet p-4"><h3 className="mt-0">Missed appointments</h3><p className="my-2 text-2xl font-bold">{appointments.noShow} of {closed}</p><p className="mb-0 text-soft">Of visits marked completed or missed. {appointments.cancelled} cancelled.</p></article>
+      <article className="sheet p-4"><h3 className="mt-0">Reminder responses</h3><p className="my-2 text-2xl font-bold">{reminders.responses} of {reminders.attempts}</p><p className="mb-0 text-soft">Simulated attempts with a response. {reminders.escalated} escalated.</p></article>
+      <article className="sheet p-4"><h3 className="mt-0">Patient engagement</h3><p className="my-2 text-2xl font-bold">{engagement.patients}</p><p className="mb-0 text-soft">Patients with a task action or question. {engagement.caregiverActions} of {engagement.actions} actions came from caregivers.</p></article>
+    </div>
+    <div className="sheet mt-4 p-4"><h3 className="mt-0">Care completion by due date</h3>
+      {completion.length ? <table className="w-full max-w-xl text-left">
+        <thead><tr><th scope="col">Due date</th><th scope="col">Tasks due</th><th scope="col">Confirmed</th></tr></thead>
+        <tbody>{completion.map(day => <tr key={day.date} className="border-t border-line"><th scope="row" className="py-2 font-medium"><time dateTime={day.date}>{longDate(day.date)}</time></th><td>{day.due}</td><td>{day.confirmed}</td></tr>)}</tbody>
+      </table> : <p className="mb-0">No approved care tasks passed their due date in this period.</p>}
+    </div>
+  </section>;
 }
 
 function Lead({ label, r }: { label: string; r: Ratio }) {

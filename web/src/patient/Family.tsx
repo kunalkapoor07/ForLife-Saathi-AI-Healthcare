@@ -7,6 +7,11 @@ import { PatientError, PatientSheet } from './parts.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
 const RELATIONS = ['son', 'daughter', 'spouse', 'other'] as const;
+const SCHEDULE = {
+  en: 'Also share my appointments and reminders',
+  hi: 'मेरी अपॉइंटमेंट और रिमाइंडर भी साझा करें',
+  kn: 'ನನ್ನ ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನೂ ಹಂಚಿಕೊಳ್ಳಿ',
+};
 
 /** Links are shown once by the server, so keep the new one only while this screen is open. */
 export function Family({ ctx }: { ctx: PatientCtx }) {
@@ -14,6 +19,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const [name, setName] = useState('');
   const [relation, setRelation] = useState<(typeof RELATIONS)[number]>('daughter');
   const [canAct, setCanAct] = useState(true);
+  const [scheduleAccess, setScheduleAccess] = useState(false);
   const [fresh, setFresh] = useState<{ id: string; name: string; url: string } | null>(null);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   const [stopping, setStopping] = useState<Caregiver | null>(null);
@@ -27,9 +33,10 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
     const who = name.trim();
     if (!who) return;
     void act.run(async () => {
-      const r = await api.share(who, relation, canAct);
+      const r = await api.share(who, relation, canAct, scheduleAccess);
       if (r.caregiver) setFresh({ id: r.caregiver.id, name: who, url: new URL(r.caregiver.link, window.location.origin).href });
       setName('');
+      setScheduleAccess(false);
       setMessage('');
       setCopied(null);
       await reload();
@@ -48,6 +55,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
         <section key={c.id} className="mt-4 rounded-2xl border-2 border-pen bg-white p-4">
           <h2 className="m-0 text-[1.2rem]">{t('familyShared', { name: c.name })}</h2>
           <p className="mt-1 mb-3">{relName(c.relation)}{c.canAct ? `. ${t('familyCanAct')}` : ''}</p>
+          {c.scheduleAccess && <p className="mt-0">{SCHEDULE[lang]}</p>}
           {fresh?.id === c.id && (
             <div className="mb-4 rounded-xl bg-wash p-3">
               <p className="mt-0">{t('familyLinkReady', { name: c.name })}</p>
@@ -81,6 +89,10 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
           <label className="flex min-h-14 items-center gap-3">
             <input type="checkbox" className="size-7 flex-none accent-pen" checked={canAct} onChange={(e) => setCanAct(e.target.checked)} />
             {t('familyCanAct')}
+          </label>
+          <label className="flex min-h-14 items-center gap-3">
+            <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
+            {SCHEDULE[lang]}
           </label>
           <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim()}>{t('familyShare')}</button>
         </form>

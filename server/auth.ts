@@ -18,6 +18,7 @@ interface SessionInput {
   patientId?: string;
   caregiverId?: string;
   accountId?: string;
+  expiresAt?: Date;
 }
 
 /** Creates a session and returns its token. This is the only time it can be read. */
@@ -26,8 +27,8 @@ export async function createSession(db: Db, input: SessionInput): Promise<string
   await one(
     db,
     `insert into sessions (token_hash, clinic_id, role, staff_id, patient_id, caregiver_id, account_id, expires_at)
-     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then now()+interval '12 hours' when b.persistent then now()+interval '24 hours' else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
-    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null],
+     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then least(now()+interval '12 hours',$8::timestamptz) when b.persistent then now()+interval '24 hours' else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
+    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null, input.expiresAt ?? null],
   );
   return token;
 }
@@ -66,6 +67,7 @@ interface SessionRow {
   caregiver_name: string | null;
   relation: string | null;
   can_act: boolean | null;
+  schedule_access: boolean | null;
   caregiver_language: Lang | null;
   caregiver_text_size: TextSize | null;
 }
@@ -86,7 +88,7 @@ export async function findSession(db: Db, token: string): Promise<Session | null
             b.clock_offset_days, least(b.expires_at,coalesce(s.expires_at,b.expires_at)) as expires_at,
             st.id as staff_id, st.name as staff_name,
             p.id as patient_id, p.name as patient_name, p.language as patient_language, p.text_size as patient_text_size,
-            g.id as caregiver_id, g.name as caregiver_name, g.relation, g.can_act,
+            g.id as caregiver_id, g.name as caregiver_name, g.relation, g.can_act, g.schedule_access,
             g.language as caregiver_language, g.text_size as caregiver_text_size
      from sessions s
      join clinics c on c.id = s.clinic_id
@@ -94,16 +96,22 @@ export async function findSession(db: Db, token: string): Promise<Session | null
      left join accounts a on a.id=s.account_id
      left join staff st on st.id = s.staff_id
      left join patients p on p.id = s.patient_id
-     left join caregivers g on g.id = s.caregiver_id
+     left join caregivers g on g.id = s.caregiver_id and g.clinic_id = s.clinic_id and g.patient_id = s.patient_id
      where s.token_hash = $1
        and s.revoked_at is null
        and b.expires_at > now()
        and (s.expires_at is null or s.expires_at>now())
-       and (s.account_id is null or (a.disabled_at is null and a.sandbox_id=b.id))
+       and (s.account_id is null or (a.disabled_at is null and (
+         (s.role<>'patient' and a.sandbox_id=b.id)
+         or (s.role='patient' and a.role='patient' and exists (
+           select 1 from patient_clinic_links l
+           where l.account_id=a.id and l.patient_id=s.patient_id and l.clinic_id=s.clinic_id and l.revoked_at is null
+         ))
+       )))
        and (s.patient_id is null or not p.archived)
        and (s.role <> 'caregiver' or (g.revoked_at is null and exists (
              select 1 from consents k
-             where k.caregiver_id = g.id and k.purpose = 'caregiver_share' and k.revoked_at is null)))`,
+             where k.caregiver_id = g.id and k.patient_id = p.id and k.clinic_id = c.id and k.purpose = 'caregiver_share' and k.revoked_at is null)))`,
     [hashToken(token)],
   );
   if (!row) return null;
@@ -133,7 +141,7 @@ export async function findSession(db: Db, token: string): Promise<Session | null
     name: caregiver ? row.caregiver_name! : row.patient_name!,
     language: caregiver ? row.caregiver_language! : row.patient_language!,
     textSize: caregiver ? row.caregiver_text_size! : row.patient_text_size!,
-    caregiver: caregiver ? { id: row.caregiver_id!, relation: row.relation!, canAct: row.can_act! } : null,
+    caregiver: caregiver ? { id: row.caregiver_id!, relation: row.relation!, canAct: row.can_act!, scheduleAccess: row.schedule_access ?? false } : null,
   };
 }
 
