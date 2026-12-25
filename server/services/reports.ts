@@ -47,6 +47,20 @@ export async function patientReports(db: Db, session: StaffSession, patientId: s
   return rows.map(toReport);
 }
 
+function readText(input: { text: string; manual: boolean }) {
+  if (input.manual) return { values: [], warnings: [], draftExplanation: { en: '', hi: '', kn: '' } };
+  const { values, warnings } = parseReport(input.text);
+  return { values, warnings, draftExplanation: explainReport(values) };
+}
+
+/** A released report is what the patient read, so it never changes. */
+async function lockDraft(tx: pg.PoolClient, session: StaffSession, reportId: string): Promise<ReportRow> {
+  const report = await one<ReportRow>(tx, 'select * from reports where id = $1 and clinic_id = $2 for update', [reportId, session.clinicId]);
+  if (!report) throw notFound('This report');
+  if (report.status === 'released') throw new AppError('conflict', 'This report was already released.');
+  return report;
+}
+
 /** Stores a report as a draft. With `manual`, nothing is parsed and the doctor writes the text. */
 export async function addReport(
   tx: pg.PoolClient, session: StaffSession, patientId: string,
@@ -60,8 +74,7 @@ export async function addReport(
     if (task.kind !== 'test') throw new AppError('bad_request', 'taskId: only a test can have a report.');
     if (task.state !== 'report_received') await moveTask(tx, session, task, 'report_received');
   }
-  const { values, warnings } = input.manual ? { values: [], warnings: [] } : parseReport(input.text);
-  const draftExplanation = input.manual ? { en: '', hi: '', kn: '' } : explainReport(values);
+  const { values, warnings, draftExplanation } = readText(input);
   const row = await one<{ id: string }>(
     tx,
     `insert into reports (clinic_id, patient_id, task_id, kind, raw_text, parsed, warnings, draft_explanation, created_at)
@@ -75,13 +88,37 @@ export async function addReport(
   return { reportId: row!.id, values, draftExplanation, warnings };
 }
 
+/** Reads corrected text into the same draft. The old values and explanation are replaced. */
+export async function correctReport(
+  tx: pg.PoolClient, session: StaffSession, reportId: string, input: { kind: ReportKind; text: string; manual: boolean },
+): Promise<ReportDraft> {
+  const report = await lockDraft(tx, session, reportId);
+  const { values, warnings, draftExplanation } = readText(input);
+  await one(
+    tx,
+    'update reports set kind = $3, raw_text = $4, parsed = $5, warnings = $6, draft_explanation = $7 where id = $1 and clinic_id = $2',
+    [reportId, session.clinicId, input.kind, input.text, JSON.stringify(values), JSON.stringify(warnings), JSON.stringify(draftExplanation)],
+  );
+  await audit(tx, session, 'report.correct', { patientId: report.patient_id, taskId: report.task_id }, { kind: input.kind, values: values.length, manual: input.manual });
+  return { reportId, values, draftExplanation, warnings };
+}
+
+/** Removes a draft. Its test stays "report received", so it still waits for a report on the worklist. */
+export async function discardReport(tx: pg.PoolClient, session: StaffSession, reportId: string): Promise<void> {
+  const report = await lockDraft(tx, session, reportId);
+  await one(tx, 'delete from reports where id = $1 and clinic_id = $2', [reportId, session.clinicId]);
+  await audit(tx, session, 'report.discard', { patientId: report.patient_id, taskId: report.task_id }, { kind: report.kind });
+}
+
 /** Only now can the patient read it. Reading it is also the doctor's review of the test. */
 export async function releaseReport(
-  tx: pg.PoolClient, session: StaffSession, reportId: string, input: { explanation: Localized; note?: string | undefined },
+  tx: pg.PoolClient, session: StaffSession, reportId: string,
+  input: { explanation: Localized; note?: string | undefined; reviewedText?: string | undefined },
 ): Promise<ClinicReport> {
-  const report = await one<ReportRow>(tx, 'select * from reports where id = $1 and clinic_id = $2 for update', [reportId, session.clinicId]);
-  if (!report) throw notFound('This report');
-  if (report.status === 'released') throw new AppError('conflict', 'This report was already released.');
+  const report = await lockDraft(tx, session, reportId);
+  if (input.reviewedText !== undefined && input.reviewedText !== report.raw_text) {
+    throw new AppError('conflict', 'The report text was corrected after you opened it. Open the draft again and check the new values.');
+  }
   const row = await one<ReportRow>(
     tx,
     `update reports set status = 'released', explanation = $2, note = $3, released_at = $4, released_by = $5 where id = $1 returning *`,

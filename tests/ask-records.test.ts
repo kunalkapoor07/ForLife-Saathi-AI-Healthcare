@@ -94,4 +94,60 @@ describe('Ask Saathi evidence', () => {
     const unrelated = await ask(box.patient('Kamala').patientToken, 'When is it due?', { previousMessageId: previous.body.messageId });
     expect(unrelated.body.answerSource.taskId).not.toBe(chosen.id);
   });
+
+  it('never answers a health question with an unrelated care task', async () => {
+    const box = await enabledDemo();
+    const { patientToken } = box.patient('Lakshmi');
+    const [task] = (await box.home(patientToken)).tasks;
+    expect(task!.templateKey).toBe('bone_density_test');
+    const cases = [
+      ['en', 'What is asthma?'], ['en', 'What is cholesterol?'], ['en', 'What is anaemia?'], ['en', 'What is creatinine?'],
+      ['en', 'What is thyroid?'], ['en', 'What is bone cancer?'], ['en', 'What is an MRI test?'], ['en', 'Tell me about asthma'],
+      ['hi', 'अस्थमा क्या है?'], ['en', 'asthma kya hai'], ['kn', 'ಅಸ್ತಮಾ ಎಂದರೇನು?'],
+    ] as const;
+    for (const [lang, question] of cases) {
+      // The card on screen must not capture the question either.
+      for (const options of [{ lang }, { lang, taskId: task!.id }]) {
+        const { body } = await ask(patientToken, question, options);
+        expect(body, question).toMatchObject({ handoff: true, urgent: false });
+        expect(body.evidence, question).toBeUndefined();
+        expect(body.answer, question).not.toContain(task!.title);
+      }
+    }
+    for (const question of ['What is a bone scan?', 'What is this test for?', 'What is DEXA?', 'What is the last date?']) {
+      expect((await ask(patientToken, question)).body.evidence, question).toMatchObject([{ kind: 'care', recordId: task!.id }]);
+    }
+    expect((await ask(patientToken, 'Is HbA1c a blood test?')).body.knowledge).toMatchObject({ topic: 'hba1c' });
+  });
+
+  it('understands everyday ways to ask for a report or appointment, but not for its meaning', async () => {
+    const box = await enabledDemo();
+    const { id, patientToken } = box.patient('Lakshmi');
+    const draft = await call(box.doctor, 'POST', `/api/clinic/patients/${id}/reports`, { kind: 'other', text: 'Fictional laboratory report.', manual: true });
+    const explanation = { en: 'Synthetic explanation.', hi: 'काल्पनिक जानकारी।', kn: 'ಕಾಲ್ಪನಿಕ ವಿವರಣೆ.' };
+    expect((await call(box.doctor, 'POST', `/api/clinic/reports/${draft.body.reportId}/release`, { explanation })).status).toBe(200);
+    for (const [lang, question] of [['en', 'What did my report say?'], ['en', 'What’s in my latest report?'], ['hi', 'मेरी रिपोर्ट में क्या है?'], ['hi', 'meri report mein kya likha hai'], ['kn', 'ನನ್ನ ವರದಿಯಲ್ಲಿ ಏನಿದೆ?']] as const) {
+      const { body } = await ask(patientToken, question, { lang });
+      expect(body.answer, question).toContain(explanation[lang]);
+      expect(body.evidence, question).toMatchObject([{ kind: 'reports', recordId: draft.body.reportId }]);
+    }
+    expect((await ask(patientToken, 'What does my report mean?')).body.handoff).toBe(true);
+
+    const { today } = await box.home(patientToken);
+    const booked = await call(box.doctor, 'POST', '/api/clinic/operations/appointments', { patientId: id, day: addDays(today, 2), slot: '16:00', purpose: 'follow_up' });
+    for (const [lang, question] of [['en', 'When do I see the doctor next?'], ['en', 'my appointment date'], ['hi', 'डॉक्टर से कब मिलना है?'], ['kn', 'ಡಾಕ್ಟರನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬೇಕು?']] as const) {
+      expect((await ask(patientToken, question, { lang })).body.evidence, question).toMatchObject([{ kind: 'appointments', recordId: booked.body.id }]);
+    }
+  });
+
+  it('names the planned follow-up visit when nothing is booked', async () => {
+    const box = await enabledDemo();
+    for (const patient of box.start.demoPatients) {
+      const visit = (await box.home(patient.patientToken)).tasks.find((task) => task.templateKey === 'follow_up_visit' && (task.step === 'to_do' || task.step === 'arranged'));
+      const { body } = await ask(patient.patientToken, 'When do I see the doctor next?');
+      expect(body.handoff).toBe(false);
+      if (visit) expect(body.evidence).toMatchObject([{ kind: 'care', recordId: visit.id }]);
+      else expect(body.answer).toBe('There is no upcoming booked appointment in your clinic record.');
+    }
+  });
 });
