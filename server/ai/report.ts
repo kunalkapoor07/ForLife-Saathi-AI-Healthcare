@@ -31,9 +31,16 @@ const a = (
   key: string, kinds: ReportKind[], alias: string, possible: [number, number], en: string, hi: string, kn: string, not?: string,
 ): Analyte => ({ key, kinds, alias, possible, name: { en, hi, kn }, ...(not ? { not } : {}) });
 
+/**
+ * Text recognition often reads the 1 in "HbA1c" as l, I or both, the c as e,
+ * and adds a space. No other test has such a name, so these count as HbA1c.
+ * Without them "Hb Alc 7.2" would pass for a haemoglobin of 7.2.
+ */
+const MISREAD_A1C = 'a\\s?(?:[li|][1li|]?|1[li|]|1(?=\\s?e))\\s?[ce]';
+
 /** Longer names first where one contains another. */
 const ANALYTES: readonly Analyte[] = [
-  a('hba1c', ['hba1c'], 'hb\\s*a1\\s*c|hba1|a1c|glycated\\s+ha?emoglobin|glycosylated\\s+ha?emoglobin(?:\\s*\\(hba1c\\))?', [3, 20], 'HbA1c (3-month sugar)', 'HbA1c (3 महीने की शुगर)', 'HbA1c (3 ತಿಂಗಳ ಶುಗರ್)'),
+  a('hba1c', ['hba1c'], `hb\\s*a\\s?1\\s*c|(?:hb|ha?emoglobin)\\s*${MISREAD_A1C}|hba1|a1c|glycated\\s+ha?emoglobin|glycosylated\\s+ha?emoglobin(?:\\s*\\(hba1c\\))?`, [3, 20], 'HbA1c (3-month sugar)', 'HbA1c (3 महीने की शुगर)', 'HbA1c (3 ತಿಂಗಳ ಶುಗರ್)'),
   a('estimated_average_glucose', ['hba1c'], 'estimated\\s+average\\s+glucose(?:\\s*\\(eag\\))?|eag|mean\\s+(?:blood|plasma)\\s+glucose', [40, 500], 'Average sugar (estimated)', 'औसत शुगर (अनुमान)', 'ಸರಾಸರಿ ಶುಗರ್ (ಅಂದಾಜು)'),
   a('fasting_glucose', ['sugar'], '(?:fasting\\s+(?:blood\\s+|plasma\\s+)?(?:glucose|sugar)|(?:glucose|sugar)(?:\\s*,)?\\s*\\(?fasting\\)?|fbs|fbg|fpg)(?:\\s*\\((?:fbs|fbg|fpg)\\))?', [20, 900], 'Fasting sugar', 'खाली पेट की शुगर', 'ಖಾಲಿ ಹೊಟ್ಟೆಯ ಶುಗರ್'),
   a('post_meal_glucose', ['sugar'], '(?:post[- ]?prandial\\s+(?:blood\\s+|plasma\\s+)?(?:glucose|sugar)|(?:glucose|sugar)(?:\\s*,)?\\s*\\(?(?:pp|post[- ]?prandial)\\)?|ppbs|ppbg|pp\\s+(?:sugar|glucose)|2\\s*hr\\s+(?:glucose|sugar))(?:\\s*\\((?:ppbs|2\\s*hrs?)\\))?', [20, 900], 'Sugar after food', 'खाने के बाद की शुगर', 'ಊಟದ ನಂತರದ ಶುಗರ್'),
@@ -55,7 +62,7 @@ const ANALYTES: readonly Analyte[] = [
   a('potassium', ['kidney'], '(?:serum\\s+|s\\.?\\s*)?potassium(?:\\s*\\(?k\\+?\\)?)?|k\\+?(?=\\s*[:=]?\\s*\\d)', [1, 12], 'Potassium', 'पोटैशियम', 'ಪೊಟ್ಯಾಸಿಯಂ'),
   a('mch', ['cbc'], 'mch(?!c)|mean\\s+corpuscular\\s+ha?emoglobin(?!\\s+conc)', [5, 60], 'MCH', 'MCH', 'MCH'),
   a('mchc', ['cbc'], 'mchc', [15, 50], 'MCHC', 'MCHC', 'MCHC'),
-  a('hemoglobin', ['cbc'], 'ha?emoglobin(?:\\s*\\(?hb\\)?)?|hgb|hb(?!\\s*a1)', [2, 25], 'Haemoglobin', 'हीमोग्लोबिन', 'ಹಿಮೋಗ್ಲೋಬಿನ್', '\\s*(?:a1|electrophoresis)'),
+  a('hemoglobin', ['cbc'], 'ha?emoglobin(?:\\s*\\(?hb\\)?)?|hgb|hb', [2, 25], 'Haemoglobin', 'हीमोग्लोबिन', 'ಹಿಮೋಗ್ಲೋಬಿನ್', '\\s*(?:a\\s?[\\dli|]|electrophoresis)'),
   a('wbc', ['cbc'], '(?:total\\s+)?(?:wbc|leu[ck]ocyte)\\s*(?:count)?(?:\\s*\\((?:tlc|wbc)\\))?|tlc|white\\s+(?:blood\\s+)?cells?(?:\\s+count)?', [0.1, 500000], 'White cells (WBC)', 'सफ़ेद कोशिकाएँ (WBC)', 'ಬಿಳಿ ರಕ್ತಕಣ (WBC)'),
   a('platelets', ['cbc'], 'platelets?(?:\\s+count)?|plt', [0.05, 3000000], 'Platelets', 'प्लेटलेट', 'ಪ್ಲೇಟ್‌ಲೆಟ್', '\\s+(?:volume|distribution)'),
   a('rbc', ['cbc'], '(?:total\\s+)?rbc(?:\\s+count)?|red\\s+(?:blood\\s+)?cells?(?:\\s+count)?', [0.5, 10], 'Red cells (RBC)', 'लाल कोशिकाएँ (RBC)', 'ಕೆಂಪು ರಕ್ತಕಣ (RBC)', '\\s+distribution'),
@@ -96,7 +103,9 @@ interface Layout {
 }
 
 /** Letters scanned as digits or the other way round: "1O.4", "l3.5", "Hemog1obin". */
-const OCR_DAMAGE = /(?<![\p{L}\d])(?:\d+[OolI]\d*[.,]\d|[OolI]\d*[.,]\d)|\p{L}{3,}\d\p{L}{3,}/u;
+const OCR_DAMAGE = /(?<![\p{L}\d])(?:\d+[OolI]\d*[.,]\d|[OolI]\d*[.,]\d)|(?<!\p{L})\p{L}{3,}\d\p{L}{3,}/u;
+
+const MISREAD_NAME = new RegExp(`(?<![\\p{L}\\d])(?:hb|ha?emoglobin)\\s*${MISREAD_A1C}(?![\\p{L}\\d])`, 'iu');
 
 export interface ParsedReport {
   values: ReportValue[];
@@ -117,7 +126,7 @@ export function parseReport(raw: string): ParsedReport {
   };
 
   lines.forEach(({ line, start }, index) => {
-    if (OCR_DAMAGE.test(line)) warnings.add('value_looks_wrong');
+    if (OCR_DAMAGE.test(line) || MISREAD_NAME.test(line)) warnings.add('value_looks_wrong');
     if (INSTRUCTION_LIKE.test(line)) {
       warnings.add('instruction_like_text_ignored');
       return;
@@ -130,7 +139,7 @@ export function parseReport(raw: string): ParsedReport {
       const isLast = i === names.length - 1;
       if (isLast && !/\d/.test(segment)) {
         // Some PDFs put the number, the unit and the range on lines of their own.
-        const rest = untilNextTest(lines.slice(index + 1));
+        const rest = untilNextTest(lines.slice(index + 1, index + 9));
         const last = rest.at(-1);
         if (last) {
           segment += '\n' + rest.map((l) => l.line).join('\n');
@@ -139,7 +148,7 @@ export function parseReport(raw: string): ParsedReport {
       }
       const quoted = raw.slice(start + name.start, quoteEnd);
       // Bands and ranges are often printed on the lines below a single test.
-      const below = isLast ? followingLines(lines.slice(index + 1).map((l) => l.line)) : '';
+      const below = isLast ? followingLines(lines.slice(index + 1, index + 7).map((l) => l.line)) : '';
       const value = readValue(name.analyte, segment, below, layout, warnings);
       if (!value) return;
       const quote = quoted.trimEnd().replace(/[,;|]+$/, '');
@@ -196,6 +205,7 @@ const NAMES = ANALYTES.map((analyte) => ({
 
 function findNames(line: string): Array<{ analyte: Analyte; start: number; end: number }> {
   const found: Array<{ analyte: Analyte; start: number; end: number }> = [];
+  if (!/[a-z]/iu.test(line)) return found; // every name has a Latin letter
   for (const { analyte, pattern } of NAMES) {
     for (const m of line.matchAll(pattern)) {
       const start = m.index;

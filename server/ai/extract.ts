@@ -297,6 +297,27 @@ const blankSpans = (text: string, offset: number, spans: Span[]): string => {
   return out;
 };
 
+/** What the rules ask of a clause once for every mention in it. Worked out again only when its text changes. */
+const readings = new WeakMap<Clause, { text: string; alone: string; medicines: Span[] | null }>();
+function reading(clause: Clause) {
+  let known = readings.get(clause);
+  if (known?.text !== clause.text) {
+    known = { text: clause.text, alone: blankSpans(clause.text, clause.start, clause.mentions), medicines: null };
+    readings.set(clause, known);
+  }
+  return known;
+}
+
+/** The clause with its mentions blanked out. */
+const withoutMentions = (clause: Clause): string => reading(clause).alone;
+
+/** Medicines named in the clause, as positions in its text. */
+function medicinesIn(clause: Clause): Span[] {
+  const known = reading(clause);
+  MEDICINE.lastIndex = 0; // matchAll starts where the last test() of this pattern stopped
+  return (known.medicines ??= [...known.alone.matchAll(MEDICINE)].map((m) => ({ start: m.index, end: m.index + m[0].length })));
+}
+
 /** The 80 characters next to a mention, with single spaces. All these rules look only that far. */
 const near = (text: string, side: 'start' | 'end'): string => {
   const single = text.replace(/\s+/g, ' ');
@@ -348,7 +369,7 @@ function judgeClause(clause: Clause): void {
 function judgeMention(clause: Clause, mention: Mention, cues: Cues, flags: SuggestionFlag[]): Verdict {
   const { text } = clause;
   // The words around this mention, with the other mentions removed.
-  const alone = blankSpans(text, clause.start, clause.mentions);
+  const alone = withoutMentions(clause);
   const before = near(alone.slice(0, mention.start - clause.start), 'end');
   const after = near(alone.slice(mention.end - clause.start), 'start');
 
@@ -371,7 +392,7 @@ function judgeMention(clause: Clause, mention: Mention, cues: Cues, flags: Sugge
   if (mention.implied && !due && !cues.ordered && !isListItem(clause)) return 'diagnosis_or_finding';
   if (BASED_ON.test(before)) {
     // "Metformin for sugar control", "insulin as per sugar levels"
-    if (mention.kind !== 'vaccine' && has(MEDICINE, alone)) return 'medicine_left_to_prescription';
+    if (mention.kind !== 'vaccine' && medicinesIn(clause).length > 0) return 'medicine_left_to_prescription';
     if (!cues.ordered && !due) return 'diagnosis_or_finding';
   }
   if (!SESSIONS.includes(mention.key) && mention.kind !== 'vaccine' && isResult(clause, mention, after)) {
@@ -417,7 +438,7 @@ function ownDue(clause: Clause, mention: Mention): DueMatch | null {
 /** Only mentions and joining words: an item in a list. */
 function isListItem(clause: Clause): boolean {
   if (clause.mentions.length === 0) return false;
-  const rest = blank(blankSpans(clause.text, clause.start, clause.mentions), LIST_FILLER);
+  const rest = blank(withoutMentions(clause), LIST_FILLER);
   return !/[\p{L}\p{N}]/u.test(rest);
 }
 
@@ -651,9 +672,9 @@ function lendDate(note: string, today: IsoDate, list: Clause[], tasks: Extracted
 function taskSpan(note: string, clause: Clause, mention: Mention, dateFrom: Clause | undefined): Span {
   let { start, end } = clause;
   if (mention.kind !== 'vaccine') {
-    for (const m of blankSpans(clause.text, clause.start, clause.mentions).matchAll(MEDICINE)) {
-      const at = clause.start + m.index;
-      if (at < mention.start) start = Math.max(start, Math.min(at + m[0].length, mention.start));
+    for (const m of medicinesIn(clause)) {
+      const at = clause.start + m.start;
+      if (at < mention.start) start = Math.max(start, Math.min(clause.start + m.end, mention.start));
       else end = Math.min(end, at);
     }
   }
@@ -738,8 +759,7 @@ function collectUnmatched(note: string, clause: Clause, out: Unmatched[]): void 
     if (LABEL.test(text) || !/[\p{L}\p{N}]/u.test(text)) return;
     out.push({ text, start: span.start, end: span.end, why });
   };
-  const alone = blankSpans(clause.text, clause.start, clause.mentions);
-  const medicineAt = firstIndex(MEDICINE, alone);
+  const medicineAt = medicinesIn(clause)[0]?.start ?? -1;
   const task = clause.mentions.find((m) => clause.verdicts.get(m) === 'task');
   if (task) {
     // A medicine in the same clause as a task still has to be shown as left out.
