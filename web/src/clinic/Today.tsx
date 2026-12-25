@@ -58,12 +58,26 @@ export function Today() {
 
   const done = (m: string) => { setOpen(null); say(m); void reload(); };
   const searchWords = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const items = data.items.filter((item) => {
-    const group = groupOf(item);
-    const matchesFilter = filter === 'all' || group === filter || (filter === 'assistance' && (group === 'urgent' || group === 'help'));
-    const searchable = `${item.patientName} ${item.title}`.toLocaleLowerCase();
-    return matchesFilter && (whose === 'all' || item.assignee === whose) && searchWords.every((word) => searchable.includes(word));
-  });
+  const items = data.items
+    .filter((item) => {
+      const group = groupOf(item);
+      const matchesFilter = filter === 'all' || group === filter || (filter === 'assistance' && (group === 'urgent' || group === 'help'));
+      const searchable = `${item.patientName} ${item.title}`.toLocaleLowerCase();
+      return matchesFilter && (whose === 'all' || item.assignee === whose) && searchWords.every((word) => searchable.includes(word));
+    })
+    .sort((a, b) => {
+      const groupA = groupOf(a);
+      const groupB = groupOf(b);
+      // Sort by priority order first, then by due time
+      const priorityOrder = ['urgent', 'help', 'doctor', 'late', 'confirm', 'unreachable', 'declined', 'soon', 'wait'];
+      const priorityA = priorityOrder.indexOf(groupA);
+      const priorityB = priorityOrder.indexOf(groupB);
+      if (priorityA !== priorityB) return priorityA - priorityB;
+      // Then by due time (items without dueOn come last)
+      const dueA = a.dueOn ?? '9999-12-31';
+      const dueB = b.dueOn ?? '9999-12-31';
+      return dueA.localeCompare(dueB);
+    });
   const urgent = data.items.filter((item) => groupOf(item) === 'urgent').length;
   const assistance = urgent + data.items.filter((item) => groupOf(item) === 'help').length;
   const isFiltered = filter !== 'all' || whose !== 'all' || searchWords.length > 0;
