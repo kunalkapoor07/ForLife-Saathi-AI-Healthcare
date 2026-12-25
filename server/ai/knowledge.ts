@@ -1,3 +1,5 @@
+import type { AskKnowledgeTopic, Lang } from '../../shared/types.ts';
+
 // Small curated retrieval corpus: concise general education only, not diagnosis.
 // Sources are provider-authored public health pages; no unvalidated generated advice.
 export const EXTRA_HEALTH_INFO = {
@@ -46,10 +48,7 @@ export const EXTRA_HEALTH_INFO = {
 export const HEALTH_SOURCES = {
   fever: { name: 'NHS – Fever in adults', url: 'https://www.nhs.uk/symptoms/fever-in-adults/' },
   cold_cough: { name: 'NHS – Common cold', url: 'https://www.nhs.uk/conditions/common-cold/' },
-<<<<<<< HEAD
   cough: { name: 'NHS – Cough', url: 'https://www.nhs.uk/symptoms/cough/' },
-=======
->>>>>>> claude/changes
   dehydration: { name: 'NHS – Dehydration', url: 'https://www.nhs.uk/conditions/dehydration/' },
   blood_pressure: { name: 'NHS – Blood pressure test', url: 'https://www.nhs.uk/tests-and-treatments/blood-pressure-test/' },
   diabetes: { name: 'NHS – Type 2 diabetes', url: 'https://www.nhs.uk/conditions/type-2-diabetes/what-is-type-2-diabetes/' },
@@ -58,22 +57,15 @@ export const HEALTH_SOURCES = {
   vaccination: { name: 'NHS – Vaccination', url: 'https://www.nhs.uk/vaccinations/why-vaccination-is-important-and-the-safest-way-to-protect-yourself/' },
   headache: { name: 'NHS – Headaches', url: 'https://www.nhs.uk/symptoms/headaches/' },
   diarrhea: { name: 'NHS – Diarrhoea and vomiting', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
-<<<<<<< HEAD
-} as const;
-
-export type KnowledgeTopic = keyof typeof HEALTH_SOURCES;
-export type KnowledgeLanguage = 'en' | 'hi' | 'kn';
-=======
 } as const satisfies Record<AskKnowledgeTopic, { name: string; url: string }>;
 
 export function healthReferences(topics: readonly AskKnowledgeTopic[]) {
-  return topics.flatMap((topic) => topic === 'cold_cough' ? [HEALTH_SOURCES[topic], {
-    name: 'NHS – Cough', url: 'https://www.nhs.uk/symptoms/cough/',
-  }] : [HEALTH_SOURCES[topic]]);
+  // The cold passage also describes coughs, so it cites both pages. A set avoids repeats.
+  return [...new Set(topics.flatMap<{ name: string; url: string }>((topic) => topic === 'cold_cough' ? [HEALTH_SOURCES.cold_cough, HEALTH_SOURCES.cough] : [HEALTH_SOURCES[topic]]))];
 }
 
-type KnowledgeTopic = AskKnowledgeTopic;
->>>>>>> claude/changes
+export type KnowledgeTopic = AskKnowledgeTopic;
+export type KnowledgeLanguage = Lang;
 const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
   fever: ['fever','high temperature','बुखार','bukhar','bukhaar','ಜ್ವರ'],
   cold_cough: ['cold','a cold','common cold','सर्दी','जुकाम','ज़ुकाम','sardi','zukam','ನೆಗಡಿ'],
@@ -119,6 +111,9 @@ const DETAIL_TOPICS = new Map(
 
 const KANNADA_MEANING_ENDINGS = [' ಎಂದರೇನು', ' ಅಂದರೆ ಏನು', ' ಎಂದರೆ ಏನು', 'ವೆಂದರೇನು']
   .map((ending) => ending.normalize('NFKC'));
+// Questions are NFKC-normalized first, so the Kannada patterns must be too.
+const KANNADA_COMPARISON = new RegExp('^(.+?) ಮತ್ತು (.+?) ನಡುವಿನ ವ್ಯತ್ಯಾಸವೇನು$'.normalize('NFKC'), 'u');
+const KANNADA_MEASURE = new RegExp('^(.+?) ಏನನ್ನು ಅಳೆಯುತ್ತದೆ$'.normalize('NFKC'), 'u');
 
 // Require the full remaining text to be an approved alias. Never use fuzzy keyword
 // matches for no-handoff responses: mixed, personal, and injection prompts must abstain.
@@ -127,18 +122,11 @@ type Retrieval = { topics: [KnowledgeTopic] | [KnowledgeTopic, KnowledgeTopic]; 
 /** Retrieve exact medical terms after recognizing a bounded educational request. */
 export function retrieveEvidence(question: string): Retrieval | null {
   const q = normalize(question);
-<<<<<<< HEAD
   const detailTopic = DETAIL_TOPICS.get(q) ?? DETAIL_TOPICS.get(stripEducationPrefix(q));
-  if (detailTopic) return detailTopic;
-  const english = q.match(/^(?:(?:can (?:you|saathi)|could you) )?(?:what (?:is|are)|define|explain|tell me (?:more )?about) (.+)$/u);
-  const meaning = q.match(/^what does (.+) mean$/u);
-  const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai)$/u);
-  const kannadaEnding = KANNADA_MEANING_ENDINGS.find((ending) => q.endsWith(ending));
-  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? (kannadaEnding ? q.slice(0, -kannadaEnding.length) : undefined);
-=======
+  if (detailTopic) return { topics: [detailTopic], detail: true };
   const comparison = q.match(/^(?:what is the difference between|compare) (.+?) (?:and|with|vs\.?) (.+)$/u)
     ?? q.match(/^(.+?) और (.+?) में क्या अंतर है$/u)
-    ?? q.match(/^(.+?) ಮತ್ತು (.+?) ನಡುವಿನ ವ್ಯತ್ಯಾಸವೇನು$/u);
+    ?? q.match(KANNADA_COMPARISON);
   if (comparison) {
     const first = TOPIC_INDEX.get(comparison[1]!);
     const second = TOPIC_INDEX.get(comparison[2]!);
@@ -148,13 +136,13 @@ export function retrieveEvidence(question: string): Retrieval | null {
   const meaning = q.match(/^what does (.+) mean$/u);
   const measure = q.match(/^what does (?:the |a |an )?(.+?) measure$/u)
     ?? q.match(/^(.+?) क्या मापता है$/u)
-    ?? q.match(/^(.+?) ಏನನ್ನು ಅಳೆಯುತ್ತದೆ$/u);
-  const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai|ಎಂದರೇನು|ಅಂದರೆ ಏನು|ಎಂದರೆ ಏನು)$/u);
-  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? measure?.[1];
->>>>>>> claude/changes
+    ?? q.match(KANNADA_MEASURE);
+  const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai)$/u);
+  const kannadaEnding = KANNADA_MEANING_ENDINGS.find((ending) => q.endsWith(ending));
+  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? measure?.[1] ?? (kannadaEnding ? q.slice(0, -kannadaEnding.length) : undefined);
   if (!term) return null;
   const topic = TOPIC_INDEX.get(term.trim());
-  return topic ? { topics: [topic], detail: !!measure || asksForEducationDetail(q) } : null;
+  return topic ? { topics: [topic], detail: !!measure || asksForEducationDetail(topic, q) } : null;
 }
 
 function stripEducationPrefix(question: string): string {
@@ -245,7 +233,7 @@ export function educationBrowseTopic(question: string): KnowledgeTopic | null {
   const term = normalized.match(/^(?:help me understand|what should i know about|give me an overview of|walk me through) (.+)$/u)?.[1]
     ?? normalized.match(/^(.+?) के बारे में (?:समझाइए|बताइए)$/u)?.[1]
     ?? normalized.match(/^(.+?) (?:ಬಗ್ಗೆ ವಿವರಿಸಿ|ಬಗ್ಗೆ ತಿಳಿಸಿ)$/u)?.[1];
-  return term ? retrieveEducationTopic(`What is ${term}`) : null;
+  return term ? retrieveEvidence(`What is ${term}`)?.topics[0] ?? null : null;
 }
 
 export function educationPassages(topic: KnowledgeTopic, language: KnowledgeLanguage, overview: string) {
