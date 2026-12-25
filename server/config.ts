@@ -19,6 +19,8 @@ export interface Config {
   /** Keys the hash of IP addresses. */
   secret: string;
   llm: LlmConfig | null;
+  /** False on preview deployments: they must not change a database that production may share. */
+  upgradeDatabase?: boolean;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -33,6 +35,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // and the same for every instance.
     secret: env.APP_SECRET || createHash('sha256').update(`saathi:${databaseUrl}`).digest('hex'),
     llm: readLlm(env),
+    upgradeDatabase: env.VERCEL_ENV !== 'preview' || env.PREVIEW_DATABASE_IS_SEPARATE === 'true',
   };
 }
 

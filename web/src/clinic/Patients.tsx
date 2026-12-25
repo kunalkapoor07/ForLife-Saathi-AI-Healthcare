@@ -26,6 +26,14 @@ export function Patients(){
      await reload();
    });
  };
+ const accessAction=useAction();
+ const endAccess=(patientId:string,name:string)=>{
+   if(!window.confirm(`End portal access for ${name}? The connected account, and family it shared this record with, can no longer open it. The record stays, and you can invite the patient again.`)) return;
+   void accessAction.run(async()=>{
+     await call('POST','/api/clinic/access/patients/'+patientId+'/disconnect',demo.sessions[role],{});
+     await reload();
+   });
+ };
  const rows=(data??[]).filter(p=>{const query=q.trim().toLowerCase(),digits=query.replace(/\D/g,'');return (!query||p.name.toLowerCase().includes(query)||p.id.toLowerCase().includes(query)||(digits.length>0&&p.phone.replace(/\D/g,'').includes(digits)))&&(filter==='all'||(filter==='overdue'?p.overdueTasks>0:filter==='open'?p.openTasks>0:filter==='completed'?p.confirmedTasks>0&&p.openTasks===0:!p.phoneVerified));});
  return <><div className="flex flex-wrap justify-between gap-3 items-center"><div><h1 className="m-0 text-3xl">Patients</h1><p className="mt-1 mb-0 text-soft">{data?data.length:'—'} registered · fictional care records</p></div><button className="btn btn-pen" onClick={()=>setAdd(!add)}><Icon name={add?'close':'plus'}/>{add?'Close registration':'Add patient'}</button></div>
  {add&&<PatientRegistration onSaved={()=>{if(demo.persistent)setAdd(false);void reload();}}/>}
@@ -37,6 +45,7 @@ export function Patients(){
  <button className="btn" onClick={()=>setEdit(edit===p.id?'':p.id)}>{edit===p.id?'Close':'Manage'}</button></div></div>
  {inviteTarget===p.id&&inviteAction.error&&<ErrorNote error={inviteAction.error}/>}
  {issued?.patientId===p.id&&p.portalStatus!=='connected'&&<PatientSignupLink key={issued.token} token={issued.token}/>}
+ {edit===p.id&&role==='doctor'&&p.portalStatus==='connected'&&<div className="mt-3"><p className="mt-0 mb-2 text-sm">Approved the wrong account? End its access, then invite the patient again.</p><button type="button" className="btn" disabled={accessAction.busy} onClick={()=>endAccess(p.id,p.name)}>End portal access</button>{accessAction.error&&<ErrorNote error={accessAction.error}/>}</div>}
  {edit===p.id&&<PatientRegistration key={p.id} patient={p} onSaved={()=>{setEdit('');void reload();}}/>}</li>)}
  {!rows.length&&<li className="sheet p-6">No matching patients.</li>}</ul>}</>;
 }

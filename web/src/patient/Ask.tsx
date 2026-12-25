@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UiKey } from '../../../shared/i18n.ts';
-<<<<<<< HEAD
 import { EDUCATION_QUESTIONS, isEducationFollowup } from '../../../server/ai/knowledge.ts';
-import type { AskKnowledgeTopic, AskResult, PatientTask } from '../../../shared/types.ts';
-=======
 import type { AskEvidence, AskKnowledgeTopic, AskResult, PatientTask } from '../../../shared/types.ts';
->>>>>>> claude/changes
 import type { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
 import { toFailure } from '../lib/useLoad.ts';
@@ -27,16 +23,12 @@ const RECORD_PROMPTS = {
 } as const;
 
 const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare', 'q_why', 'q_transport', 'q_report'];
-<<<<<<< HEAD
 const MORE_IN_SOURCE = {
   en: 'Open the source for more on this topic, or ask a different question.',
   hi: 'इस विषय पर और जानने के लिए स्रोत खोलें या कोई दूसरा सवाल पूछें।',
   kn: 'ಈ ವಿಷಯದ ಬಗ್ಗೆ ಇನ್ನಷ್ಟು ತಿಳಿಯಲು ಮೂಲವನ್ನು ತೆರೆಯಿರಿ ಅಥವಾ ಬೇರೆ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
 };
-type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic };
-=======
 type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string };
->>>>>>> claude/changes
 type Turn = { question: Question; result: AskResult };
 type Destination = Exclude<AskEvidence['kind'], 'health_reference'>;
 
@@ -44,7 +36,7 @@ type Destination = Exclude<AskEvidence['kind'], 'health_reference'>;
 // in localStorage or sessionStorage, and a new viewer clears the previous chat.
 const HISTORY_LIFETIME = 30 * 60 * 1000;
 let chat: { scope: string; turns: Turn[]; timer: ReturnType<typeof setTimeout> } | undefined;
-function clearChat() {
+export function clearChat() {
   clearTimeout(chat?.timer);
   chat = undefined;
 }
@@ -87,13 +79,9 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
 
   useEffect(() => setVoiceOk(home.consents.voice), [ctx.token, home.consents.voice]);
   useEffect(() => {
-<<<<<<< HEAD
-    setTurns([]);
     setSourceHint(false);
-=======
     if (chat && chat.scope !== scope) clearChat();
     setTurns(chat?.turns ?? []);
->>>>>>> claude/changes
     setAsked(null);
     setBusy(false);
     setError(null);
@@ -135,22 +123,15 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   }
 
   function ask(q: string, via: 'voice' | 'text') {
-<<<<<<< HEAD
     if (!request.current && previousTopic && result?.knowledge?.detail && isEducationFollowup(q)) {
       setSourceHint(true);
       setHeard(null);
       if (via === 'text') setText('');
       return;
     }
-    const taskFollowup = [t('q_when'), t('q_prepare'), t('q_why')].includes(q) ||
-      /^(?:when is it due|how (?:do|should) i prepare|why is it (?:needed|important))[?.!]?$/i.test(q);
-    const taskId = focusTask?.id ?? (taskFollowup && result?.answerSource.type === 'approved_plan' && !result.handoff ? result.answerSource.taskId : undefined);
-    return send({ q, via, ...(taskId ? { taskId } : {}), ...(previousTopic ? { previousTopic } : {}) });
-=======
     const taskId = focusTask?.id;
     const previousMessageId = result?.answerSource.type === 'approved_plan' && !result.handoff ? result.messageId : undefined;
     return send({ q, via, ...(taskId ? { taskId } : {}), ...(previousTopic ? { previousTopic } : {}), ...(previousMessageId ? { previousMessageId } : {}) });
->>>>>>> claude/changes
   }
 
   function newChat() {
@@ -242,14 +223,9 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
             {(result.handoff || action?.type === 'call_clinic') && home.clinic.phone.trim() && (
               <a className="btn btn-xl btn-pen" href={`tel:${home.clinic.phone}`}><Icon name="phone" />{t('callClinic')}</a>
             )}
-<<<<<<< HEAD
             {previousTopic && !result.knowledge?.detail && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(EDUCATION_QUESTIONS[previousTopic][lang], 'text')}>{EDUCATION_QUESTIONS[previousTopic][lang]}</button>}
             {sourceHint && <p role="status">{MORE_IN_SOURCE[lang]}</p>}
-            <ListenButton key={result.messageId} text={result.answer} lang={result.answerLang} t={t} quiet />
-=======
-            {previousTopic && !result.knowledge?.detail && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(healthCopy.more, 'text')}>{healthCopy.more}</button>}
             <ListenButton key={result.messageId} text={result.answer} lang={result.answerLang} t={t} quiet localOnly={playLocally(result)} />
->>>>>>> claude/changes
             <button className="btn btn-xl btn-plain" type="button" disabled={busy} onClick={newChat}>{healthCopy.newChat}</button>
           </div>
         </div>

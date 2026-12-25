@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
+import { audit } from '../audit.ts';
 import { doctorOf, staffOf } from '../auth.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { many, one, withTx } from '../db.ts';
@@ -24,14 +25,15 @@ export function patientAccessRoutes({ pool }: Services) {
   app.get('/requests', async c => {
     const doctor = doctorOf(c.get('session'));
     const requests = await many(pool, `select r.id,a.username,r.phone,r.phone_verified as "phoneVerified",r.created_at as "createdAt",
-        coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'name',p.name) order by p.name,p.id)
-          from patients p where p.clinic_id=r.clinic_id and not p.archived and p.phone=r.phone
-          and (r.patient_id is null or r.patient_id=p.id)
-          and not exists (select 1 from patient_clinic_links l where l.patient_id=p.id)), '[]') as candidates
+        r.patient_id as "invitedRecordId"
       from patient_clinic_requests r join accounts a on a.id=r.account_id
       where r.clinic_id=$1 and r.status='pending' and a.role='patient' and a.disabled_at is null
       order by r.created_at,r.id limit 100`, [doctor.clinicId]);
-    return c.json({ requests });
+    // Every record that can still be connected. The doctor chooses: nothing is matched by name or phone.
+    const records = requests.length ? await many(pool, `select p.id,p.name,p.phone,p.birth_date::text as "birthDate" from patients p
+      where p.clinic_id=$1 and not p.archived and not exists (select 1 from patient_clinic_links l where l.patient_id=p.id)
+      order by p.name,p.id`, [doctor.clinicId]) : [];
+    return c.json({ requests, records });
   });
 
   app.post('/requests/:id/review', async c => {
@@ -55,8 +57,11 @@ export function patientAccessRoutes({ pool }: Services) {
         'select patient_id,phone,phone_verified,status from patient_clinic_requests where id=$1 and clinic_id=$2 for update',[requestId,doctor.clinicId]);
       if (!request || request.status!=='pending') throw new AppError('conflict','This request has already been reviewed.');
       if (patient) {
-        if ((request.patient_id&&request.patient_id!==patient.id)||request.phone!==patient.phone) {
-          throw new AppError('bad_request','Choose the invited patient record with the matching registered mobile number.');
+        if (request.patient_id&&request.patient_id!==patient.id) {
+          throw new AppError('bad_request','This request came from a private invitation for another record. Choose the invited record.');
+        }
+        if (request.phone!==patient.phone) {
+          throw new AppError('bad_request','The mobile number on this record does not match the request. Confirm the number with the patient, then correct the record or decline.');
         }
         const link=await one(tx,`insert into patient_clinic_links(patient_id,clinic_id,account_id)
           values($1,$2,$3) on conflict do nothing returning patient_id`,[patient.id,doctor.clinicId,target.account_id]);
@@ -69,6 +74,36 @@ export function patientAccessRoutes({ pool }: Services) {
       const clinic=await one<{sandbox_id:string}>(tx,'select sandbox_id from clinics where id=$1',[doctor.clinicId]);
       await identityAudit(tx,clinic!.sandbox_id,target.account_id,patient?'patient.clinic_approved':'patient.clinic_declined');
       return {status};
+    }));
+  });
+
+  /** Undoes an approval. The record stays, and can be connected to another account. */
+  app.post('/patients/:id/disconnect', async c => {
+    const doctor = doctorOf(c.get('session'));
+    const patientId = idParam(c);
+    await readBody(c,z.strictObject({}));
+    return c.json(await withTx(pool, async tx => {
+      const active='select account_id from patient_clinic_links where patient_id=$1 and clinic_id=$2 and revoked_at is null';
+      const target=await one<{account_id:string}>(tx,active,[patientId,doctor.clinicId]);
+      if (!target) throw notFound('Connected patient account');
+      // The same order as a review: account, then record. Opening a clinic also holds the account.
+      await one(tx,'select id from accounts where id=$1 for update',[target.account_id]);
+      const patient=await one(tx,'select id from patients where id=$1 and clinic_id=$2 and not archived for update',[patientId,doctor.clinicId]);
+      // Deleted, not marked as ended: a record can hold one link, and it must be free for the right account.
+      const link=patient&&await one<{linked_at:Date}>(tx,`delete from patient_clinic_links
+        where patient_id=$1 and clinic_id=$2 and account_id=$3 and revoked_at is null returning linked_at`,[patientId,doctor.clinicId,target.account_id]);
+      if (!link) throw notFound('Connected patient account');
+      await tx.query('update sessions set revoked_at=now() where account_id=$1 and patient_id=$2 and clinic_id=$3 and revoked_at is null',
+        [target.account_id,patientId,doctor.clinicId]);
+      // The account could have shared the record with family. Those links end with it; older ones stay.
+      const family=(await many<{id:string}>(tx,`update caregivers set revoked_at=now()
+        where patient_id=$1 and clinic_id=$2 and revoked_at is null and created_at>=$3 returning id`,[patientId,doctor.clinicId,link.linked_at])).map(g=>g.id);
+      await tx.query('update sessions set revoked_at=now() where caregiver_id=any($1) and revoked_at is null',[family]);
+      await tx.query('update consents set revoked_at=now() where caregiver_id=any($1) and revoked_at is null',[family]);
+      await audit(tx,doctor,'patient.access_ended',{patientId},{people:family.length});
+      const clinic=await one<{sandbox_id:string}>(tx,'select sandbox_id from clinics where id=$1',[doctor.clinicId]);
+      await identityAudit(tx,clinic!.sandbox_id,target.account_id,'patient.clinic_disconnected');
+      return {ok:true};
     }));
   });
   return app;

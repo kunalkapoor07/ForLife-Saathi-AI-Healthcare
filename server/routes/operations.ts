@@ -365,7 +365,8 @@ export function operationsRoutes({pool}:Services) {
       ['understood','i understand','समझ गया','समझ गई','ಅರ್ಥವಾಯಿತು'].includes(explicit)?'understood':'needs_help'};
     const classification=guess && guess.confidence>=THRESHOLD?guess.intent:'uncertain';
     return c.json(await withTx(pool,async tx=>{
-      await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
+      const workspace=await one<{persistent:boolean}>(tx,'select b.persistent from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$1 for update of cl',[s.clinicId]);
+      if(!workspace||workspace.persistent) throw new AppError('forbidden','Reminder simulation is available only in demo workspaces.');
       await schedule(tx,s.clinicId,s.today,s.now);
       const j=await one<{patient_id:string;attempts:number;status:string;retry_allowed:boolean}>(tx,`select j.patient_id,j.attempts,j.status,
         (a.id is null or a.day >= $3::date+1) as retry_allowed from reminder_jobs j

@@ -1,0 +1,457 @@
+-- ForLife Saathi schema.
+--
+-- Safe to run many times: every statement is "if not exists". The app runs this
+-- file once per schema version, inside a transaction with an advisory lock
+-- (see server/db.ts).
+--
+-- Tenancy: each demo sandbox owns one clinic. Every other table carries
+-- clinic_id, and the foreign keys are composite (id, clinic_id), so a row can
+-- never point at a patient or task of another clinic, even if app code is wrong.
+
+create table if not exists schema_version (
+  version    text primary key,
+  applied_at timestamptz not null default now()
+);
+
+create table if not exists sandboxes (
+  id                uuid primary key default gen_random_uuid(),
+  ip_hash           text not null,             -- keyed hash, never the raw IP
+  clock_offset_days integer not null default 0 check (clock_offset_days between 0 and 365),
+  created_at        timestamptz not null default now(),
+  expires_at        timestamptz not null
+);
+create index if not exists sandboxes_expires_idx on sandboxes (expires_at);
+create index if not exists sandboxes_ip_idx on sandboxes (ip_hash, created_at);
+
+create table if not exists clinics (
+  id                       uuid primary key default gen_random_uuid(),
+  sandbox_id               uuid not null unique references sandboxes (id) on delete cascade,
+  name                     text not null,
+  phone                    text not null,
+  feature_plan_drafter     boolean not null default true,
+  feature_report_explainer boolean not null default false,
+  -- Off until a clinician has tested it. The demo switches it on (server/seed.ts).
+  feature_patient_qa       boolean not null default false
+);
+
+create table if not exists staff (
+  id        uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics (id) on delete cascade,
+  name      text not null,
+  role      text not null check (role in ('doctor', 'coordinator')),
+  unique (id, clinic_id)
+);
+create index if not exists staff_clinic_idx on staff (clinic_id);
+
+create table if not exists patients (
+  id         uuid primary key default gen_random_uuid(),
+  clinic_id  uuid not null references clinics (id) on delete cascade,
+  name       text not null,
+  phone      text not null,
+  age        integer not null check (age between 18 and 120),
+  language   text not null check (language in ('en', 'hi', 'kn')),
+  text_size  text not null default 'large' check (text_size in ('normal', 'large', 'xlarge')),
+  lives_with text not null check (lives_with in ('alone', 'spouse', 'family')),
+  about      text not null default '',
+  -- This demo must never hold a real person. The check makes that explicit.
+  synthetic  boolean not null default true check (synthetic),
+  unique (id, clinic_id)
+);
+create index if not exists patients_clinic_idx on patients (clinic_id);
+
+create table if not exists caregivers (
+  id         uuid primary key default gen_random_uuid(),
+  clinic_id  uuid not null,
+  patient_id uuid not null,
+  name       text not null,
+  relation   text not null,
+  can_act    boolean not null default false,
+  language   text not null check (language in ('en', 'hi', 'kn')),
+  text_size  text not null default 'normal' check (text_size in ('normal', 'large', 'xlarge')),
+  created_at timestamptz not null,
+  revoked_at timestamptz,
+  unique (id, clinic_id),
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade
+);
+create index if not exists caregivers_patient_idx on caregivers (patient_id);
+
+create table if not exists sessions (
+  id           uuid primary key default gen_random_uuid(),
+  token_hash   text not null unique check (length(token_hash) = 64),
+  clinic_id    uuid not null references clinics (id) on delete cascade,
+  role         text not null check (role in ('doctor', 'coordinator', 'patient', 'caregiver')),
+  staff_id     uuid,
+  patient_id   uuid,
+  caregiver_id uuid,
+  created_at   timestamptz not null default now(),
+  revoked_at   timestamptz,
+  foreign key (staff_id, clinic_id) references staff (id, clinic_id) on delete cascade,
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (caregiver_id, clinic_id) references caregivers (id, clinic_id) on delete cascade,
+  -- A session is exactly one kind of person.
+  check (
+    (role in ('doctor', 'coordinator') and staff_id is not null and patient_id is null and caregiver_id is null)
+    or (role = 'patient' and staff_id is null and patient_id is not null and caregiver_id is null)
+    or (role = 'caregiver' and staff_id is null and patient_id is not null and caregiver_id is not null)
+  )
+);
+create index if not exists sessions_clinic_idx on sessions (clinic_id);
+create index if not exists sessions_caregiver_idx on sessions (caregiver_id) where caregiver_id is not null;
+
+create table if not exists consents (
+  id           uuid primary key default gen_random_uuid(),
+  clinic_id    uuid not null,
+  patient_id   uuid not null,
+  purpose      text not null check (purpose in ('caregiver_share', 'voice')),
+  -- For caregiver_share: who may see the plan. For voice: set when the
+  -- caregiver (not the patient) gave the consent for their own voice.
+  caregiver_id uuid,
+  granted_at   timestamptz not null,
+  revoked_at   timestamptz,
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (caregiver_id, clinic_id) references caregivers (id, clinic_id) on delete cascade
+);
+create index if not exists consents_patient_idx on consents (patient_id, purpose);
+
+create table if not exists plans (
+  id          uuid primary key default gen_random_uuid(),
+  clinic_id   uuid not null,
+  patient_id  uuid not null,
+  status      text not null default 'draft' check (status in ('draft', 'approved', 'discarded')),
+  engine      text not null,
+  note_text   text not null default '' check (length(note_text) <= 8000),
+  created_by  uuid not null,
+  created_at  timestamptz not null,
+  approved_by uuid,
+  approved_at timestamptz,
+  unique (id, clinic_id),
+  check ((status = 'approved') = (approved_at is not null)),
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (created_by, clinic_id) references staff (id, clinic_id) on delete cascade,
+  foreign key (approved_by, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists plans_patient_idx on plans (patient_id, created_at desc);
+
+create table if not exists tasks (
+  id             uuid primary key default gen_random_uuid(),
+  clinic_id      uuid not null,
+  patient_id     uuid not null,
+  plan_id        uuid not null,
+  template_key   text not null,
+  kind           text not null check (kind in ('vaccine', 'test', 'visit')),
+  custom_title   text check (length(custom_title) between 1 and 120),
+  state          text not null default 'suggested' check (state in (
+                   'suggested', 'approved', 'understood', 'arranged', 'needs_help', 'done_reported',
+                   'done_elsewhere', 'report_received', 'reviewed', 'confirmed', 'declined', 'cancelled')),
+  previous_state text,                         -- where needs_help returns to
+  due_on         date,
+  assignee       text not null default 'coordinator' check (assignee in ('doctor', 'coordinator')),
+  doctor_note    text check (length(doctor_note) <= 500),
+  source_quote   text,
+  source_start   integer,
+  source_end     integer,
+  confidence     real check (confidence between 0 and 1),
+  flags          jsonb not null default '[]',
+  edited         boolean not null default false,
+  help_reason    text check (help_reason in ('feel_fine', 'transport', 'cost', 'fear', 'not_clear', 'alone', 'other')),
+  help_note      text check (length(help_note) <= 500),
+  help_since     timestamptz,
+  approved_at    timestamptz,
+  understood_at  timestamptz,
+  confirmed_at   timestamptz,
+  removed_at     timestamptz,                  -- the doctor removed the suggestion
+  done_elsewhere boolean not null default false,
+  created_at     timestamptz not null,
+  updated_at     timestamptz not null,
+  unique (id, clinic_id),
+  check (template_key <> 'custom' or custom_title is not null),
+  check ((state = 'needs_help') = (help_since is not null)),
+  check ((state = 'confirmed') = (confirmed_at is not null)),
+  check (state not in ('report_received', 'reviewed') or kind = 'test'),
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (plan_id, clinic_id) references plans (id, clinic_id) on delete cascade
+);
+create index if not exists tasks_patient_idx on tasks (patient_id);
+create index if not exists tasks_plan_idx on tasks (plan_id);
+create index if not exists tasks_open_idx on tasks (clinic_id, due_on) where state not in ('confirmed', 'cancelled');
+
+-- One row per state change. The metrics are computed from this table.
+create table if not exists task_events (
+  id         bigint generated always as identity primary key,
+  clinic_id  uuid not null,
+  task_id    uuid not null,
+  from_state text not null,
+  to_state   text not null,
+  actor_role text not null check (actor_role in ('doctor', 'coordinator', 'patient', 'caregiver', 'system')),
+  actor_id   uuid,                             -- staff, patient or caregiver id
+  -- 'phone' or 'in_person': staff recorded what the patient told them.
+  via        text not null default 'self' check (via in ('self', 'phone', 'in_person')),
+  reason     text,                             -- help reason code, if any
+  at         timestamptz not null,
+  foreign key (task_id, clinic_id) references tasks (id, clinic_id) on delete cascade
+);
+create index if not exists task_events_task_idx on task_events (task_id, id);
+create index if not exists task_events_clinic_idx on task_events (clinic_id, at);
+
+create table if not exists contacts (
+  id        uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  task_id   uuid not null,
+  staff_id  uuid not null,
+  channel   text not null check (channel in ('call', 'whatsapp', 'visit')),
+  outcome   text not null check (outcome in ('reached', 'no_answer', 'unreachable', 'arranged', 'done')),
+  note      text check (length(note) <= 500),
+  at        timestamptz not null,
+  foreign key (task_id, clinic_id) references tasks (id, clinic_id) on delete cascade,
+  foreign key (staff_id, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists contacts_task_idx on contacts (task_id, at desc);
+
+create table if not exists reports (
+  id                uuid primary key default gen_random_uuid(),
+  clinic_id         uuid not null,
+  patient_id        uuid not null,
+  task_id           uuid,
+  kind              text not null,
+  raw_text          text not null check (length(raw_text) <= 20000),
+  parsed            jsonb not null default '[]',
+  warnings          jsonb not null default '[]',
+  draft_explanation jsonb not null,
+  status            text not null default 'draft' check (status in ('draft', 'released')),
+  explanation       jsonb,
+  note              text check (length(note) <= 500),
+  created_at        timestamptz not null,
+  released_at       timestamptz,
+  released_by       uuid,
+  -- Nothing is "released" without a text and a doctor.
+  check ((status = 'released') = (explanation is not null and released_at is not null and released_by is not null)),
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (task_id, clinic_id) references tasks (id, clinic_id) on delete cascade,
+  foreign key (released_by, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists reports_patient_idx on reports (patient_id, created_at desc);
+
+create table if not exists messages (
+  id           uuid primary key default gen_random_uuid(),
+  clinic_id    uuid not null,
+  patient_id   uuid not null,
+  caregiver_id uuid,
+  task_id      uuid,
+  -- Kept only when the clinic has to answer. Otherwise null.
+  body         text check (length(body) <= 1000),
+  lang         text not null check (lang in ('en', 'hi', 'kn')),
+  via          text not null check (via in ('voice', 'text')),
+  intent       text not null,
+  confidence   real not null,
+  engine       text not null,
+  handoff      boolean not null,
+  urgent       boolean not null,
+  at           timestamptz not null,
+  resolved_at  timestamptz,
+  resolved_by  uuid,
+  check (body is null or handoff or urgent),
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (caregiver_id, clinic_id) references caregivers (id, clinic_id) on delete cascade,
+  foreign key (task_id, clinic_id) references tasks (id, clinic_id) on delete cascade,
+  foreign key (resolved_by, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists messages_patient_idx on messages (patient_id, at desc);
+create index if not exists messages_open_idx on messages (clinic_id) where handoff and resolved_at is null;
+
+create table if not exists audit_log (
+  id         bigint generated always as identity primary key,
+  clinic_id  uuid not null references clinics (id) on delete cascade,
+  patient_id uuid,
+  task_id    uuid,
+  actor_role text not null check (actor_role in ('doctor', 'coordinator', 'patient', 'caregiver', 'system')),
+  actor_name text not null,
+  action     text not null,
+  detail     jsonb not null default '{}',      -- codes and counts, never free text
+  at         timestamptz not null
+);
+create index if not exists audit_patient_idx on audit_log (patient_id, id desc);
+create index if not exists audit_clinic_idx on audit_log (clinic_id, at);
+
+-- Fixed-window counters. In Postgres because function instances share no memory.
+create table if not exists rate_limits (
+  key          text primary key,
+  window_start timestamptz not null,
+  count        integer not null
+);
+create index if not exists rate_limits_window_idx on rate_limits (window_start);
+
+-- One row per model call: size and cost only, no prompt and no answer.
+create table if not exists llm_calls (
+  id            bigint generated always as identity primary key,
+  provider      text not null,
+  model         text not null,
+  purpose       text not null check (purpose in ('plan', 'intent')),
+  ok            boolean not null,
+  error_code    text,
+  input_tokens  integer not null default 0,
+  output_tokens integer not null default 0,
+  cost_usd      numeric(10, 6),
+  ms            integer not null default 0,
+  at            timestamptz not null default now()
+);
+create index if not exists llm_calls_at_idx on llm_calls (at);
+
+-- A workspace may own multiple isolated clinics. All data remains synthetic and expires.
+alter table clinics drop constraint if exists clinics_sandbox_id_key;
+create index if not exists clinics_sandbox_idx on clinics(sandbox_id);
+create table if not exists workspace_admins (
+  sandbox_id uuid primary key references sandboxes(id) on delete cascade,
+  key_hash text not null unique
+);
+create table if not exists staff_access (
+  staff_id uuid primary key,
+  clinic_id uuid not null,
+  key_hash text not null unique,
+  foreign key (staff_id, clinic_id) references staff(id, clinic_id) on delete cascade
+);
+alter table patients add column if not exists reminder_consent boolean not null default false;
+alter table patients add column if not exists archived boolean not null default false;
+alter table patients add column if not exists reminder_window text not null default 'morning' check (reminder_window in ('morning','afternoon','evening'));
+create table if not exists reminder_jobs (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  patient_id uuid not null,
+  task_id uuid not null,
+  scheduled_on date not null,
+  status text not null default 'queued' check (status in ('queued','ready','answered','cancelled','handoff')),
+  attempts integer not null default 0 check (attempts between 0 and 3),
+  outcome text,
+  updated_at timestamptz not null default now(),
+  unique(task_id, scheduled_on),
+  foreign key (patient_id, clinic_id) references patients(id, clinic_id) on delete cascade,
+  foreign key (task_id, clinic_id) references tasks(id, clinic_id) on delete cascade
+);
+create index if not exists reminder_clinic_idx on reminder_jobs(clinic_id, status, scheduled_on);
+create table if not exists callback_requests (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  patient_id uuid not null,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  foreign key (patient_id, clinic_id) references patients(id, clinic_id) on delete cascade
+);
+create unique index if not exists callback_open_idx on callback_requests(patient_id) where resolved_at is null;
+
+alter table reminder_jobs add column if not exists next_attempt_on date;
+
+-- Persistent identity layer, independent of the expiring synthetic demo.
+alter table sandboxes add column if not exists persistent boolean not null default false;
+alter table clinics add column if not exists email text not null default '';
+alter table clinics add column if not exists address text not null default '';
+alter table clinics add column if not exists hours text not null default '';
+alter table clinics add column if not exists registration_number text not null default '';
+alter table clinics add column if not exists phone_verified_at timestamptz;
+alter table patients add column if not exists phone_verified_at timestamptz;
+alter table patients add column if not exists contact_permission boolean not null default false;
+alter table patients add column if not exists contact_permission_at timestamptz;
+create table if not exists accounts (
+  id uuid primary key default gen_random_uuid(),
+  sandbox_id uuid not null references sandboxes(id) on delete cascade,
+  clinic_id uuid references clinics(id) on delete cascade,
+  staff_id uuid unique,
+  patient_id uuid unique,
+  role text not null check (role in ('admin','doctor','coordinator','patient')),
+  username text not null unique check (username = lower(username)),
+  password_hash text not null,
+  recovery_hash text not null unique,
+  name text not null,
+  email text not null default '',
+  phone text not null,
+  phone_verified_at timestamptz,
+  created_at timestamptz not null default now(),
+  disabled_at timestamptz,
+  foreign key (staff_id,clinic_id) references staff(id,clinic_id) on delete cascade,
+  foreign key (patient_id,clinic_id) references patients(id,clinic_id) on delete cascade,
+  check ((role='admin' and staff_id is null and patient_id is null and clinic_id is null)
+    or (role in ('doctor','coordinator') and staff_id is not null and patient_id is null and clinic_id is not null)
+    or (role='patient' and patient_id is not null and staff_id is null and clinic_id is not null))
+);
+create index if not exists accounts_sandbox_idx on accounts(sandbox_id);
+create table if not exists account_sessions (
+  token_hash text primary key,
+  account_id uuid not null references accounts(id) on delete cascade,
+  expires_at timestamptz not null,
+  revoked_at timestamptz
+);
+alter table sessions add column if not exists account_id uuid references accounts(id) on delete cascade;
+alter table sessions add column if not exists expires_at timestamptz;
+create index if not exists sessions_account_idx on sessions(account_id);
+create table if not exists account_invites (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text unique not null,
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  staff_id uuid,
+  patient_id uuid,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  foreign key (staff_id,clinic_id) references staff(id,clinic_id) on delete cascade,
+  foreign key (patient_id,clinic_id) references patients(id,clinic_id) on delete cascade,
+  check ((staff_id is null) <> (patient_id is null))
+);
+create index if not exists invites_patient_idx on account_invites(patient_id);
+create table if not exists admin_clinic_staff (
+  account_id uuid not null references accounts(id) on delete cascade,
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  staff_id uuid not null unique,
+  primary key(account_id,clinic_id),
+  foreign key(staff_id,clinic_id) references staff(id,clinic_id) on delete cascade
+);
+create table if not exists identity_audit (
+  id bigint generated always as identity primary key,
+  sandbox_id uuid not null references sandboxes(id) on delete cascade,
+  account_id uuid references accounts(id) on delete set null,
+  action text not null,
+  at timestamptz not null default now()
+);
+create index if not exists identity_audit_sandbox_idx on identity_audit(sandbox_id,at desc);
+create table if not exists phone_challenges (
+  account_id uuid primary key references accounts(id) on delete cascade,
+  phone text not null,
+  provider_id text not null,
+  clinic_id uuid references clinics(id) on delete cascade,
+  expires_at timestamptz not null
+);
+alter table patients add column if not exists birth_date date;
+alter table patients add column if not exists gender text not null default '' check (gender in ('','female','male','other','prefer_not_to_say'));
+alter table patients add column if not exists address text not null default '';
+alter table patients add column if not exists emergency_name text not null default '';
+alter table patients add column if not exists emergency_phone text not null default '';
+alter table patients add column if not exists assigned_doctor_id uuid;
+do $$ begin
+ if not exists (select 1 from pg_constraint where conname='patient_assigned_doctor_clinic' and conrelid='patients'::regclass) then
+  alter table patients add constraint patient_assigned_doctor_clinic foreign key(assigned_doctor_id,clinic_id) references staff(id,clinic_id);
+ end if;
+end $$;
+
+-- Clinic-scheduled appointments are separate from doctor-approved care tasks.
+create table if not exists appointments (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  patient_id uuid not null,
+  day date not null,
+  slot time(0) not null,
+  purpose text not null check (purpose in ('follow_up','consultation','report_review','other')),
+  status text not null default 'booked' check (status in ('booked','completed','cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key(patient_id,clinic_id) references patients(id,clinic_id) on delete cascade
+);
+create index if not exists appointment_clinic_day_idx on appointments(clinic_id,day,slot);
+create unique index if not exists appointment_patient_slot_unique on appointments(patient_id,day,slot) where status='booked';
+
+-- Outcome history for simulated reminder attempts (no recordings or patient utterances).
+create table if not exists reminder_attempts (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references reminder_jobs(id) on delete cascade,
+  attempt integer not null check (attempt between 1 and 3),
+  at timestamptz not null default now(),
+  outcome text not null,
+  classification text not null,
+  status text not null,
+  unique(job_id,attempt)
+);
