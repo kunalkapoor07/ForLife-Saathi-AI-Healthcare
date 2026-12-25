@@ -382,7 +382,12 @@ export interface ReportValue {
   confidence: number;
 }
 
+/** How the text got here, as told by the browser that read the file. */
+export const IMPORT_WARNINGS = ['read_from_scan', 'scan_unclear', 'text_cut_off'] as const;
+export type ImportWarning = (typeof IMPORT_WARNINGS)[number];
+
 export type ReportWarning =
+  | ImportWarning
   | 'no_values_found'
   | 'range_missing'
   | 'unit_missing'
