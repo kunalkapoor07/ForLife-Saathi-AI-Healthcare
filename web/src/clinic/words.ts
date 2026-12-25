@@ -102,7 +102,7 @@ export const RANGE: Record<ReportValue['flag'], string> = { below: 'Below range'
 export type Group = 'urgent' | 'help' | 'doctor' | 'late' | 'confirm' | 'unreachable' | 'declined' | 'soon' | 'wait';
 export const GROUPS: Array<{ id: Group; title: string; hint: string }> = [
   { id: 'urgent', title: 'Urgent', hint: 'Someone described an emergency sign. Call first.' },
-  { id: 'help', title: 'Asked for help', hint: 'They want to do it, but something is in the way.' },
+  { id: 'help', title: 'Asked for help', hint: 'They asked a question, need help, or want a call back.' },
   { id: 'doctor', title: 'Waiting for the doctor', hint: 'Plans to approve and reports to read.' },
   { id: 'late', title: 'Late', hint: 'The date has passed. Find out what happened.' },
   { id: 'confirm', title: 'Said done, not confirmed', hint: 'Check with the patient or the record, then close.' },
@@ -112,12 +112,14 @@ export const GROUPS: Array<{ id: Group; title: string; hint: string }> = [
   { id: 'wait', title: 'Can wait', hint: 'Someone spoke to them today, or no date is set.' },
 ];
 export function groupOf(item: WorklistItem): Group {
+  // Asking for a call is asking for help, whatever else is on the item.
+  if (item.callback && item.reason !== 'red_flag_message' && ['requested', 'needs_help'].includes(item.callback.reason)) return 'help';
   switch (item.reason) {
     case 'red_flag_message': return 'urgent';
-    case 'help_requested': case 'question_for_clinic': return 'help';
+    case 'help_requested': case 'question_for_clinic': case 'callback_requested': return 'help';
     case 'report_to_review': case 'plan_to_approve': return 'doctor';
     case 'overdue': case 'overdue_long': return 'late';
-    case 'unreachable': return 'unreachable';
+    case 'unreachable': case 'reminder_unanswered': return 'unreachable';
     case 'declined': return 'declined';
     case 'confirm_done': case 'close_after_review': return 'confirm';
     case 'recently_contacted': case 'no_date': return 'wait';
@@ -126,6 +128,8 @@ export function groupOf(item: WorklistItem): Group {
 }
 
 const ACTION: Record<string, string> = {
+  'appointment.booked': 'Appointment booked', 'appointment.rescheduled': 'Appointment moved', 'appointment.completed': 'Visit completed', 'appointment.cancelled': 'Appointment cancelled', 'appointment.no_show': 'No-show recorded',
+  'callback.resolved': 'Callback handled', 'reminder.simulated': 'Reminder call simulated',
   'consent.grant': 'Permission given', 'consent.revoke': 'Permission withdrawn', 'demo.advance': 'Demo clock moved', 'features.change': 'AI switch changed',
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
   'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved',

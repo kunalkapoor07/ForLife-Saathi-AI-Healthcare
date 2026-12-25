@@ -9,6 +9,7 @@ import type { HomeSession, Session, StaffSession } from '../context.ts';
 import { many, one, type Db } from '../db.ts';
 import { canMove, noteRequired, phoneOptions, staffOptions, UNDOABLE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
+import { closeCallback } from './callbacks.ts';
 
 export interface TaskRow {
   id: string;
@@ -168,6 +169,10 @@ export async function addContact(
     `insert into contacts (clinic_id, task_id, staff_id, channel, outcome, note, at) values ($1, $2, $3, $4, $5, $6, $7)`,
     [session.clinicId, task.id, session.staffId, input.channel, input.outcome, input.note ?? null, session.now],
   );
+  // A message is not the call they asked for. Speaking to them is.
+  if (input.channel !== 'whatsapp' && ['reached', 'arranged', 'done'].includes(input.outcome)) {
+    await closeCallback(tx, session, { patientId: task.patient_id }, 'contact');
+  }
   await audit(tx, session, 'task.contact', { patientId: task.patient_id, taskId: task.id }, { channel: input.channel, outcome: input.outcome });
 }
 

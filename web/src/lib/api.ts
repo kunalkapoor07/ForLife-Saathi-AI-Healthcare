@@ -24,11 +24,12 @@ export function clinicApi(token: string) {
     worklist: () => c<Worklist>('GET', '/clinic/worklist'),
     appointments: () => c<{appointments:Appointment[]}>('GET','/clinic/operations/appointments'),
     doctors: () => c<{doctors:{id:string;name:string}[]}>('GET','/clinic/operations/doctors'),
+    resolveCallback: (id:string) => c<{ok:true}>('POST','/clinic/operations/callbacks/'+enc(id)+'/resolve',{}),
     appointmentBlocks: () => c<{blocks:AppointmentBlock[]}>('GET','/clinic/operations/appointment-blocks'),
     blockAppointmentSlot: (day:string,slot:string) => c<{id:string}>('POST','/clinic/operations/appointment-blocks',{day,slot}),
     unblockAppointmentSlot: (id:string) => c<{ok:true}>('DELETE','/clinic/operations/appointment-blocks/'+enc(id)),
     bookAppointment:(body:{patientId:string;day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null})=>c<{id:string}>('POST','/clinic/operations/appointments',body),
-    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null}|{status:Exclude<AppointmentStatus,'booked'>})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
+    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null;revision?:number}|{status:Exclude<AppointmentStatus,'booked'>;revision?:number})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
     patients: async () => {
       const r = await c<PatientSummary[] | { patients: PatientSummary[] }>('GET', '/clinic/patients');
       return Array.isArray(r) ? r : r.patients;

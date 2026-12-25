@@ -1,8 +1,8 @@
-import type { Contact, HelpReason, Intent, Lang, LivesWith, Worklist, WorklistItem } from '../../shared/types.ts';
+import type { CallbackReason, Contact, HelpReason, Intent, Lang, LivesWith, NextAction, Worklist, WorklistItem } from '../../shared/types.ts';
 import type { StaffSession } from '../context.ts';
 import { many, type Db } from '../db.ts';
 import { daysBetween, toIsoDate } from '../domain/dates.ts';
-import { compareItems, judgeMessage, judgePlan, judgeTask } from '../domain/worklist.ts';
+import { compareItems, judgeCallback, judgeMessage, judgePlan, judgeTask } from '../domain/worklist.ts';
 import { CONTACTS_SQL, staffTitle, type TaskRow } from './tasks.ts';
 
 interface PatientColumns {
@@ -20,6 +20,9 @@ const FAMILY_SQL = `(select jsonb_build_object('name', g.name, 'relation', g.rel
   where g.patient_id = p.id and g.revoked_at is null order by g.created_at desc limit 1)`;
 const PATIENT_SQL = `p.id as patient_id, p.name as patient_name, p.phone, p.age, p.language, p.lives_with, ${FAMILY_SQL} as family`;
 
+/** These end with staff speaking to the patient, which also answers an open callback. */
+const CALLS: NextAction[] = ['call_now', 'call', 'try_other_time', 'arrange', 'answer'];
+
 const person = (r: PatientColumns) => ({
   patientId: r.patient_id,
   patientName: r.patient_name,
@@ -32,7 +35,7 @@ const person = (r: PatientColumns) => ({
 
 export async function buildWorklist(db: Db, session: StaffSession): Promise<Worklist> {
   const { clinicId, today } = session;
-  const [tasks, messages, plans] = await Promise.all([
+  const [tasks, messages, plans, callbacks] = await Promise.all([
     many<TaskRow & PatientColumns & { contacts: Contact[] }>(
       db,
       `select t.*, ${PATIENT_SQL}, ${CONTACTS_SQL} as contacts
@@ -53,6 +56,13 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
               (select count(*)::int from tasks t where t.plan_id = pl.id and t.state = 'suggested') as tasks
        from plans pl join patients p on p.id = pl.patient_id
        where pl.clinic_id = $1 and not p.archived and pl.status = 'draft'`,
+      [clinicId],
+    ),
+    many<PatientColumns & { id: string; reason: CallbackReason; created_at: Date }>(
+      db,
+      `select r.id, r.reason, r.created_at, ${PATIENT_SQL}
+       from callback_requests r join patients p on p.id = r.patient_id and p.clinic_id = r.clinic_id
+       where r.clinic_id = $1 and not p.archived and r.resolved_at is null`,
       [clinicId],
     ),
   ]);
@@ -103,11 +113,29 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
     });
   }
 
+  // One call can settle both, so a callback joins the call already on the list. Only without one is it an item of its own.
+  items.sort(compareItems);
+  for (const row of callbacks) {
+    const judged = judgeCallback(row.reason);
+    const callback = { id: row.id, reason: row.reason, reasonText: judged.reasonText, at: row.created_at.toISOString() };
+    const call = items.find((i) => i.patientId === row.patient_id && CALLS.includes(i.nextAction));
+    if (call) {
+      call.callback = callback;
+      if (judged.priority < call.priority) call.priority = judged.priority;
+      continue;
+    }
+    items.push({
+      key: `callback:${row.id}`, type: 'callback', callback, taskId: null, ...person(row),
+      title: 'Call back', kind: null, state: null, dueOn: toIsoDate(row.created_at), daysOverdue: 0, ...judged,
+      assignee: 'coordinator', lastContactAt: null, lastContactOutcome: null,
+    });
+  }
+
   items.sort(compareItems);
   const count = (test: (i: WorklistItem) => boolean) => items.filter(test).length;
   return {
     today,
-    // For messages and plans the date was only used for sorting: they are not "due".
+    // For messages, plans and callbacks the date was only used for sorting: they are not "due".
     items: items.map((i) => (i.type === 'task' ? i : { ...i, dueOn: null })),
     counts: {
       urgent: count((i) => i.priority === 1),
@@ -115,6 +143,7 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
       overdue: count((i) => i.daysOverdue > 0 && ['approved', 'understood', 'arranged'].includes(i.state ?? '')),
       review: count((i) => i.reason === 'report_to_review'),
       dueSoon: count((i) => i.reason === 'due_soon'),
+      callbacks: callbacks.length,
     },
   };
 }

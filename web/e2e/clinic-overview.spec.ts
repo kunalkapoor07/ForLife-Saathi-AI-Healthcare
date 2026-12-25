@@ -13,8 +13,8 @@ test('clinic staff can take an urgent alert to the mobile worklist and filter it
   expect(question.ok()).toBeTruthy();
 
   await page.goto('/clinic/notifications');
-  await page.getByRole('link', { name: 'Open urgent queue' }).click();
-  await expect(page.getByRole('combobox', { name: 'Filter' })).toHaveValue('urgent');
+  await page.getByRole('link', { name: /^Open follow-up for/ }).first().click();
+  await expect(page.getByTestId('work-row')).toBeFocused();
   await expect(page.getByTestId('work-row')).toHaveCount(1);
   await expect(page.getByTestId('work-row')).toContainText(patient.name);
   const search = page.getByRole('searchbox', { name: 'Search follow-ups' });
@@ -55,9 +55,9 @@ test('clinic staff can block and reopen an appointment time from the mobile cale
   const booking = page.getByRole('dialog', { name:'Book appointment' });
   await booking.getByLabel('Patient', { exact:true }).selectOption(demo.demoPatients[0]!.id);
   await booking.getByLabel('Time (IST)').fill('17:45');
-  await expect(booking.getByRole('status')).toContainText('Clinic blocked');
+  await expect(booking.getByRole('status')).toContainText('This time is blocked by the clinic.');
   await booking.getByRole('button', { name:'Confirm booking', exact:true }).click();
-  await expect(booking.getByText('This time is blocked by the clinic.')).toBeVisible();
+  await expect(booking.getByRole('alert')).toContainText('This time is blocked by the clinic.');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name:'Unblock 17:45', exact:true }).click();
   await expect(page.getByRole('button', { name:'Unblock 17:45', exact:true })).toHaveCount(0);
