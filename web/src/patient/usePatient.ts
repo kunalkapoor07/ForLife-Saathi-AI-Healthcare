@@ -48,18 +48,34 @@ export function usePatient(token: string) {
   const [size, setSizeState] = useState<TextSize | null>(null);
   const load = useLoad(() => api.home(lang ?? undefined), [api, lang]);
 
+  // Auto-refresh patient data every 30 seconds when tab is visible
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void load.reload();
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [load]);
+
   const setLang = useCallback((l: Lang) => {
     try { localStorage.setItem(chosenKey(token), l); } catch { /* still works for this visit */ }
     setLangState(l);
-    api.prefs({ language: l }).catch(() => { /* a saved preference is not worth interrupting anyone for */ });
-  }, [api, token]);
-  const setSize = useCallback((s: TextSize) => {
-    setSizeState(s);
-    api.prefs({ textSize: s }).catch(() => {});
-  }, [api]);
-
+    api.prefs({ language: l }).catch((e) => {
+      console.warn('Failed to save language preference:', e);
+      // Revert on failure
+      setLangState(lang);
+    });
+  }, [api, token, lang]);
   const shownSize: TextSize = size ?? load.data?.patient.textSize ?? 'normal';
   const shownLang: Lang = lang ?? load.data?.lang ?? 'en';
+
+  const setSize = useCallback((s: TextSize) => {
+    setSizeState(s);
+    api.prefs({ textSize: s }).catch((e) => {
+      console.warn('Failed to save text size preference:', e);
+      // Revert on failure - use functional update
+      setSizeState(null);
+    });
+  }, [api]);
   useEffect(() => {
     const el = document.documentElement;
     el.dataset.side = 'patient';
