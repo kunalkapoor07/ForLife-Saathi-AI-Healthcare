@@ -77,7 +77,7 @@ test('switching clinics clears the chat, reports, appointments and open page of 
   await expect(clinics.getByRole('option')).toHaveCount(2);
   await clinics.selectOption({ label: 'Hill clinic' });
   await expect(page.getByRole('heading', { name: 'Hello, Fictional Hill patient' })).toBeVisible();
-  await expect(page.locator('.patient-next')).toContainText('consultation');
+  await expect(page.locator('.patient-next')).toContainText('Consultation');
 
   await page.getByRole('button', { name: ui('en', 'askSaathi') }).click();
   await page.locator('#ask-text').fill('Read my latest report');
@@ -96,7 +96,7 @@ test('switching clinics clears the chat, reports, appointments and open page of 
   await clinics.selectOption({ label: 'Lake clinic' });
   await expect(page.getByRole('heading', { name: 'Hello, Fictional Lake patient' })).toBeVisible();
   await expect(page.getByText('Hill only explanation.')).toHaveCount(0);
-  await expect(page.locator('.patient-next')).not.toContainText('consultation');
+  await expect(page.locator('.patient-next')).not.toContainText('Consultation');
   await page.getByRole('button', { name: 'Your reports', exact: true }).click();
   await expect(page.getByText(ui('en', 'reportNone'))).toBeVisible();
   expect(before.size).toBeGreaterThan(0);

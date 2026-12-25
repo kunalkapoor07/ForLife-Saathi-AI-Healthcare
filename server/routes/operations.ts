@@ -385,7 +385,7 @@ export function operationsRoutes({pool}:Services) {
       const retry=b.outcome==='no_answer' && j.attempts<2 && j.retry_allowed;
       const status=retry?'queued':b.outcome==='understood'?'answered':b.outcome==='stop'?'cancelled':'handoff';
       await tx.query("update reminder_jobs set status=$3,attempts=attempts+1,outcome=$4,updated_at=now(),next_attempt_on=case when $3='queued' then $5::date+1 else null end where id=$1 and clinic_id=$2",[id,s.clinicId,status,b.outcome,s.today]);
-      await tx.query('insert into reminder_attempts(job_id,attempt,outcome,classification,status) values($1,$2,$3,$4,$5)',[id,j.attempts+1,b.outcome,classification,status]);
+      await tx.query('insert into reminder_attempts(job_id,attempt,outcome,classification,status,at) values($1,$2,$3,$4,$5,$6)',[id,j.attempts+1,b.outcome,classification,status,s.now]);
       await audit(tx,s,'reminder.simulated',{patientId:j.patient_id},{outcome:b.outcome,status});
       if(b.outcome==='stop'){ await tx.query('update patients set reminder_consent=false where id=$1 and clinic_id=$2',[j.patient_id,s.clinicId]); await schedule(tx,s.clinicId,s.today,s.now); }
       if(status==='handoff') await openCallback(tx,s.clinicId,j.patient_id,b.outcome as CallbackReason);
