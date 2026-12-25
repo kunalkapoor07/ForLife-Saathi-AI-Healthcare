@@ -26,7 +26,7 @@ beforeAll(async () => {
     });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  config = { provider: 'openai', apiKey: 'test-key', model: 'test-model', dailyCap: 1000, timeoutMs: 300, baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  config = { provider: 'openai', apiKey: 'test-key', model: 'test-model', dailyCap: 1000, timeoutMs: 300, freeText: true, baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
   app = startApp(config);
 });
 beforeEach(() => void (seen.length = 0));
@@ -47,6 +47,25 @@ describe('language model adapter', () => {
     const env = { DATABASE_URL: 'postgres://localhost/test', LLM_PROVIDER: 'anthropic', LLM_MODEL: 'test-model', ANTHROPIC_API_KEY: 'test-key' };
     expect(readConfig(env).llm?.apiKey).toBe('test-key');
     expect(readConfig({ ...env, LLM_PROVIDER: 'openai' }).llm).toBeNull();
+  });
+
+  it('keeps typed questions and notes out of a public demo unless free text is switched on', async () => {
+    const env = { DATABASE_URL: 'postgres://localhost/test', LLM_PROVIDER: 'openai', LLM_MODEL: 'm', LLM_API_KEY: 'k' };
+    expect(readConfig(env).llm?.freeText).toBe(false);
+    expect(readConfig({ ...env, LLM_FREE_TEXT: 'true' }).llm?.freeText).toBe(true);
+    const publicDemo = startApp({ ...config, freeText: false });
+    try {
+      const box = await publicDemo.demo();
+      reply = () => openAi({ intent: 'when_due' });
+      const ask = await publicDemo.call(box.patient('Farida').patientToken, 'POST', '/api/p/ask', { text: 'zxqv blorp Kamala Devi', lang: 'en' });
+      expect(ask.body).toMatchObject({ engine: 'rules', handoff: true });
+      const plan = await publicDemo.call(box.doctor, 'POST', `/api/clinic/patients/${box.patient('Kamala').id}/plan/draft`, { noteText: NOTE });
+      expect(plan.body).toMatchObject({ engine: 'rules', suggestions: [expect.objectContaining({ templateKey: 'cbc_test' })] });
+      expect(plan.body.warnings).not.toContain('llm_unavailable_used_rules');
+      expect(seen).toHaveLength(0);
+    } finally {
+      await publicDemo.stop();
+    }
   });
 
   it('uses Claude to select reviewed passages and falls back if Claude fails', async () => {

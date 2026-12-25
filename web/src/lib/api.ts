@@ -2,7 +2,7 @@ import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStat
 import type {
   ApproveResult, AskKnowledgeTopic, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
-  ReportDraft, ReportKind, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, Worklist,
+  ReportDraft, ImportWarning, ReportKind, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, Worklist,
 } from '../../../shared/types.ts';
 import { call } from './http.ts';
 
@@ -47,10 +47,10 @@ export function clinicApi(token: string) {
     phoneAnswer: (id: string, body: PhoneAnswerBody) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/phone-answer`, body),
     messageDraft: (id: string, lang: Lang) => c<{ text: string }>('GET', `/clinic/tasks/${enc(id)}/message-draft?lang=${lang}`),
     resolveMessage: (id: string, note?: string) => c<{ ok: true }>('POST', `/clinic/messages/${enc(id)}/resolve`, note ? { note } : {}),
-    report: (id: string, body: { kind: ReportKind; text: string; taskId?: string; manual?: boolean }) => c<ReportDraft>('POST', `/clinic/patients/${enc(id)}/reports`, body),
-    correctReport: (id: string, body: { kind: ReportKind; text: string; manual?: boolean }) => c<ReportDraft>('PUT', `/clinic/reports/${enc(id)}`, body),
+    report: (id: string, body: { kind: ReportKind; text: string; taskId?: string; manual?: boolean; importWarnings?: ImportWarning[] }) => c<ReportDraft>('POST', `/clinic/patients/${enc(id)}/reports`, body),
+    correctReport: (id: string, body: { kind: ReportKind; text: string; manual?: boolean; importWarnings?: ImportWarning[] }) => c<ReportDraft>('PUT', `/clinic/reports/${enc(id)}`, body),
     discardReport: (id: string) => c<{ ok: true }>('DELETE', `/clinic/reports/${enc(id)}`),
-    release: (id: string, explanation: Localized, reviewedText: string, note?: string) => c<ClinicReport>('POST', `/clinic/reports/${enc(id)}/release`, { explanation, reviewedText, ...(note ? { note } : {}) }),
+    release: (id: string, explanation: Localized, reviewedText: string, note?: string) => c<ClinicReport>('POST', `/clinic/reports/${enc(id)}/release`, { explanation, checked: true, reviewedText, ...(note ? { note } : {}) }),
     features: (patch: Partial<Features>) => c<Features>('PATCH', '/clinic/features', patch),
     metrics: (range?: Metrics['window']) => c<Metrics>('GET', range ? `/clinic/metrics?${new URLSearchParams(range)}` : '/clinic/metrics'),
     advance: (days: number) => c<{ today: string; offsetDays: number }>('POST', '/clinic/demo/advance', { days }),

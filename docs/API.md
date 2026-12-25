@@ -58,10 +58,10 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 | `POST /api/clinic/tasks/:id/contact` `{channel, outcome, note?}` | Logs a call, message or visit |
 | `POST /api/clinic/tasks/:id/phone-answer` `{answer, via?, helpReason?, note?}` | Records what the patient said on a call or in person |
 | `GET /api/clinic/tasks/:id/message-draft?lang=` | Text to copy into WhatsApp. Nothing is sent |
-| `POST /api/clinic/patients/:id/reports` `{kind, text, taskId?, manual?}` | Reads a report and drafts an explanation, or stores it with `manual: true` |
-| `PUT /api/clinic/reports/:id` `{kind, text, manual?}` | Reads corrected text into the same draft. Replaces its values and explanation. A released report gives 409 |
+| `POST /api/clinic/patients/:id/reports` `{kind, text, taskId?, manual?, importWarnings?}` | Reads a report and drafts an explanation, or stores it with `manual: true`. `importWarnings` (`read_from_scan`, `scan_unclear`, `text_cut_off`) stay on the draft for the doctor |
+| `PUT /api/clinic/reports/:id` `{kind, text, manual?, importWarnings?}` | Reads corrected text into the same draft. Replaces its values and explanation. A released report gives 409 |
 | `DELETE /api/clinic/reports/:id` | Deletes a draft. Its test stays `report_received`. A released report gives 409 |
-| `POST /api/clinic/reports/:id/release` `{explanation, note?, reviewedText?}` D | Shows the explanation to the patient. With `reviewedText`, gives 409 if the text was corrected after the doctor opened it |
+| `POST /api/clinic/reports/:id/release` `{explanation, checked: true, reviewedText, note?}` D | Shows the explanation to the patient. The doctor must confirm the check. Gives 409 if `reviewedText` is not the saved text, for example because the text was corrected after the doctor opened it |
 | `POST /api/clinic/messages/:id/resolve` | Closes a question |
 | `PATCH /api/clinic/features` D | Turns `plan_drafter`, `report_explainer` and `patient_qa` on or off |
 | `GET /api/clinic/metrics` | Numbers, each with its definition |

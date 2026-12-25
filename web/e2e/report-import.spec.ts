@@ -145,3 +145,22 @@ test('staff correct a misread report in the same draft, then discard it', async 
   await expect(page.getByText('Draft discarded.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open draft' })).toHaveCount(0);
 });
+
+test('a scan warning is still there when the doctor opens the draft later', async ({ page }) => {
+  test.setTimeout(100_000);
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((item) => item.language === 'en')!;
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/clinic/patients/${patient.id}/report`);
+  await page.getByLabel('Choose a report file').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await reportImage(page) });
+  await page.getByRole('button', { name: 'Read file on this device' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Text recognized' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Write the explanation by hand' }).click();
+  const warning = page.getByText(/with the original report\./);
+  await expect(warning).toBeVisible();
+  await page.goto(`/clinic/patients/${patient.id}`);
+  await page.getByRole('link', { name: 'Open draft' }).first().click();
+  await expect(warning).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page);
+});

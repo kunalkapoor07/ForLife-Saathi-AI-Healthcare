@@ -4,7 +4,7 @@ Design rule: **the model may choose, only approved words speak.** Software reads
 
 ## State of the demo
 
-No language model is connected. Everything below runs on rules and one small classifier, and the screens say so. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. It has not been tried with a real provider.
+Everything below runs on rules and one small classifier. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. If a host sets one up, a demo may send it a whole question about an approved health topic, such as "walk me through blood pressure", so that it can pick which approved passage to show. Other typed questions and doctors' notes are not sent unless `LLM_FREE_TEXT=true`. Real clinic workspaces never use a model.
 
 ## The four parts
 
@@ -42,13 +42,13 @@ Asking never changes a task. The answer may offer a button, and the person has t
 
 ### 4. An outside language model, if one is set up (`server/ai/llm/`)
 
-- It may propose tasks and pick an intent. Both are choices from a list.
+- It may pick a passage about an approved health topic. With `LLM_FREE_TEXT=true` it may also propose tasks and pick an intent. All are choices from a list.
 - The rules run every time. A proposal is dropped if the task type is unknown, the quote is not exactly in the note, or the rules read that phrase as refused, done, conditional or a medicine.
 - The patient's name and phone-like numbers are masked first. Other names in the note are not.
 - 8 seconds per try, one retry, a daily limit, then back to the rules.
 - We store the size and cost of a call. We do not store or log the text.
 
-Set `LLM_PROVIDER`, `LLM_API_KEY` and `LLM_MODEL` to use it. There is no default model.
+Set `LLM_PROVIDER`, `LLM_API_KEY` and `LLM_MODEL` to use it. There is no default model. Leave `LLM_FREE_TEXT` off on any site the public can reach: people type private details, and masking misses most of them.
 
 ## How good is it?
 

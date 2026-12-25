@@ -3,7 +3,7 @@ import type { AskKnowledgeTopic, AskResult, Intent, Lang } from '../../shared/ty
 import { answerFor } from '../ai/answers.ts';
 import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
 import { pickIntent } from '../ai/llm/tasks.ts';
-import { askLlm, demoLlm } from '../ai/llm/client.ts';
+import { askLlm, demoLlm, freeTextLlm } from '../ai/llm/client.ts';
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence } from '../ai/knowledge.ts';
 import { checkRedFlags } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
@@ -77,6 +77,7 @@ const EDUCATION_NOTICE = {
   kn: 'ಇದು ಸಾಮಾನ್ಯ ಮಾಹಿತಿ, ರೋಗನಿರ್ಣಯವಲ್ಲ.',
 };
 
+// Sends only a whole question about an approved topic, never other typed text.
 async function browseEducation(services: Services, clinicId: string, question: string, passages: { overview: string; detail: string }) {
   if (services.config.llm?.provider !== 'anthropic' || !(await demoLlm(services, clinicId))) return null;
   const raw = await askLlm(services, {
@@ -140,11 +141,11 @@ export async function ask(
   const allowRetrieval = !flags.urgent && !urgent && intent !== 'medicine_question' && intent !== 'feel_fine_question';
   const record = allowRetrieval ? recordRequest(input.text) : null;
   const taskFollowup = allowRetrieval && input.previousMessageId ? explicitTaskFollowup(input.text) : null;
-  // Configuring Claude enables routing assistance in disposable demos. Questions
-  // in persistent clinic workspaces stay local because masking is not de-identification.
+  // Typed questions stay local unless LLM_FREE_TEXT is on, and then only in disposable
+  // demos, because masking is not de-identification.
   const provider = !urgent && !retrievedEducation && !localTopic && !record && !taskFollowup &&
     (eligible || (secondPass && intent === 'symptom_or_diagnosis'))
-    ? await demoLlm(services, session.clinicId).catch(() => null) : null;
+    ? await freeTextLlm(services, session.clinicId).catch(() => null) : null;
   if (provider && eligible) {
     const picked = await pickIntent(services, maskQuestion(input.text)).catch(() => null);
     const alreadyClinical = intent === 'medicine_question' || intent === 'symptom_or_diagnosis' || intent === 'feel_fine_question';

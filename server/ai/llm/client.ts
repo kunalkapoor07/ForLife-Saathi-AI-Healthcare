@@ -41,6 +41,14 @@ export async function demoLlm(services: Services, clinicId: string): Promise<Llm
   return workspace?.demo ? services.config.llm : null;
 }
 
+/**
+ * People can type private details into a public demo, and masking misses most
+ * of them. So typed questions and notes stay here unless this is switched on.
+ */
+export async function freeTextLlm(services: Services, clinicId: string): Promise<LlmConfig | null> {
+  return services.config.llm?.freeText ? demoLlm(services, clinicId) : null;
+}
+
 /** The request each provider expects. Pure, so tests can check it. */
 export function buildCall(config: LlmConfig, request: LlmRequest): Call {
   const base = config.baseUrl ?? BASE[config.provider];
