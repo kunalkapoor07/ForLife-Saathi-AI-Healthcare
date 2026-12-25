@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { ClinicTask, PatientDetail, PatientLinks, StaffRole, TransitionOption } from '../../../shared/types.ts';
-import { relDays, stamp } from '../lib/dates.ts';
-import { Link } from '../lib/router.tsx';
+import { longDate, relDays, stamp } from '../lib/dates.ts';
+import { Link, useSearch } from '../lib/router.tsx';
+import { call } from '../lib/http.ts';
+import { PatientSignupLink } from './PatientSignupLink.tsx';
 import { rememberPatientLink } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { copyText, ErrorNote, Leaf } from '../ui/common.tsx';
@@ -11,12 +13,15 @@ import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from 
 import { auditAction, auditText, HELP, LANG_EN, LIVES, MOVE, OUTCOME, STATE } from './words.ts';
 
 type Open = { kind: 'call' | 'message' | 'edit'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
+const sections = { plan:'Care plan', visits:'Visits', reports:'Lab reports', activity:'Activity', access:'Patient access' } as const;
 
 export function PatientPage({ id }: { id: string }) {
   const { api, tick, demo, role, say } = useClinic();
   const { data, error, reload } = useLoad(() => api.patient(id), [api, id, tick]);
   const [open, setOpen] = useState<Open | null>(null);
   const act = useAction();
+  const requested = new URLSearchParams(useSearch()).get('section') ?? 'plan';
+  const section = Object.hasOwn(sections,requested) ? requested : 'plan';
 
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <p role="status">Loading patient…</p>;
   const { patient } = data;
@@ -38,16 +43,13 @@ export function PatientPage({ id }: { id: string }) {
           <p className="mt-1 mb-0">{patient.age} years. Reads {LANG_EN[patient.language]}. {patient.about || `${LIVES[patient.livesWith]}.`}</p>
           <p className="m-0"><a href={`tel:${patient.phone}`}>{patient.phone}</a> <span className="text-soft">({patient.phoneVerified?'verified':'unverified'})</span></p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen min-h-11">New plan</Link>
-          <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>{!demo.persistent&&demoToken&&<Link to={`/p?showcase=1#t=${demoToken}`} className="btn min-h-11">Patient dashboard</Link>}
-        </div>
       </div>
+      <nav className="my-4 flex flex-wrap gap-2" aria-label="Patient record">{Object.entries(sections).map(([key,label])=><Link key={key} to={`/clinic/patients/${id}?section=${key}`} aria-current={section===key?'page':undefined} className={`btn ${section===key?'btn-pen':''}`}>{label}</Link>)}</nav>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="This page may be out of date" />}
       {act.error && <ErrorNote error={act.error} />}
 
-      <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
-        <div className="min-w-0">
+      {section==='plan'&&<div className="mt-5 grid items-start gap-5 lg:grid-cols-[1fr_340px]"><div className="min-w-0">
+          <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen mb-5">New plan</Link>
           {drafts.map((p) => (
             <p key={p.id} className="mt-0 flex flex-wrap items-center gap-3 rounded-lg bg-marigold-wash px-4 py-3">
               <span className="flex-1">A draft plan from {stamp(p.createdAt)} is waiting. The patient cannot see it.</span>
@@ -68,7 +70,11 @@ export function PatientPage({ id }: { id: string }) {
             </>
           )}
 
-          <h2 className="mt-8 mb-2 text-xl">Reports ({data.reports.length})</h2>
+        </div><ReachBox id={id} name={patient.name} hasTasks={openTasks.length > 0} {...(demoToken ? { token: demoToken } : {})}/></div>}
+      {section==='visits'&&<PatientVisits id={id}/>}
+      {section==='reports'&&<section>
+          <Link to={`/clinic/patients/${id}/report`} className="btn btn-pen">Add a report</Link>
+          <h2 className="mt-5 mb-2 text-xl">Lab reports ({data.reports.length})</h2>
           {data.reports.length === 0 && <p>No reports yet.</p>}
           <ul className="m-0 grid list-none gap-3 p-0">
             {data.reports.map((r) => (
@@ -80,10 +86,10 @@ export function PatientPage({ id }: { id: string }) {
               </li>
             ))}
           </ul>
-          <Timeline data={data} />
-        </div>
-        <aside className="grid gap-5">
-          <ReachBox id={id} name={patient.name} hasTasks={openTasks.length > 0} {...(demoToken ? { token: demoToken } : {})} />
+      </section>}
+      {section==='activity'&&<Timeline data={data}/>}
+      {section==='access'&&<div className="grid gap-5">
+          {demo.persistent ? <PatientAccess key={id} id={id}/> : demoToken&&<Link to={`/p?showcase=1#t=${demoToken}`} className="btn">Open patient demo</Link>}
           <section className="sheet p-4">
             <h2 className="mt-0 mb-2 text-lg">Consent</h2>
             {active.length === 0 && <p className="mt-0">Not shared with family. Only the patient can share, from their own link.</p>}
@@ -91,8 +97,7 @@ export function PatientPage({ id }: { id: string }) {
             {data.caregivers.filter((c) => c.revokedAt).map((c) => <p key={c.id} className="mt-0 text-soft">{c.name}: stopped {stamp(c.revokedAt!)}</p>)}
             <p className="mb-0">Voice questions: {data.consents.some((c) => c.purpose === 'voice' && c.granted && !c.revokedAt) ? 'agreed' : 'not agreed yet'}.</p>
           </section>
-        </aside>
-      </div>
+      </div>}
 
       {open?.kind === 'call' && <CallSheet task={asRef(open.task)} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={asRef(open.task)} onClose={() => setOpen(null)} />}
@@ -100,6 +105,35 @@ export function PatientPage({ id }: { id: string }) {
       {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );
+}
+
+function PatientVisits({id}:{id:string}) {
+  const { api, tick } = useClinic();
+  const load = useLoad(() => api.appointments(), [api,tick]);
+  const visits = load.data?.appointments.filter(item=>item.patientId===id) ?? [];
+  return <section><Link className="btn btn-pen" to={`/clinic/appointments?book=1&patient=${id}`}>Book appointment</Link>
+    <h2>Visits</h2>{load.error&&<ErrorNote error={load.error} onRetry={()=>void load.reload()}/>}
+    {load.loading&&!load.data&&<p role="status">Loading visits…</p>}
+    {load.data&&!visits.length&&<p>No visits recorded.</p>}
+    {visits.length>0&&<ul className="grid list-none gap-2 p-0">{visits.map(v=><li className="sheet p-3" key={v.id}><strong>{longDate(v.day)} · {v.slot} IST</strong><p className="m-0 capitalize">{v.purpose.replaceAll('_',' ')} · {v.status.replaceAll('_',' ')}</p></li>)}</ul>}
+    <Link className="btn" to={`/clinic/appointments?patient=${id}`}>Manage visits in Calendar</Link>
+  </section>;
+}
+
+function PatientAccess({id}:{id:string}) {
+  const {demo,role}=useClinic(), token=demo.sessions[role];
+  const path=`/api/clinic/operations/patients/${id}`;
+  const access=useLoad(()=>call<{status:'enrolled'|'invited'|'not_invited'}>('GET',`${path}/access`,token),[id,token]);
+  const invite=useAction();
+  const [issued,setIssued]=useState('');
+  return <section className="sheet p-4"><h2 className="mt-0">Patient access</h2>
+    {access.error&&<ErrorNote error={access.error} onRetry={()=>void access.reload()}/>}
+    {access.loading&&!access.data&&<p role="status">Checking enrollment…</p>}
+    {access.data&&<p className="m-0 font-semibold">{issued || access.data.status==='invited'?'Invitation pending':access.data.status==='enrolled'?'Account active':'No active invitation'}</p>}
+    {access.data&&access.data.status!=='enrolled'&&<button className="btn btn-pen mt-3" disabled={invite.busy} onClick={()=>void invite.run(async()=>{const result=await call<{invite:string}>('POST',`${path}/invite`,token,{});setIssued(result.invite);await access.reload();})}>Invite patient</button>}
+    {invite.error&&<ErrorNote error={invite.error}/>}
+    {issued&&<PatientSignupLink key={issued} token={issued}/>}
+  </section>;
 }
 
 function TaskRow({ task: t, today, role, onOpen, onAssign }: { task: ClinicTask; today: string; role: StaffRole; onOpen: (o: Open) => void; onAssign?: (a: StaffRole) => void }) {

@@ -21,6 +21,7 @@ test('shares a booked visit with a caregiver and shows it in the mobile timeline
   const { caregiver } = await consent.json();
   await rememberLang(page, caregiver.token, 'en');
   await page.goto(caregiver.link);
+  await page.getByRole('button', { name: 'My care', exact: true }).click();
   await page.getByRole('button', { name: 'My care timeline', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My care timeline' })).toBeVisible();
   await page.getByRole('button', { name: /Clinic appointment/ }).click();

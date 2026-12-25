@@ -18,7 +18,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const { api, home, t, reload, lang } = ctx;
   const [name, setName] = useState('');
   const [relation, setRelation] = useState<(typeof RELATIONS)[number]>('daughter');
-  const [canAct, setCanAct] = useState(true);
+  const [canAct, setCanAct] = useState(false);
   const [scheduleAccess, setScheduleAccess] = useState(false);
   const [fresh, setFresh] = useState<{ id: string; name: string; url: string } | null>(null);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);

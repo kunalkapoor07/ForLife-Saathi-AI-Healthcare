@@ -44,6 +44,7 @@ test('one task goes from the doctor’s note to confirmed', async ({ page, brows
 
   // Coordinator: the request is on the list with its reason, and gets arranged.
   await page.goto('/clinic');
+  await page.getByText('Demo controls', {exact:true}).click();
   await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
   const row = page.getByTestId('work-row').filter({ hasText: patient.name }).filter({ hasText: title.en });
   await expect(row).toContainText('Needs help to travel.');

@@ -3,6 +3,7 @@ import type { PatientTask } from '../../../shared/types.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { ListenButton, PageLeaf, PatientError } from './parts.tsx';
+import { RecordReminder, useReminderSchedule } from './PatientReminders.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
@@ -14,14 +15,15 @@ export function speakable(task: PatientTask, prepareLabel: string) {
   return [task.title, task.what, task.why, task.dueText, ...(task.prepare.length ? [prepareLabel, ...task.prepare] : [])].filter(Boolean).map(end).join(' ');
 }
 
-export function Home({ ctx, notice, setNotice, open, compact = false }: { compact?: boolean; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
+export function Home({ ctx, notice, setNotice, open, compact = false, initialTaskId }: { compact?: boolean; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void; initialTaskId?: string | undefined }) {
   const { home, t, lang, api, reload } = ctx;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialTaskId ?? null);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [preset, setPreset] = useState<'not_clear' | null>(null);
   const act = useAction();
   const noticeRef = useRef<HTMLDivElement>(null);
   const caregiver = home.role === 'caregiver';
+  const reminderSchedule = useReminderSchedule(ctx);
 
   const todo = home.tasks.filter(isOpen).sort(byDate);
   const waiting = home.tasks.filter((x) => x.step === 'help_coming' || x.step === 'waiting_for_clinic').sort(byDate);
@@ -69,10 +71,11 @@ export function Home({ ctx, notice, setNotice, open, compact = false }: { compac
       {task ? (
         <>
           <PageLeaf strip={t(task.overdue ? 'nextLate' : 'next')} late={task.overdue} dueOn={task.dueOn} lang={lang} dueText={task.dueText} more={rest.length > 0}>
-            <h2 id="leaf-title" className="mt-4 mb-2 text-[1.6rem]">{task.title}</h2>
+            <h2 id="leaf-title" className="mt-4 mb-2 text-[1.6rem]"><span id={`patient-record-${task.id}`} tabIndex={-1}>{task.title}</span></h2>
             {task.state === 'arranged' && <p className="mt-0 mb-2"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
             {task.doctorTitle && <p className="mt-0">{t('doctorWrote')}: {task.doctorTitle}</p>}
             <p className="mt-0 mb-4">{task.what}</p>
+            <RecordReminder ctx={ctx} id={task.id} jobs={reminderSchedule.data?.jobs??[]}/>
             <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly />
             <Fact label={t('why')}>{task.why}</Fact>
             {task.prepare.length > 0 && (
@@ -179,7 +182,7 @@ function Row({ icon, onClick, count, children }: { icon: IconName; onClick: () =
 function StatusRow({ task, t, busy, onUndo }: { task: PatientTask; t: PatientCtx['t']; busy: boolean; onUndo: () => void }) {
   const done = task.step === 'done';
   return (
-    <li className="rounded-xl border-2 border-line bg-white p-4">
+    <li id={`patient-record-${task.id}`} tabIndex={-1} className="rounded-xl border-2 border-line bg-white p-4">
       <p className="m-0 font-bold">{task.title}</p>
       <p className={`mt-1 mb-0 flex items-start gap-2 ${done ? 'text-leaf' : ''}`}>{done && <Icon name="check" size="1.4em" />}{t(`state_${task.state}`)}</p>
       {task.allowed.includes('undo') && <button className="btn mt-3 min-h-14 px-5" disabled={busy} onClick={onUndo}>{t('undo')}</button>}
@@ -261,22 +264,13 @@ export function PatientTools({ ctx }: { ctx: PatientCtx }) {
   const [day, setDay] = useState('');
   const [time, setTime] = useState('09:00');
   const tasks = [...home.tasks].sort((a, b) => (a.dueOn || '9999').localeCompare(b.dueOn || '9999'));
-  const status = (t: (typeof tasks)[number]) => t.overdue ? c.overdue : t.step === 'to_do' ? c.pending : t.step === 'arranged' ? c.arranged : c.followup;
   const task = tasks.find((x) => x.id === taskId);
   const locale = lang === 'hi' ? 'hi-IN' : lang === 'kn' ? 'kn-IN' : 'en-IN';
   return <section className="mt-6 mb-8 rounded-2xl border-2 border-line bg-white p-4">
     <h2 className="mt-0 text-[1.35rem]">{c.title}</h2>
-    <p>{c.subtitle}</p>
     <details className="my-4 rounded-xl bg-wash p-3">
-      <summary className="cursor-pointer font-bold text-[1.15rem]">{c.schedule}</summary>
-      {tasks.length === 0 ? <p>{c.noTasks}</p> : <ol className="mt-3 space-y-2">
-        {tasks.map((t) => <li key={t.id} className="rounded-lg border border-line bg-white p-3">
-          <strong>{t.title}</strong>
-          <p className="mt-1 mb-0">{c.due}: {t.dueText}</p>
-          <p className="mt-1 mb-0 text-soft">{status(t)}</p>
-        </li>)}
-      </ol>}
-      <p>{c.reports}: {home.reports.length}</p>
+      <summary className="cursor-pointer font-bold text-[1.15rem]">{c.remind}</summary>
+      {tasks.length === 0 && <p>{c.noTasks}</p>}
       {tasks.length > 0 && <form className="mt-4 grid gap-3" onSubmit={(event) => {
         event.preventDefault();
         if (task) calendarReminder(c.task, c.description, day, time);

@@ -125,7 +125,7 @@ test('speech is asked about first and read back before it is sent', async ({ pag
 });
 
 test('sharing with family takes one form, stopping takes two taps and kills the link', async ({ page, context }) => {
-  await openPatient(page);
+  const { patient } = await openPatient(page);
   await page.getByRole('button', { name: en('familyTitle') }).click();
   const stop = page.getByRole('button', { name: en('familyStop') });
   while (await stop.count()) { // seeded sharing, if any
@@ -139,7 +139,7 @@ test('sharing with family takes one form, stopping takes two taps and kills the 
   const family = await context.newPage();
   await rememberLang(family, new URL(href!).hash.slice(3), 'en');
   await family.goto(href!);
-  await expect(family.getByText(en('careCanAct'))).toBeVisible();
+  await expect(family.getByText(en('careViewOnly', { name: patient.name }))).toBeVisible();
   await expect(family.getByRole('button', { name: en('iHaveDone') })).toHaveCount(0);
   await stop.click();
   await page.getByRole('button', { name: en('familyStopYes') }).click();
@@ -175,6 +175,7 @@ test('the emergency line is on every patient screen, also with questions switche
   await page.reload();
   await page.getByRole('button', { name: en('askSaathi') }).click();
   await expect(line).toBeInViewport();
+  await page.getByText('About answers and privacy',{exact:true}).click();
   await expect(page.getByText(en('trialNote'))).toBeVisible();
   await page.goto('about:blank');
   await page.goto(`/p/print#t=${patient.patientToken}`);

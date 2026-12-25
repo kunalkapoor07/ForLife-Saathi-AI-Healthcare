@@ -33,9 +33,24 @@ export function Numbers() {
 
   return (
     <>
-      <div className="clinic-page-heading"><div><h1>Reports</h1><p>Care outcomes and follow-up activity for this clinic.</p></div><span className="clinic-report-period"><Icon name="calendar" size={18} /> {longDate(m.window.from)} to {longDate(m.window.to)}</span></div>
+      <div className="clinic-page-heading"><div><h1>Analytics</h1><p>Care outcomes and follow-up activity for this clinic.</p></div><span className="clinic-report-period"><Icon name="calendar" size={18} /> {longDate(m.window.from)} to {longDate(m.window.to)}</span></div>
       {!demo.persistent && <p className="text-soft">Demo data from fictional patients.</p>}
       <RangePicker key={`${m.window.from}/${m.window.to}`} range={m.window} today={me.today} loading={loading} onApply={setRange} />
+          <button className="btn" onClick={() => {
+            const rows = [
+              ['metric', 'value'], ['window_from', m.window.from], ['window_to', m.window.to],
+              ['due_tasks', due], ['confirmed_tasks', confirmed], ['known_outcomes', m.knownOutcome.num],
+              ['questions', m.questions.total], ['no_handoff', directQuestions], ['clinic_follow_up', m.questions.handedOff], ['urgent_flags', m.questions.urgent],
+              ['appointments_completed', operations.appointments.completed], ['appointments_cancelled', operations.appointments.cancelled], ['appointments_no_show', operations.appointments.noShow],
+              ['reminder_attempts', operations.reminders.attempts], ['reminder_responses', operations.reminders.responses], ['reminder_escalations', operations.reminders.escalated],
+              ['engaged_patients', operations.engagement.patients], ['engagement_actions', operations.engagement.actions], ['caregiver_actions', operations.engagement.caregiverActions],
+              ...operations.completion.flatMap(row => [[`due_${row.date}`, row.due], [`confirmed_${row.date}`, row.confirmed]]),
+            ];
+            const blob = new Blob([rows.map((row) => row.join(',')).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv'; a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}>Export aggregate CSV</button>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="These numbers may be out of date" />}
 
       <OperationalPanels operations={operations} />
@@ -72,21 +87,7 @@ export function Numbers() {
       <section aria-labelledby="ask-routing-title" className="sheet mt-8 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div><h2 id="ask-routing-title" className="mt-0 mb-1 text-xl">Ask Saathi · answer routing</h2><p className="mt-0 text-soft">Question routing for the selected reporting period.</p></div>
-          <button className="btn" onClick={() => {
-            const rows = [
-              ['metric', 'value'], ['window_from', m.window.from], ['window_to', m.window.to],
-              ['due_tasks', due], ['confirmed_tasks', confirmed], ['known_outcomes', m.knownOutcome.num],
-              ['questions', m.questions.total], ['no_handoff', directQuestions], ['clinic_follow_up', m.questions.handedOff], ['urgent_flags', m.questions.urgent],
-              ['appointments_completed', operations.appointments.completed], ['appointments_cancelled', operations.appointments.cancelled], ['appointments_no_show', operations.appointments.noShow],
-              ['reminder_attempts', operations.reminders.attempts], ['reminder_responses', operations.reminders.responses], ['reminder_escalations', operations.reminders.escalated],
-              ['engaged_patients', operations.engagement.patients], ['engagement_actions', operations.engagement.actions], ['caregiver_actions', operations.engagement.caregiverActions],
-              ...operations.completion.flatMap(row => [[`due_${row.date}`, row.due], [`confirmed_${row.date}`, row.confirmed]]),
-            ];
-            const blob = new Blob([rows.map((row) => row.join(',')).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv'; a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }}>Export aggregate CSV</button>
+
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[['Questions', m.questions.total], ['No handoff', directQuestions], ['Clinic follow-up', m.questions.handedOff], ['Urgent flags', m.questions.urgent]].map(([label, value]) =>

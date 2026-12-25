@@ -99,7 +99,8 @@ export function ReportPage({ id }: { id: string }) {
   return (
     <>
       <Link to={`/clinic/patients/${id}`} className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />{patient.name}</Link>
-      <h1 className="mt-1 mb-2 text-3xl">{draft ? 'Check the explanation' : `Add a report for ${patient.name}`}</h1>
+      <h1 className="mt-1 mb-2 text-3xl">{draft ? 'Review lab report' : `Add a report for ${patient.name}`}</h1>
+      <nav aria-label="Report workflow" className="my-3 text-soft"><strong>{draft?'2. Check values and explanation':'1. Add file or paste text'}</strong>{draft&&role==='doctor'?' · 3. Approve and release':''}</nav>
 
       {!draft && (
         <>
@@ -130,10 +131,10 @@ export function ReportPage({ id }: { id: string }) {
                 <button className={`btn min-h-12 px-5 ${on ? '' : 'btn-pen'}`} disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(true)}>Write the explanation by hand</button>
               </div>
             </div>
-            <section>
-              <h2 className="mt-0 mb-2 text-lg">Use a sample report</h2>
+            <details className="sheet self-start p-3">
+              <summary className="mb-2 cursor-pointer font-semibold">Use a sample report</summary>
               <div className="grid gap-2">{SAMPLE_REPORTS.map((s) => <button key={s.id} className="btn justify-start text-left" disabled={!!importProgress || act.busy} onClick={() => { setText(s.text); setKind(s.kind); setImportStatus(''); }}>{s.label}</button>)}</div>
-            </section>
+            </details>
           </div>
         </>
       )}

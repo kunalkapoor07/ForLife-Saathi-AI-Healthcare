@@ -4,7 +4,7 @@ import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from
 
 async function expectTwoColumns(page: Page) {
   const cards = page.locator('.patient-action');
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
   const positions = await cards.evaluateAll(elements => elements.map(element => {
     const { left, right, top, bottom } = element.getBoundingClientRect();
@@ -30,7 +30,7 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await rememberLang(page, patient.patientToken, 'en');
   await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
   await expect(page.locator('.patient-action')).toHaveText([
-    'My care plan', 'My appointments', 'My reminders', 'Ask Saathi', 'Your reports', 'Call clinic',
+    'My care plan', 'My appointments', 'Your reports', 'Clinic help',
   ]);
 
   for (const width of [1280, 390, 320]) {
@@ -50,7 +50,7 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await expect(page.getByRole('main')).toBeFocused();
   await page.getByRole('button', { name: ui('en', 'back'), exact: true }).click();
   await expect(page.getByRole('main')).toBeFocused();
-  await expect(page.locator('.patient-action')).toHaveCount(6);
+  await expect(page.locator('.patient-action')).toHaveCount(4);
 
   await page.getByRole('button', { name: `A++ ${ui('en', 'textSizeLargest')}` }).click();
   await expect(page.locator('html')).toHaveAttribute('data-size', 'xlarge');

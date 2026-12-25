@@ -53,6 +53,12 @@ async function requireAvailable(
     doctorId ? 'This doctor already has an appointment at that time.' : 'The unassigned schedule already has an appointment at that time.');
 }
 
+function pendingCallbacks(db: Db, clinicId: string) {
+  return many(db, `select r.id,r.patient_id,p.name,p.phone,r.created_at,r.reason from callback_requests r
+    join patients p on p.id=r.patient_id and p.clinic_id=r.clinic_id
+    where r.clinic_id=$1 and r.resolved_at is null order by r.created_at,r.id`, [clinicId]);
+}
+
 export function workspaceRoutes({pool,config}:Services) {
   const app = new Hono<AppEnv>();
   app.use('*',async(c,next)=>{
@@ -303,6 +309,15 @@ export function operationsRoutes({pool}:Services) {
     });
     return c.json({ok:true});
   });
+  app.get('/patients/:id/access', async c => {
+    const s = staffOf(c.get('session'));
+    const access = await one<{ enrolled: boolean; invited: boolean }>(pool, `select
+      exists (select 1 from accounts a where a.patient_id=p.id and a.clinic_id=p.clinic_id and a.disabled_at is null) as enrolled,
+      exists (select 1 from account_invites i where i.patient_id=p.id and i.clinic_id=p.clinic_id and i.used_at is null and i.expires_at>now()) as invited
+      from patients p where p.id=$1 and p.clinic_id=$2 and not p.archived`, [idParam(c),s.clinicId]);
+    if (!access) throw notFound('Patient');
+    return c.json({status:access.enrolled?'enrolled':access.invited?'invited':'not_invited'});
+  });
   app.post('/patients/:id/invite',async c=>{
     const s=staffOf(c.get('session')),id=idParam(c);
     await readBody(c,z.strictObject({}));
@@ -336,6 +351,10 @@ export function operationsRoutes({pool}:Services) {
     await pool.query('update sessions set revoked_at=now() where id=$1 and revoked_at is null',[s.sessionId]);
     return c.json({ok:true});
   });
+  app.get('/callbacks', async c => {
+    const s = staffOf(c.get('session'));
+    return c.json({ callbacks: await pendingCallbacks(pool, s.clinicId) });
+  });
   app.get('/reminders',async c=>{
     const s=staffOf(c.get('session'));
     const data=await withTx(pool,async tx=>{
@@ -347,9 +366,7 @@ export function operationsRoutes({pool}:Services) {
         left join tasks t on t.id=j.task_id and t.clinic_id=j.clinic_id
         left join appointments a on a.id=j.appointment_id and a.reminder_revision=j.appointment_revision
         where j.clinic_id=$1 order by j.scheduled_on,j.id`,[s.clinicId]);
-      const callbacks=await many(tx,`select r.id,r.patient_id,p.name,r.created_at,r.reason from callback_requests r
-        join patients p on p.id=r.patient_id and p.clinic_id=r.clinic_id
-        where r.clinic_id=$1 and r.resolved_at is null order by r.created_at`,[s.clinicId]);
+      const callbacks=await pendingCallbacks(tx, s.clinicId);
       const history=await many(tx,'select a.job_id,a.attempt,a.at,a.outcome,a.classification,a.status from reminder_attempts a join reminder_jobs j on j.id=a.job_id where j.clinic_id=$1 order by a.at desc limit 500',[s.clinicId]);
       return {jobs,callbacks,history};
     });
@@ -408,7 +425,7 @@ export function patientOperationsRoutes({pool}:Services) {
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
       await schedule(tx,s.clinicId,s.today,s.now);
       const jobs=await many(tx,`select j.id,j.scheduled_on::text,j.next_attempt_on::text,j.status,j.attempts,j.outcome,
-        t.template_key,t.custom_title,j.appointment_id,a.day::text as appointment_day,to_char(a.slot,'HH24:MI') as appointment_slot,p.reminder_window
+        t.template_key,t.custom_title,j.task_id,j.appointment_id,a.day::text as appointment_day,to_char(a.slot,'HH24:MI') as appointment_slot,p.reminder_window
         from reminder_jobs j join patients p on p.id=j.patient_id and p.clinic_id=j.clinic_id
         left join tasks t on t.id=j.task_id and t.clinic_id=j.clinic_id
         left join appointments a on a.id=j.appointment_id and a.reminder_revision=j.appointment_revision

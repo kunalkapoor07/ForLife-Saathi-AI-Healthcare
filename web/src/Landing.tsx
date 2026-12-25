@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from './lib/router.tsx';
 import { Wordmark } from './ui/common.tsx';
-import { Icon, type IconName } from './ui/icons.tsx';
+import { Icon } from './ui/icons.tsx';
 import { ShowcaseLauncher } from './ui/ShowcaseLauncher.tsx';
 import './saathi-marketing.css';
 
@@ -20,12 +20,6 @@ export function MarketingHeader({ demo = false }: { demo?: boolean }) {
     </header>
   );
 }
-
-const features: { icon: IconName; title: string; detail: string }[] = [
-  { icon: 'file', title: 'Doctor-approved plans', detail: 'Review tasks from consultation notes before sharing them with patients.' },
-  { icon: 'bell', title: 'Follow-up in one place', detail: 'See overdue tasks, help requests and upcoming visits in the clinic workspace.' },
-  { icon: 'mic', title: 'Ask Saathi', detail: 'Patients can ask about their care plan by voice or text and see what the answer draws on.' },
-];
 
 export function Landing() {
   useEffect(() => { document.title = 'ForLife Saathi | Care made simpler'; }, []);
@@ -50,23 +44,12 @@ export function Landing() {
           </figure>
         </section>
 
-        <section className="sm-feature-grid" aria-label="Saathi features">
-          {features.map(({ icon, title, detail }) => (
-            <article className="sm-feature" key={title}>
-              <span className="sm-feature-icon"><Icon name={icon} size={22} /></span>
-              <h2>{title}</h2>
-              <p>{detail}</p>
-            </article>
-          ))}
-        </section>
-
         <section className="sm-workspaces" aria-labelledby="workspace-title">
           <div className="sm-section-heading">
             <div>
               <h2 id="workspace-title">One care plan, two views.</h2>
               <p>See what each side needs for the next step in care.</p>
             </div>
-            <Link to="/demo" className="sm-button">Take the 90-second tour <Icon name="next" /></Link>
           </div>
           <div className="sm-workspace-grid">
             <article className="sm-workspace">

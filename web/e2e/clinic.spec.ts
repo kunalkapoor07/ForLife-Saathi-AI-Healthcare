@@ -65,6 +65,7 @@ test('a report is hidden until the doctor releases it', async ({ page }) => {
   if ((await sw.getAttribute('aria-checked')) === 'false') await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await page.goto(`/clinic/patients/${p.id}/report`);
+  await page.getByText('Use a sample report',{exact:true}).click();
   await page.getByRole('button', { name: 'Kidney function' }).click();
   await page.getByRole('button', { name: 'Read values and draft' }).click();
   await expect(page.getByRole('row', { name: /Urea/ })).toContainText('Above range');
@@ -84,9 +85,10 @@ test('a report is hidden until the doctor releases it', async ({ page }) => {
 test('moving the demo clock makes tasks late and fills the numbers', async ({ page }) => {
   await startDemo(page);
   await page.goto('/clinic');
+  await page.getByText('Demo controls', {exact:true}).click();
   await page.getByRole('button', { name: '+7 days' }).click();
   await expect(page.getByText(/Demo clock is now/)).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Late \(/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Reports' }).click();
+  await page.getByRole('link', { name: 'Analytics', exact:true }).click();
   await expect(page.getByText('Known outcome', { exact: true })).toBeVisible();
 });

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { UiKey } from '../../../shared/i18n.ts';
 import type { AskEvidence, AskKnowledgeTopic, AskResult, PatientTask } from '../../../shared/types.ts';
 import type { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
@@ -21,7 +20,6 @@ const RECORD_PROMPTS = {
   kn: { care: 'ವೈದ್ಯರು ಅನುಮೋದಿಸಿದ ಆರೈಕೆ ಯೋಜನೆ', reports: 'ವೈದ್ಯರು ಹಂಚಿಕೊಂಡ ವರದಿ', appointments: 'ನಿಗದಿತ ಭೇಟಿ', next: 'ನನ್ನ ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ?', report: 'ನನ್ನ ವರದಿಯನ್ನು ಓದಿ', history: 'ಇತ್ತೀಚಿನ ಉತ್ತರಗಳು ಈ ತೆರೆದ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತವೆ. ಅಳಿಸಲು “ಹೊಸ ಸಂಭಾಷಣೆ ಆರಂಭಿಸಿ” ಆಯ್ಕೆಮಾಡಿ.' },
 } as const;
 
-const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare', 'q_why', 'q_transport', 'q_report'];
 type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string };
 type Turn = { question: Question; result: AskResult };
 type Destination = Exclude<AskEvidence['kind'], 'health_reference'>;
@@ -45,7 +43,7 @@ const isSelfHarm = (r: AskResult) => r.intent === 'self_harm' || r.answer.includ
 const playLocally = (r: AskResult) => !r.evidence?.every((source) => source.kind === 'health_reference');
 
 export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
-  ctx: PatientCtx; focusTask?: PatientTask; onSent: (n: Notice) => void; onOpenRecord?: (destination: Destination) => void;
+  ctx: PatientCtx; focusTask?: PatientTask; onSent: (n: Notice) => void; onOpenRecord?: (destination: Destination, recordId?: string) => void;
 }) {
   const { api, t, lang, home, reload } = ctx;
   const scope = `${home.role}:${ctx.token}`;
@@ -146,7 +144,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         }
         const label = <><span>{source.kind === 'care' ? t('askFromPlan') : recordCopy[source.kind]}</span>{source.label ? ` · ${source.label}` : ''}</>;
         return <li key={source.recordId ?? source.kind}><strong>{healthCopy.source}{' '}</strong>{onOpenRecord ?
-          <button className="min-h-11 text-left text-pen underline" onClick={() => onOpenRecord(source.kind)}>{label}</button> : label}</li>;
+          <button className="min-h-11 text-left text-pen underline" onClick={() => onOpenRecord(source.kind, source.recordId)}>{label}</button> : label}</li>;
       })}
     </ul>;
   };
@@ -163,12 +161,18 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
     return <><h1 className="mt-5 text-[1.5rem]">{t('askTitle')}</h1><p className="text-[1.15rem]">{t('askOff')}</p></>;
   }
   const micMessage = !mic.supported ? 'askNoMic' : mic.state === 'failed' ? 'askMicFailed' : mic.state === 'blocked' ? 'askMicBlocked' : null;
+  const shortcuts = [
+    ...(home.tasks.length ? [t('q_task_list')] : []),
+    ...(home.role === 'patient' || home.viewer?.scheduleAccess ? [recordCopy.next] : []),
+    ...(home.role === 'patient' && home.reports.length ? [recordCopy.report] : []),
+    t('q_transport'),
+  ].slice(0,3);
 
   return (
     <>
       <h1 className="mt-5 mb-1 text-[1.5rem]">{t('askTitle')} <span className="tag align-middle text-[1rem]" data-tone="late">{t('trial')}</span></h1>
       <p className="mt-0 mb-3">{t('askSub')}</p>
-      <p className="mt-0 mb-5 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('trialNote')}</p>
+      <details className="mb-4"><summary className="min-h-11 cursor-pointer py-2 text-pen">{({en:'About answers and privacy',hi:'जवाब और गोपनीयता',kn:'ಉತ್ತರಗಳು ಮತ್ತು ಗೌಪ್ಯತೆ'})[lang]}</summary><p className="m-0">{t('trialNote')}</p></details>
 
       <div aria-live="polite">
         {busy && <p className="rounded-xl bg-wash p-4 font-semibold">{t('askThinking')}…</p>}
@@ -229,7 +233,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         <>
           {mic.supported && (
             <button
-              className={`btn btn-xl min-h-[104px] w-full text-[1.3rem] ${mic.state === 'listening' ? 'btn-help listening' : 'btn-pen'}`}
+              className={`btn btn-xl w-full text-[1.2rem] ${mic.state === 'listening' ? 'btn-help listening' : 'btn-pen'}`}
               disabled={busy}
               onClick={() => (mic.state === 'listening' ? mic.stop() : voiceOk ? mic.start() : setVoiceNotice(true))}
             >
@@ -247,11 +251,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
 
           <h2 className="mt-8 mb-3 text-[1.1rem]">{t('askReady')}</h2>
           <div className="grid gap-3">
-            {READY.map((k) => <button key={k} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(t(k), 'text')}>{t(k)}</button>)}
-            {(home.role === 'patient' || home.viewer?.scheduleAccess) &&
-              <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.next, 'text')}>{recordCopy.next}</button>
-            }
-            {home.role === 'patient' && <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.report, 'text')}>{recordCopy.report}</button>}
+            {shortcuts.map(question => <button key={question} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(question, 'text')}>{question}</button>)}
           </div>
           <h2 className="mt-8 mb-3 text-[1.1rem]">{healthCopy.title}</h2>
           <div className="grid gap-3">{healthCopy.questions.map((q) => <button key={q} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(q, 'text')}>{q}</button>)}</div>

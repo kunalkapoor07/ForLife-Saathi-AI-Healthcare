@@ -11,9 +11,15 @@ test('clinic staff can take an urgent alert to the mobile worklist and filter it
     data: { text: 'I have severe chest pain and cannot breathe', lang: 'en' },
   });
   expect(question.ok()).toBeTruthy();
+  const callback = await page.request.post('/api/p/operations/callback', {
+    headers: { Authorization: `Bearer ${patient.patientToken}` }, data: {},
+  });
+  expect(callback.ok()).toBeTruthy();
 
-  await page.goto('/clinic/notifications');
-  await page.getByRole('link', { name: 'Open urgent queue' }).click();
+  await page.goto('/clinic');
+  await page.getByRole('link', { name: 'Follow-up alerts' }).click();
+  await expect(page.getByRole('combobox', { name: 'Filter' })).toHaveValue('attention');
+  await page.getByRole('button', { name: 'View urgent' }).click();
   await expect(page.getByRole('combobox', { name: 'Filter' })).toHaveValue('urgent');
   await expect(page.getByTestId('work-row')).toHaveCount(1);
   await expect(page.getByTestId('work-row')).toContainText(patient.name);
@@ -23,10 +29,14 @@ test('clinic staff can take an urgent alert to the mobile worklist and filter it
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(search).toHaveValue('');
   await expect(page.getByTestId('work-row').first()).toContainText(patient.name);
+  await page.getByRole('combobox', { name: 'Filter' }).selectOption('callbacks');
+  await expect(page.getByRole('heading', { name: 'Callbacks (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark handled' }).click();
+  await expect(page.getByRole('heading', { name: 'Callbacks (1)' })).toHaveCount(0);
   await expectNoOverflow(page);
 
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+  await page.getByRole('link', { name: 'Calendar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Agenda', exact: true })).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button', { name: 'Book appointment', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Book appointment' })).toBeVisible();
   await expectNoOverflow(page);

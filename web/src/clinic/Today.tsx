@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {call} from '../lib/http.ts';
 import type { ContactOutcome, NextAction, StaffRole, TaskState, WorklistItem } from '../../../shared/types.ts';
 import { longDate, relDays, stamp, weekday } from '../lib/dates.ts';
-import { go, Link } from '../lib/router.tsx';
+import { go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, Leaf, Sheet } from '../ui/common.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -31,7 +31,8 @@ const NEXT: Record<NextAction, string> = {
   set_date: 'Set a date',
 };
 const DOCTOR_ONLY: NextAction[] = ['review', 'approve_plan', 'set_date'];
-type FollowUpFilter = 'all' | 'assistance' | Group;
+type FollowUpFilter = 'all' | 'attention' | 'callbacks' | Group;
+type Callback = { id: string; patient_id: string; name: string; phone: string; created_at: string };
 
 function Metric({ icon, label, value, detail }: { icon: IconName; label: string; value: number | string; detail: string }) {
   return <><span className="clinic-metric-icon"><Icon name={icon} size={21} /></span><span className="clinic-metric-label">{label}</span><strong className="clinic-metric-value">{value}</strong><span className="clinic-metric-detail">{detail}</span></>;
@@ -39,15 +40,16 @@ function Metric({ icon, label, value, detail }: { icon: IconName; label: string;
 
 const ref = (i: WorklistItem): TaskRef => ({ taskId: i.taskId ?? '', title: i.title, patientName: i.patientName, phone: i.phone, language: i.language, ...(i.familyContact ? { familyContact: i.familyContact } : {}) });
 
-export function Today() {
+export function Today({ inbox = false }: { inbox?: boolean }) {
   const { api, tick, role, say, demo } = useClinic();
   const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick]);
   const [open, setOpen] = useState<Open | null>(null);
   const people=useLoad(()=>api.patients(),[api,tick]);
   const appointments=useLoad(()=>api.appointments(),[api,tick]);
-  const reminder=useLoad(()=>call<{jobs:{status:string}[];callbacks:unknown[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick]);
+  const callbacks = useLoad(() => call<{ callbacks: Callback[] }>('GET','/api/clinic/operations/callbacks',demo.sessions[role]), [demo,role,tick]);
 
-  const linkedFilter = new URLSearchParams(window.location.search).get('followup') === 'urgent' ? 'urgent' : 'all';
+  const requested = new URLSearchParams(useSearch()).get('followup');
+  const linkedFilter: FollowUpFilter = requested === 'urgent' || requested === 'callbacks' || requested === 'attention' ? requested : inbox ? 'attention' : 'all';
   const [filter, setFilter] = useState<FollowUpFilter>(linkedFilter);
   const [whose, setWhose] = useState<'all' | StaffRole>('all');
   const [search, setSearch] = useState('');
@@ -60,12 +62,12 @@ export function Today() {
   const searchWords = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const items = data.items.filter((item) => {
     const group = groupOf(item);
-    const matchesFilter = filter === 'all' || group === filter || (filter === 'assistance' && (group === 'urgent' || group === 'help'));
+    const matchesFilter = filter === 'all' || group === filter || (filter === 'attention' && ['urgent', 'help', 'doctor'].includes(group));
     const searchable = `${item.patientName} ${item.title}`.toLocaleLowerCase();
     return matchesFilter && (whose === 'all' || item.assignee === whose) && searchWords.every((word) => searchable.includes(word));
   });
   const urgent = data.items.filter((item) => groupOf(item) === 'urgent').length;
-  const assistance = urgent + data.items.filter((item) => groupOf(item) === 'help').length;
+  const callbackRows = ['all', 'attention', 'callbacks'].includes(filter) ? (callbacks.data?.callbacks ?? []).filter(row => searchWords.every(word => row.name.toLocaleLowerCase().includes(word))) : [];
   const isFiltered = filter !== 'all' || whose !== 'all' || searchWords.length > 0;
   const clearFilters = () => { setFilter('all'); setWhose('all'); setSearch(''); };
   const showUrgent = () => { clearFilters(); setFilter('urgent'); document.getElementById('clinic-followups')?.focus(); };
@@ -100,31 +102,25 @@ export function Today() {
       <div className="clinic-page-heading">
         <div>
           <p className="clinic-page-date"><Icon name="calendar" size={17} />{weekday(data.today)}, {longDate(data.today)}</p>
-          <h1>Overview</h1><p>Review the clinic’s follow-ups and appointments.</p>
+          <h1>Today</h1>
         </div>
         <div className="flex flex-wrap gap-2"><Link to="/clinic/appointments?book=1" className="btn"><Icon name="calendar"/> Book appointment</Link><Link to="/clinic/patients?add=1" className="btn btn-pen"><Icon name="plus"/> Add patient</Link></div>
       </div>
-      <div className="clinic-metrics">
-        <Link to="/clinic/patients" className="clinic-stat clinic-metric"><Metric icon="people" label="Total patients" value={people.data?.length ?? '—'} detail="Open patient directory" /></Link>
-        <Link to="/clinic/appointments" className="clinic-stat clinic-metric"><Metric icon="calendar" label="Appointments today" value={appointments.data ? appointments.data.appointments.filter((a) => a.day === data.today && a.status === 'booked').length : '—'} detail="Open appointment schedule" /></Link>
-        <div className="clinic-stat clinic-metric"><Metric icon="list" label="Pending follow-ups" value={data.items.length} detail={`${data.counts.overdue} overdue`} /></div>
-        <button className="clinic-stat clinic-metric" aria-pressed={filter === 'assistance'} onClick={() => setFilter(filter === 'assistance' ? 'all' : 'assistance')}><Metric icon="help" label="Needs assistance" value={assistance} detail={`${urgent} urgent`} /></button>
-      </div>
       {urgent > 0 && <section className="clinic-banner clinic-urgent"><Icon name="alert" size={23} /><div><h2>{urgent} urgent {urgent === 1 ? 'follow-up' : 'follow-ups'}</h2><p>Review these first.</p></div><button className="btn btn-urgent" onClick={showUrgent}>View urgent</button></section>}
-      <section className="sheet clinic-banner"><span className="clinic-metric-icon"><Icon name="phone" size={20} /></span><div><h2>Simulated reminder activity</h2><p>{reminder.data ? `${reminder.data.jobs.filter((job) => job.status === 'ready').length} ready · ${reminder.data.jobs.filter((job) => job.status === 'answered').length} answered · ${reminder.data.callbacks.length} callbacks` : reminder.error ? 'Activity unavailable' : 'Loading reminder activity…'}</p></div><Link to="/clinic/reminders" className="btn">Open reminders <Icon name="next" size={17} /></Link></section>
       <section className="sheet clinic-queue-tools" aria-labelledby="clinic-followups">
         <div><h2 id="clinic-followups" tabIndex={-1}>Follow-ups</h2><p>Sorted by clinical priority.</p></div>
         <div className="clinic-filter-form">
           <label className="clinic-search"><span>Search follow-ups</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient name or task" onChange={(event) => setSearch(event.target.value)} /></span></label>
-          <label>Filter<select className="field" value={filter} onChange={(event) => setFilter(event.target.value as FollowUpFilter)}><option value="all">All priorities</option><option value="assistance">All assistance</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.id === 'late' ? 'Overdue' : group.title}</option>)}</select></label>
-          <label>Show<select className="field" value={whose} onChange={(event) => setWhose(event.target.value as 'all' | StaffRole)}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option></select></label>
+          <label>Filter<select className="field" value={filter} onChange={(event) => setFilter(event.target.value as FollowUpFilter)}><option value="all">All follow-ups</option><option value="attention">Needs attention</option><option value="callbacks">Callbacks</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.id === 'late' ? 'Overdue' : group.title}</option>)}</select></label>
+          <label>Assigned to<select className="field" disabled={filter === 'callbacks'} value={whose} onChange={(event) => setWhose(event.target.value as 'all' | StaffRole)}><option value="all">Everyone</option><option value="doctor">Doctor</option><option value="coordinator">Coordinator</option></select></label>
         </div>
-        <div className="clinic-filter-status"><p role="status">{items.length} of {data.items.length} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}</div>
+        <div className="clinic-filter-status"><p role="status">{items.length + callbackRows.length} of {data.items.length + (callbacks.data?.callbacks.length ?? 0)} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}</div>
       </section>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="The list may be out of date" />}
       {act.error && <ErrorNote error={act.error} />}
 
-      {items.length === 0 && (
+      {callbacks.error && <ErrorNote error={callbacks.error} onRetry={() => void callbacks.reload()} title="Callbacks could not load" />}
+      {items.length === 0 && callbackRows.length === 0 && !callbacks.loading && (
         <div className="sheet mt-8 max-w-[640px] p-6">
           <h2 className="mt-0 text-xl">{isFiltered ? 'No matching follow-ups' : 'You’re caught up'}</h2>
           <p>{isFiltered ? 'Try a different search or clear the filters.' : 'New follow-ups appear here as patients respond or tasks come due.'}</p>
@@ -165,11 +161,14 @@ export function Today() {
                         </button>
                       )}
                       {i.taskId && i.type === 'task' && (
-                        <div className="flex flex-wrap justify-center">
+                        <details className="clinic-row-actions">
+                          <summary>More actions</summary>
+                          <div className="flex flex-wrap justify-center">
                           {i.nextAction !== 'arrange' && <button className="btn btn-plain px-1.5 text-[0.9rem]" onClick={() => setOpen({ kind: 'call', item: i })}>Log contact</button>}
                           <button className="btn btn-plain px-1.5 text-[0.9rem]" onClick={() => setOpen({ kind: 'message', item: i })}>WhatsApp</button>
                           <button className="btn btn-plain px-1.5 text-[0.9rem]" disabled={act.busy} onClick={() => assign(i)}>Give to {i.assignee === 'doctor' ? 'coordinator' : 'doctor'}</button>
-                        </div>
+                          </div>
+                        </details>
                       )}
                     </div>
                   </li>
@@ -179,6 +178,19 @@ export function Today() {
           );
         })}
       </div>
+      {callbackRows.length > 0 && <section aria-labelledby="clinic-callbacks" className="clinic-queue-group">
+        <h2 id="clinic-callbacks" className="clinic-queue-group-heading m-0 text-xl">Callbacks ({callbackRows.length})</h2>
+        <ul className="m-0 list-none bg-white p-0">{callbackRows.map(row => <li className="clinic-work-row flex flex-wrap items-center justify-between gap-3 px-4 py-3" key={row.id}>
+          <div><Link to={`/clinic/patients/${row.patient_id}`} className="font-bold">{row.name}</Link><p className="m-0 text-sm text-soft">Requested {stamp(row.created_at)}</p></div>
+          {row.phone.trim() && <a href={`tel:${row.phone}`} className="btn btn-pen">Return call</a>}
+          <button className="btn" disabled={act.busy} onClick={() => void act.run(async () => { await call('POST', `/api/clinic/operations/callbacks/${row.id}/resolve`, demo.sessions[role], {}); await callbacks.reload(); say('Callback marked handled.'); })}>Mark handled</button>
+        </li>)}</ul>
+      </section>}
+      <details className="sheet mt-5 p-4"><summary className="font-semibold">Clinic summary</summary><div className="clinic-metrics">
+        <Link to="/clinic/patients" className="clinic-stat clinic-metric"><Metric icon="people" label="Total patients" value={people.data?.length ?? '—'} detail="Patient directory" /></Link>
+        <Link to="/clinic/appointments" className="clinic-stat clinic-metric"><Metric icon="calendar" label="Appointments today" value={appointments.data?.appointments.filter(a => a.day === data.today && a.status === 'booked').length ?? '—'} detail="Clinic calendar" /></Link>
+        <Link to="/clinic/numbers" className="clinic-stat clinic-metric"><Metric icon="list" label="Pending follow-ups" value={data.items.length} detail={`${data.counts.overdue} overdue · Analytics`} /></Link>
+      </div></details>
 
       {open?.kind === 'call' && <CallSheet task={ref(open.item)} {...(open.prefer ? { prefer: open.prefer } : {})} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={ref(open.item)} onClose={() => setOpen(null)} />}

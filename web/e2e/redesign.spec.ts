@@ -48,7 +48,7 @@ test('clinic can book appointment and see it from a patient session',async({page
  await page.getByRole('button',{name:'Book appointment'}).click();
  await page.getByLabel('Patient',{exact:true}).selectOption(demo.demoPatients[0]!.id);
  await page.getByRole('button',{name:'Confirm booking'}).click();
- await expect(page.getByText('Appointment booked.')).toBeVisible();
+ await expect(page.getByText(/Appointment booked for/)).toBeVisible();
  const r=await page.request.get('/api/p/operations/appointments',{headers:{Authorization:'Bearer '+demo.demoPatients[0]!.patientToken}});
  expect(r.ok()).toBeTruthy();expect((await r.json()).appointments.length).toBe(1);
 });
@@ -96,11 +96,12 @@ test.describe('mobile patient enrollment',()=>{
 
   await page.getByRole('button',{name:'Close registration'}).tap();
   const row=page.getByRole('listitem').filter({has:page.getByRole('link',{name,exact:true})});
-  await row.getByRole('button',{name:'Invite patient',exact:true}).tap();
-  const privateLink=row.getByLabel('Private patient signup link');
+  await row.getByRole('link',{name:'Patient access',exact:true}).tap();
+  await page.getByRole('button',{name:'Invite patient',exact:true}).tap();
+  const privateLink=page.getByLabel('Private patient signup link');
   await expect(privateLink).not.toHaveValue(firstInvite);
-  await row.getByRole('button',{name:'Copy signup link'}).tap();
-  await expect(row.getByRole('status')).toHaveText('Signup link copied.');
+  await page.getByRole('button',{name:'Copy signup link'}).tap();
+  await expect(page.getByText('Signup link copied.',{exact:true})).toBeVisible();
   const copied=await page.evaluate(()=>sessionStorage.getItem('testCopiedSignupLink'));
   expect(copied).toBe(await privateLink.inputValue());
   expect(copied).toMatch(/\/signup\?role=patient#invite=[\w-]{43}$/);
@@ -128,7 +129,7 @@ test.describe('mobile patient enrollment',()=>{
    expect(new URL(patient.url()).hash).toBe('');
    await patient.getByRole('button',{name:'I have saved my code'}).tap();
    await expect(patient.getByRole('heading',{name:'Hello, '+name})).toBeVisible();
-   await patient.getByRole('button',{name:'Settings and reports',exact:true}).tap();
+   await patient.getByRole('button',{name:'More',exact:true}).tap();
    await patient.getByRole('button',{name:'Sign out',exact:true}).tap();
    await expect(patient).toHaveURL(/\/login$/);
    await patient.getByLabel('Username',{exact:true}).fill(patientUsername);

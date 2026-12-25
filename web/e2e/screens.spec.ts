@@ -10,8 +10,8 @@ test('clinic and public pages: axe clean, nothing sticks out', async ({ page }) 
   const demo = await startDemo(page);
   const id = demo.demoPatients[0]!.id;
   const pages: Array<[string, string]> = [
-    ['/', 'Care that stays with you.'], ['/about', 'What Saathi does'], ['/clinic', 'Review the clinic'], ['/clinic/patients', 'Patients'],
-    [`/clinic/patients/${id}`, 'What happened'], [`/clinic/patients/${id}/call`, 'Phone call mode'], [`/clinic/patients/${id}/plan`, 'New plan for'],
+    ['/', 'Care that stays with you.'], ['/about', 'What Saathi does'], ['/clinic', 'Follow-ups'], ['/clinic/patients', 'Patients'],
+    [`/clinic/patients/${id}?section=activity`, 'What happened'], [`/clinic/patients/${id}/call`, 'Phone call mode'], [`/clinic/patients/${id}/plan`, 'New plan for'],
     [`/clinic/patients/${id}/report`, 'Add a report for'], ['/clinic/switches', 'Plan drafter'], ['/clinic/numbers', 'Do we know what happened'],
   ];
   for (const [w, h] of WIDTHS) {
@@ -85,13 +85,16 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   if ((await sw.getAttribute('aria-checked')) === 'false') await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await page.goto(`/clinic/patients/${id}/report`);
+  await page.getByText('Use a sample report', {exact:true}).click();
   await page.getByRole('button', { name: /Blood count/ }).click();
   await page.getByRole('button', { name: 'Read values and draft' }).click();
   await page.getByRole('table').waitFor();
   await check(false);
 
   await page.goto('/clinic');
-  await page.getByTestId('work-row').getByRole('button', { name: 'WhatsApp' }).first().click();
+  const actionRow = page.getByTestId('work-row').filter({has:page.getByText('More actions',{exact:true})}).first();
+  await actionRow.getByText('More actions',{exact:true}).click();
+  await actionRow.getByRole('button', { name: 'WhatsApp' }).click();
   await expect(page.getByRole('textbox', { name: 'Message' })).not.toHaveValue('');
   await check(false);
 

@@ -9,8 +9,7 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
 import { ADMIN_KEY } from '../lib/account.ts';
 import { Appointments } from './Appointments.tsx';
-import { Notifications } from './Notifications.tsx';
-import { Icon, type IconName } from '../ui/icons.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { ClinicProvider, type ClinicCtx } from './ctx.tsx';
 import { NewPlan } from './NewPlan.tsx';
 import { Numbers } from './Numbers.tsx';
@@ -25,14 +24,14 @@ import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
 import './clinic.css';
 
-const NAV:{to:string;label:string;icon:IconName}[] = [
-  { to: '/clinic', label: 'Overview',icon:'overview' },
+const NAV = [
+  { to: '/clinic', label: 'Today',icon:'overview' },
   { to: '/clinic/patients', label: 'Patients',icon:'people' },
-  { to: '/clinic/appointments', label: 'Appointments',icon:'calendar' },
-  { to: '/clinic/reminders', label: 'AI reminders',icon:'phone' },
-  { to: '/clinic/numbers', label: 'Reports',icon:'file' },
+  { to: '/clinic/appointments', label: 'Calendar',icon:'calendar' },
+  { to: '/clinic/reminders', label: 'Reminders',icon:'phone' },
+  { to: '/clinic/numbers', label: 'Analytics',icon:'file' },
   { to: '/clinic/settings', label: 'Settings',icon:'settings' },
-];
+] as const;
 export function ClinicApp() {
   const demo = useDemo();
   const start = useAction();
@@ -86,7 +85,7 @@ function Shell() {
   const page = () => {
     if (!parts[0]) return <Today />;
     if (parts[0] === 'appointments') return <Appointments />;
-    if (parts[0] === 'notifications') return <Notifications />;
+    if (parts[0] === 'notifications') return <Today inbox />;
     if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}</section><Switches/></>;
 
     if (parts[0] === 'reminders') return <Reminders />;
@@ -107,7 +106,7 @@ function Shell() {
       {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
       <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
         <aside aria-label="Clinic navigation controls" className="clinic-sidebar border-b border-line bg-white lg:min-h-[calc(100dvh-34px)] lg:border-b-0 lg:border-r">
-          <div className="flex items-center justify-between gap-2 p-4 lg:block lg:p-5"><Wordmark/><button className="btn min-h-11 lg:hidden" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name="list"/> Menu</button></div>
+          <div className="flex items-center justify-between gap-2 p-4 lg:block lg:p-5"><Wordmark/><Link className="btn lg:hidden" to="/clinic?followup=attention" aria-label="Follow-up alerts"><Icon name="bell"/></Link></div>
           <nav id="clinic-navigation" aria-label="Clinic" className={`clinic-nav px-3 pb-4 lg:block ${menu?'block':'hidden'}`}>
             {NAV.map(n=>{const active=n.to==='/clinic'?path==='/clinic':path.startsWith(n.to)||(n.to==='/clinic/settings'&&path==='/clinic/switches');return <Link key={n.to} to={n.to} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;})}
             <div className="mt-5 border-t border-line pt-3"><button className="btn btn-plain w-full justify-start" onClick={logout}>{demo.authenticated?'Sign out':'Start over'}</button></div>
@@ -116,10 +115,13 @@ function Shell() {
         <div className="min-w-0">
           <header className="clinic-topbar flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-7">
             <div className="clinic-identity min-w-0"><span className="clinic-metric-icon"><Icon name="clinic" size={22} /></span><div className="min-w-0"><p className="m-0 font-bold truncate">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div></div>
-            <div className="flex flex-wrap items-center gap-2">{!demo.authenticated&&demo.demoPatients[0]&&<Link className="btn btn-plain" to={`/p?showcase=1#t=${(demo.demoPatients.find(p=>p.language==='en')??demo.demoPatients[0]).patientToken}`}><Icon name="people"/> Patient demo</Link>}<Link className="btn" to="/clinic/notifications" aria-current={path==='/clinic/notifications'?'page':undefined}><Icon name="bell"/> Notifications</Link>
-            {!demo.authenticated&&<div role="group" aria-label="Demo: who are you?" className="flex overflow-hidden rounded-lg border border-pen">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} className={`min-h-11 px-2 font-medium ${role===r?'bg-pen text-white':'bg-white text-pen'}`} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>}</div>
+            <Link className="btn hidden lg:inline-flex" to="/clinic?followup=attention"><Icon name="bell"/> Follow-up alerts</Link>
           </header>
-          {me.data&&!demo.persistent&&<section aria-label="Demo clock" className="clinic-demo-controls flex flex-wrap items-center justify-end gap-2 px-4 py-2 text-sm md:px-7"><span>Demo clock: <strong>{longDate(me.data.today)}</strong></span><button className="btn" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button></section>}
+          {me.data&&!demo.persistent&&<section aria-label="Demo environment"><details className="clinic-demo-controls px-4 py-1 text-sm md:px-7"><summary className="flex min-h-11 cursor-pointer items-center gap-2"><Icon name="settings" size={17}/> Demo controls</summary><div className="flex flex-wrap items-center gap-2 pb-2">
+            {!demo.authenticated&&demo.demoPatients[0]&&<Link className="btn" to={`/p?showcase=1#t=${(demo.demoPatients.find(p=>p.language==='en')??demo.demoPatients[0]).patientToken}`}>Patient demo</Link>}
+            {!demo.authenticated&&(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} className="btn" aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}
+            <span>Demo clock: <strong>{longDate(me.data.today)}</strong></span><button className="btn" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button>
+          </div></details></section>}
           <main id="main" className="mx-auto max-w-[1180px] px-4 pt-6 pb-20 md:px-7">
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
@@ -128,7 +130,11 @@ function Shell() {
           </main>
         </div>
       </div>
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">
+      <nav className="clinic-mobile-nav lg:hidden" aria-label="Clinic mobile">
+        {NAV.slice(0,3).map(n => <Link key={n.to} to={n.to} aria-current={(n.to==='/clinic' ? path==='/clinic'||path==='/clinic/notifications' : path.startsWith(n.to)) ? 'page' : undefined}><Icon name={n.icon}/>{n.label}</Link>)}
+        <button aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name="list"/>More</button>
+      </nav>
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[4.25rem] z-20 flex justify-center px-4 lg:bottom-4">
         {message && <p className="pointer-events-auto m-0 flex items-center gap-2 rounded-lg bg-ink px-4 py-3 font-medium text-white"><Icon name="check" />{message}</p>}
       </div>
     </div>

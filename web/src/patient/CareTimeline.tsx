@@ -21,7 +21,7 @@ export function PortalGuide({ ctx }: { ctx: PatientCtx }) {
   </details>;
 }
 
-export function CareTimeline({ ctx, open, canSeeSchedule }: { ctx: PatientCtx; open: (view: Destination) => void; canSeeSchedule: boolean }) {
+export function CareTimeline({ ctx, open, canSeeSchedule }: { ctx: PatientCtx; open: (view: Destination, recordId?: string) => void; canSeeSchedule: boolean }) {
   const { home, lang, t } = ctx;
   const words = WORDS[lang];
   const appointments = useLoad(() => canSeeSchedule ? ctx.api.appointments() : Promise.resolve({ appointments: [] }), [ctx.api, canSeeSchedule]);
@@ -37,7 +37,7 @@ export function CareTimeline({ ctx, open, canSeeSchedule }: { ctx: PatientCtx; o
     {appointments.loading && !appointments.data && <p role="status">{t('loading')}…</p>}
     {items.length === 0 && appointments.data && <p className="sheet p-4">{words.empty}</p>}
     <ol className="grid list-none gap-3 p-0">{[...upcoming, ...past].map(item => <li key={`${item.destination}-${item.key}`}>
-      <button className="patient-action min-h-14 w-full" onClick={() => open(item.destination)}><Icon name={item.icon} /><span>{item.title}<small className="mt-1 block font-normal">{longDate(item.date, lang)} · {item.detail}</small></span></button>
+      <button className="patient-action min-h-14 w-full" onClick={() => open(item.destination, item.key)}><Icon name={item.icon} /><span>{item.title}<small className="mt-1 block font-normal">{longDate(item.date, lang)} · {item.detail}</small></span></button>
     </li>)}</ol>
   </>;
 }

@@ -57,6 +57,16 @@ a.clinic-metric:hover, button.clinic-metric:hover, button.clinic-metric[aria-pre
 .clinic-queue-group[data-priority='late'] .clinic-queue-group-heading { background: #fff2de; color: #753911; }
 .clinic-work-row + .clinic-work-row { border-top: 1px solid var(--clinic-border); }
 .clinic-work-row .btn { min-height: 44px; }
+.clinic-row-actions summary { min-height: 44px; display: grid; place-items: center; cursor: pointer; color: var(--color-pen); font-weight: 650; }
+.clinic-mobile-nav { position: fixed; z-index: 15; bottom: 0; inset-inline: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--clinic-border); background: white; }
+.clinic-mobile-nav :is(a, button) { display: flex; min-height: 58px; align-items: center; justify-content: center; flex-direction: column; gap: 3px; color: var(--color-pen); text-decoration: none; font-weight: 650; }
+.clinic-mobile-nav [aria-current='page'] { background: #eaf0fc; }
+.clinic-demo-controls summary { cursor: pointer; }
+@media (max-width: 1023px) {
+  .clinic-nav.block { position: fixed; z-index: 16; bottom: calc(58px + env(safe-area-inset-bottom)); inset-inline: 0; padding: 12px; border-top: 2px solid var(--color-pen); background: white; max-height: 58dvh; overflow: auto; }
+  .clinic-topbar { display: none; }
+}
+@media (min-width: 1024px) { .clinic-mobile-nav { display: none; } }
 .clinic-visit-day { display: grid; justify-items: center; align-content: center; min-height: 78px; padding-inline: 5px; }
 .clinic-visit-day[data-today='true'] { box-shadow: inset 0 -3px #2f63ba; }
 .clinic-visit-day[aria-pressed='true'] { box-shadow: none; }

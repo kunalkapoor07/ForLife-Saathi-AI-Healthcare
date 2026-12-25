@@ -30,7 +30,7 @@ export function Switches() {
   const act = useAction();
   return (
     <>
-      <h1 className="m-0 text-3xl">AI switches</h1>
+      <h2 className="m-0 text-xl">AI features</h2>
       <p className="mt-1 max-w-[70ch]">Each one works alone. Turn on only what you want. The task list, the patient page, phone calls and the printed card work with all three off.</p>
       <p className="max-w-[80ch] rounded-lg bg-wash px-4 py-3">
         {me.mode.llm ? `An AI model is connected (${me.mode.provider ?? 'provider not named'}). If it does not answer, fixed rules take over.` : 'No outside AI model is connected in this demo. Drafting uses fixed rules, and questions are sorted by a small classifier that runs on our own server.'}
