@@ -196,6 +196,8 @@ export const plainDigits = (text: string): string =>
 
 export function findDue(rawText: string, today: IsoDate): DueMatch[] {
   const text = plainDigits(rawText);
+  // Every date has a word in it, or two numbers with a mark between them.
+  if (text.length < 2 || !/\p{L}|\d\s*[/.-]\s*\d/u.test(text)) return [];
   const found: DueMatch[] = [];
   for (const [pattern, read] of READERS) {
     for (const m of text.matchAll(pattern)) {

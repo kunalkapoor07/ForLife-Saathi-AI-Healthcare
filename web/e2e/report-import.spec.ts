@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations, expectNoOverflow, startDemo } from './helpers.ts';
 
 const labLine = 'HbA1c 7.2 % Reference range 4.0 - 5.6';
+const UNREADABLE = labLine.replace('HbA1c', 'H8Aic');
+
+/** The reader may take the 1 for an l. The text stays as it was read; the value must still come out as HbA1c. */
+const SCANNED = /HbA[1lI]{1,2}c\s+7\.2/;
 
 async function reportImage(page: Page) {
   const base64 = await page.evaluate((line) => {
@@ -95,12 +99,12 @@ test('clinic imports an image and two PDF variants locally before doctor release
   await read.click();
   expect((await ocrWorker).headers()['content-security-policy']).toContain('wasm-unsafe-eval');
   await expect(importStatus).toContainText('Text recognized', { timeout: 30_000 });
-  await expect(text).toHaveValue(/HbA1c\s+7\.2/);
+  await expect(text).toHaveValue(SCANNED);
 
   await file.setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: pdfFixture(jpeg) });
   await read.click();
   await expect(importStatus).toContainText('Text recognized', { timeout: 30_000 });
-  await expect(text).toHaveValue(/HbA1c\s+7\.2/);
+  await expect(text).toHaveValue(SCANNED);
   expect([...network]).toEqual([new URL(page.url()).origin]);
   expect(posted).toEqual([]);
   expect(errors).toEqual([]);
@@ -127,10 +131,15 @@ test('staff correct a misread report in the same draft, then discard it', async 
   const text = page.getByRole('textbox', { name: 'Text of the report' });
   await text.fill(labLine.replace('A1c', 'Alc'));
   await page.getByRole('button', { name: 'Read values and draft' }).click();
+  await expect(page.getByRole('row', { name: /HbA1c/ })).toContainText('7.2');
+  await expect(page.getByText('At least one value looks unusual.')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit report text' }).click();
+  await text.fill(UNREADABLE);
+  await page.getByRole('button', { name: 'Read values and draft' }).click();
   await expect(page.getByText('No values could be read.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit report text' }).click();
-  await expect(text).toHaveValue(labLine.replace('A1c', 'Alc'));
+  await expect(text).toHaveValue(UNREADABLE);
   await expectNoOverflow(page);
   await expectNoAxeViolations(page);
   await text.fill(labLine);
