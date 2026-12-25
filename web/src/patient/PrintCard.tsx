@@ -6,6 +6,8 @@ import { Mark, PrototypeLabel } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { EmergencyBar, PatientError, PatientTop } from './parts.tsx';
 import { isDeadLink, usePatient, useToken } from './usePatient.ts';
+import { PATIENT_KEY, PATIENT_LOGIN_KEY } from '../lib/account.ts';
+import { PatientAccount } from './PatientAccount.tsx';
 
 /** Drawn in the browser. The link never leaves this page. */
 function Qr({ text, label }: { text: string; label: string }) {
@@ -20,9 +22,16 @@ function Qr({ text, label }: { text: string; label: string }) {
 
 export function PrintCard() {
   const token = useToken();
+  const login=sessionStorage.getItem(PATIENT_LOGIN_KEY);
+  if(login&&!new URLSearchParams(location.hash.slice(1)).has('t')){
+    return <PatientAccount login={login} renderClinic={scope=><PrintCardInner key={scope} token={scope} account/>}/>;
+  }
+  return <PrintCardInner key={token} token={token} account={!!token&&sessionStorage.getItem(PATIENT_KEY)===token}/>;
+}
+
+function PrintCardInner({token,account}:{token:string;account:boolean}) {
   const p = usePatient(token);
   const { load, t, lang } = p;
-  const account=sessionStorage.getItem('saathi.patient.account')===token;
   const [link] = useState(() => account?`${window.location.origin}/login`:`${window.location.origin}/p#t=${token}`);
   useEffect(() => { document.title = `${t('printTitle')} | ForLife Saathi`; }, [t]);
 

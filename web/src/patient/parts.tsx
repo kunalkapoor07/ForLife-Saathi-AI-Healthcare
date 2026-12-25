@@ -79,8 +79,8 @@ export function SizeControl({ size, onChange, t }: { size: TextSize; onChange: (
   );
 }
 
-export function ListenButton({ text, lang, t, quiet }: { text: string; lang: Lang; t: T; quiet?: boolean }) {
-  const { state, speak, stop, dismiss } = useSpeaker(lang);
+export function ListenButton({ text, lang, t, quiet, localOnly }: { text: string; lang: Lang; t: T; quiet?: boolean; localOnly?: boolean }) {
+  const { state, speak, stop, dismiss } = useSpeaker(lang, localOnly);
   return (
     <>
       <button className={`btn btn-xl ${quiet ? '' : 'btn-pen'} w-full`} onClick={() => (state === 'speaking' ? stop() : void speak(text))}>
