@@ -7,7 +7,7 @@ import type { LlmConfig, LlmProvider } from '../server/config.ts';
 import { startApp } from './helpers.ts';
 
 /** A stand-in for the provider. Tests set `reply`; every request is kept. */
-let reply: () => { status?: number; body: unknown; delayMs?: number };
+let reply: () => { status?: number; body: unknown; delayMs?: number; headers?: Record<string, string> };
 const seen: Array<{ url: string; body: any }> = [];
 let server: Server;
 let config: LlmConfig;
@@ -21,8 +21,8 @@ beforeAll(async () => {
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
       seen.push({ url: req.url!, body: JSON.parse(raw) });
-      const { status = 200, body, delayMs = 0 } = reply();
-      setTimeout(() => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body)), delayMs);
+      const { status = 200, body, delayMs = 0, headers = {} } = reply();
+      setTimeout(() => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body)), delayMs);
     });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -43,6 +43,35 @@ async function draft(noteText = NOTE) {
 }
 
 describe('language model adapter', () => {
+  it('validates Claude tool replies and keeps known education, urgent requests and persistent clinics on local rules', async () => {
+    const claude = startApp({ ...config, provider: 'anthropic' });
+    try {
+      const box = await claude.demo();
+      const ask = async (text: string) => (await claude.call(box.patient('Farida').patientToken, 'POST', '/api/p/ask', { text, lang: 'en' })).body;
+      const tool = { type: 'tool_use', name: 'answer', input: { intent: 'when_due' } };
+      reply = () => ({ body: { stop_reason: 'tool_use', content: [tool] } });
+      expect(await ask('What is blood pressure?')).toMatchObject({ engine: 'rules', handoff: false });
+      expect(await ask('I have severe chest pain')).toMatchObject({ engine: 'rules', urgent: true });
+      expect(seen).toHaveLength(0);
+      expect(await ask('zxqv blorp')).toMatchObject({ intent: 'when_due', engine: 'llm:anthropic' });
+      expect(seen[0]).toMatchObject({ url: '/messages', body: { tool_choice: { type: 'tool', name: 'answer' } } });
+      reply = () => ({ body: { stop_reason: 'max_tokens', content: [tool] } });
+      expect(await ask('zxqv blorp')).toMatchObject({ engine: 'rules', handoff: true });
+      reply = () => ({ status: 429, headers: { 'retry-after': '120' }, body: {} });
+      seen.length = 0;
+      expect(await ask('zxqv blorp')).toMatchObject({ engine: 'rules', handoff: true });
+      expect(seen).toHaveLength(1);
+      await claude.pool.query('update sandboxes set persistent = true where id = (select sandbox_id from clinics where id = (select clinic_id from patients where id = $1))', [box.patient('Farida').id]);
+      reply = () => ({ body: { stop_reason: 'tool_use', content: [tool] } });
+      expect(await ask('zxqv blorp')).toMatchObject({ engine: 'rules', handoff: true });
+      const draft = await claude.call(box.doctor, 'POST', `/api/clinic/patients/${box.patient('Farida').id}/plan/draft`, { noteText: 'CBC in 1 week' });
+      expect(draft.body).toMatchObject({ engine: 'rules', suggestions: [expect.objectContaining({ templateKey: 'cbc_test' })] });
+      expect(seen).toHaveLength(1);
+    } finally {
+      await claude.stop();
+    }
+  });
+
   it('accepts a checked proposal and rejects the rest', async () => {
     reply = () => openAi({ tasks: [
       { templateKey: 'eye_check', sourceQuote: 'Get her ears looked at in 10 days', dueInDays: 10 }, // allowed, doctor decides

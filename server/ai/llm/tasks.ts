@@ -5,7 +5,7 @@ import { TEMPLATE_KEYS, TEMPLATES } from '../../../shared/templates.ts';
 import type { Services } from '../../context.ts';
 import { dueDate } from '../due.ts';
 import { extractPlan, INSTRUCTION_LIKE, type ExtractedTask, type Extraction } from '../extract.ts';
-import { askLlm } from './client.ts';
+import { askLlm, demoLlm } from './client.ts';
 
 /**
  * The two jobs a language model may do here: propose tasks from a note, and
@@ -64,10 +64,10 @@ export function maskNote(note: string, patientName: string): string {
 const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
 
 export async function draftPlan(
-  services: Services, note: string, today: IsoDate, patientName: string,
+  services: Services, note: string, today: IsoDate, patientName: string, clinicId: string,
 ): Promise<Extraction & { engine: PlanEngine }> {
   const rules = extractPlan(note, today);
-  const provider = services.config.llm?.provider;
+  const provider = (await demoLlm(services, clinicId).catch(() => null))?.provider;
   if (!provider) return { ...rules, engine: 'rules' };
 
   const masked = maskNote(note, patientName);

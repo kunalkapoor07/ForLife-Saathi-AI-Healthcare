@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LANG_NAME, ui } from '../../shared/i18n.ts';
-import { expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
+import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
 
 async function expectTwoColumns(page: Page) {
   const cards = page.locator('.patient-action');
@@ -23,6 +23,8 @@ async function expectTwoColumns(page: Page) {
 }
 
 test('the patient dashboard keeps the desktop card grid on phones', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
   const demo = await startDemo(page);
   const patient = demo.demoPatients.find(entry => entry.language === 'en') ?? demo.demoPatients[0]!;
   await rememberLang(page, patient.patientToken, 'en');
@@ -36,9 +38,24 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
     await expectTwoColumns(page);
   }
 
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  const dashboardUrl = page.url();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(page).toHaveURL(dashboardUrl);
+
+  await page.getByRole('button', { name: 'My appointments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.getByRole('button', { name: ui('en', 'back'), exact: true }).click();
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(page.locator('.patient-action')).toHaveCount(6);
+
   await page.getByRole('button', { name: `A++ ${ui('en', 'textSizeLargest')}` }).click();
   await expect(page.locator('html')).toHaveAttribute('data-size', 'xlarge');
   await expectTwoColumns(page);
+  await expectNoAxeViolations(page, true);
 
   let current: 'en' | 'hi' | 'kn' = 'en';
   for (const language of ['hi', 'kn'] as const) {
@@ -49,4 +66,5 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
     await expectTwoColumns(page);
     current = language;
   }
+  expect(pageErrors).toEqual([]);
 });

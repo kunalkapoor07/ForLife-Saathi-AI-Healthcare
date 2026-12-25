@@ -33,6 +33,14 @@ const BASE = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta',
 } as const;
 
+/** Masking is not de-identification. External processing is limited to synthetic demos. */
+export async function demoLlm(services: Services, clinicId: string): Promise<LlmConfig | null> {
+  if (!services.config.llm) return null;
+  const workspace = await one<{ demo: boolean }>(services.pool,
+    'select not s.persistent as demo from clinics c join sandboxes s on s.id = c.sandbox_id where c.id = $1', [clinicId]);
+  return workspace?.demo ? services.config.llm : null;
+}
+
 /** The request each provider expects. Pure, so tests can check it. */
 export function buildCall(config: LlmConfig, request: LlmRequest): Call {
   const base = config.baseUrl ?? BASE[config.provider];
@@ -63,11 +71,17 @@ export function buildCall(config: LlmConfig, request: LlmRequest): Call {
           tools: [{ name: 'answer', description: 'Return the answer.', input_schema: request.schema }],
           tool_choice: { type: 'tool', name: 'answer' },
         },
-        read: (j) => ({
-          text: JSON.stringify(j.content.find((c: { type: string }) => c.type === 'tool_use').input),
-          input: j.usage?.input_tokens ?? 0,
-          output: j.usage?.output_tokens ?? 0,
-        }),
+        read: (j) => {
+          const tools = Array.isArray(j?.content) ? j.content.filter((c: { type?: string } | null) => c?.type === 'tool_use') : [];
+          const tool = tools[0];
+          if (j?.stop_reason !== 'tool_use' || tools.length !== 1 || tool?.name !== 'answer' ||
+              !tool.input || typeof tool.input !== 'object' || Array.isArray(tool.input)) {
+            throw new Error('Invalid Anthropic tool result');
+          }
+          return {
+            text: JSON.stringify(tool.input), input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0,
+          };
+        },
       };
     case 'gemini':
       return {
@@ -96,6 +110,16 @@ function cost(input: number, output: number): number | null {
 }
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
+
+function retryDelay(response: Response): number | null {
+  if (!RETRYABLE.has(response.status)) return null;
+  const header = response.headers.get('retry-after');
+  if (header === null) return response.status === 429 ? null : 250;
+  const seconds = Number(header);
+  const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
+  // Fall back when the provider asks us to wait longer than the UI retry budget.
+  return Number.isFinite(delay) && delay <= 1000 ? Math.max(250, delay) : null;
+}
 
 export async function askLlm(services: Services, request: LlmRequest): Promise<unknown | null> {
   const { pool, config } = services;
@@ -135,8 +159,9 @@ export async function askLlm(services: Services, request: LlmRequest): Promise<u
       if (!response.ok) {
         error = `http_${response.status}`;
         await response.body?.cancel();
-        if (RETRYABLE.has(response.status) && response.status !== 429 && attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 250));
+        const delay = attempt === 0 ? retryDelay(response) : null;
+        if (delay !== null) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
           continue;
         }
         break;

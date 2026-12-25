@@ -1,15 +1,16 @@
-import { Component, StrictMode, type ReactNode } from 'react';
+import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AccountPages } from './clinic/AccountPages.tsx';
-import { Workspace } from './clinic/Workspace.tsx';
 import { About } from './About.tsx';
-import { ClinicApp } from './clinic/ClinicApp.tsx';
-import { DemoLanding } from './DemoLanding.tsx';
 import { Landing } from './Landing.tsx';
 import { Link, usePath } from './lib/router.tsx';
-import { PatientApp } from './patient/PatientApp.tsx';
-import { PrintCard } from './patient/PrintCard.tsx';
 import './styles.css';
+
+const AccountPages = lazy(() => import('./clinic/AccountPages.tsx').then(m => ({ default: m.AccountPages })));
+const Workspace = lazy(() => import('./clinic/Workspace.tsx').then(m => ({ default: m.Workspace })));
+const ClinicApp = lazy(() => import('./clinic/ClinicApp.tsx').then(m => ({ default: m.ClinicApp })));
+const DemoLanding = lazy(() => import('./DemoLanding.tsx').then(m => ({ default: m.DemoLanding })));
+const PatientApp = lazy(() => import('./patient/PatientApp.tsx').then(m => ({ default: m.PatientApp })));
+const PrintCard = lazy(() => import('./patient/PrintCard.tsx').then(m => ({ default: m.PrintCard })));
 
 function App() {
   const path = usePath();
@@ -42,4 +43,12 @@ class Boundary extends Component<{ children: ReactNode }, { broken: boolean }> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><Boundary><App /></Boundary></StrictMode>);
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Boundary>
+      <Suspense fallback={<main className="mx-auto max-w-[600px] px-4 py-10" aria-busy="true"><p role="status">ForLife Saathi…</p></main>}>
+        <App />
+      </Suspense>
+    </Boundary>
+  </StrictMode>,
+);

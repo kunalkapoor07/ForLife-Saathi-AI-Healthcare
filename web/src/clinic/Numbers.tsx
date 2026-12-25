@@ -2,6 +2,7 @@ import type { Ratio } from '../../../shared/types.ts';
 import { longDate } from '../lib/dates.ts';
 import { useLoad } from '../lib/useLoad.ts';
 import { ErrorNote } from '../ui/common.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { LANG_EN } from './words.ts';
 
@@ -9,7 +10,7 @@ const pct = (r: number | null) => (r === null ? '' : `${Math.round(r * 100)}%`);
 const STAGE = { approved: 'Approved', understood: 'Understood', done_reported: 'Patient says done', confirmed: 'Confirmed' };
 
 export function Numbers() {
-  const { api, tick } = useClinic();
+  const { api, demo, tick } = useClinic();
   const { data: m, error, reload } = useLoad(() => api.metrics(), [api, tick]);
   if (!m) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="Numbers could not load" /> : <p role="status">Counting…</p>;
 
@@ -29,13 +30,13 @@ export function Numbers() {
 
   return (
     <>
-      <h1 className="m-0 text-3xl">Numbers</h1>
-      <p className="mt-1 max-w-[80ch]">Counted live from this demo clinic only, {longDate(m.window.from)} to {longDate(m.window.to)}. The patients are made up, so this shows what would be measured, not a result.</p>
+      <div className="clinic-page-heading"><div><h1>Reports</h1><p>Care outcomes and follow-up activity for this clinic.</p></div><span className="clinic-report-period"><Icon name="calendar" size={18} /> {longDate(m.window.from)} to {longDate(m.window.to)}</span></div>
+      {!demo.persistent && <p className="text-soft">Demo data from fictional patients.</p>}
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="These numbers may be out of date" />}
 
       <section aria-labelledby="lead" className="sheet mt-5 p-5">
         <h2 id="lead" className="mt-0 mb-3 text-xl">Do we know what happened?</h2>
-        {due === 0 ? <p className="mb-0">No task has reached its due date in this period. Move the demo clock ahead to see this fill in.</p> : (
+        {due === 0 ? <p className="mb-0">No task has reached its due date in this period.{!demo.persistent && ' Use the demo clock to preview later results.'}</p> : (
           <>
             <div className="flex flex-wrap gap-x-12 gap-y-4">
               <Lead label="Known outcome" r={m.knownOutcome} />
@@ -64,7 +65,7 @@ export function Numbers() {
 
       <section aria-labelledby="ask-routing-title" className="sheet mt-8 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div><h2 id="ask-routing-title" className="mt-0 mb-1 text-xl">Ask Saathi · answer routing</h2><p className="mt-0 text-soft">Live counts from this synthetic clinic, past 28 days.</p></div>
+          <div><h2 id="ask-routing-title" className="mt-0 mb-1 text-xl">Ask Saathi · answer routing</h2><p className="mt-0 text-soft">Question routing for the selected reporting period.</p></div>
           <button className="btn" onClick={() => {
             const rows = [
               ['metric', 'value'], ['window_from', m.window.from], ['window_to', m.window.to],
@@ -73,7 +74,7 @@ export function Numbers() {
             ];
             const blob = new Blob([rows.map((row) => row.join(',')).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = 'saathi-aggregate-demo-metrics.csv'; a.click();
+            const a = document.createElement('a'); a.href = url; a.download = demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv'; a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}>Export aggregate CSV</button>
         </div>
@@ -84,12 +85,12 @@ export function Numbers() {
             </div>)}
         </div>
         {directPct === null ? <p>No questions recorded in this period yet.</p> : <div className="mt-4">
-          <p className="flex flex-wrap items-baseline justify-between gap-2"><strong>{directPct}% answered without clinic handoff</strong><span>{100 - directPct}% referred</span></p>
+          <p className="flex flex-wrap items-baseline justify-between gap-2"><strong>{directPct}% without a clinic handoff</strong><span>{100 - directPct}% routed to the clinic</span></p>
           <div className="flex h-4 overflow-hidden rounded-full bg-wash" role="img" aria-label={directPct + '% without handoff; ' + (100 - directPct) + '% referred'}>
             <div style={{ width: directPct + '%', backgroundColor: '#21785c' }} /><div style={{ width: (100 - directPct) + '%', backgroundColor: '#b97715' }} />
           </div>
         </div>}
-        <p className="mt-4 mb-0 text-sm text-soft">Urgent flags may also be counted as clinic follow-ups. These are routing counts, not clinical accuracy or recovery outcomes. CSV contains aggregate counts only.</p>
+        <p className="mt-4 mb-0 text-sm text-soft">Urgent flags can overlap with clinic follow-ups. The CSV contains aggregate counts only.</p>
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">

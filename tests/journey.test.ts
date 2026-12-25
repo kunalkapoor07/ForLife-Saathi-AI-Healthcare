@@ -149,6 +149,29 @@ describe('caregiver consent', () => {
 });
 
 describe('questions', () => {
+  it('answers sourced education and resolves only precise follow-ups without creating a clinic referral', async () => {
+    const fixture = await demo();
+    const token = fixture.patient('Lakshmi').patientToken;
+    const first = await ask(token, 'Can you explain HbA1c, please?');
+    expect(first.body).toMatchObject({ urgent: false, handoff: false, engine: 'rules', knowledge: {
+      topic: 'hba1c', detail: false, url: 'https://www.diabetes.org.uk/about-diabetes/looking-after-diabetes/hba1c',
+    } });
+    const context = { previousTopic: 'hba1c' };
+    const second = await ask(token, 'ಇನ್ನಷ್ಟು ಹೇಳಿ', { ...context, lang: 'kn' });
+    expect(second.body).toMatchObject({ urgent: false, handoff: false, answerLang: 'kn', knowledge: { topic: 'hba1c', detail: true } });
+    expect(second.body.answer).toMatch(/\p{Script=Kannada}/u);
+    expect((await fixture.detail('Lakshmi')).messages.find((m) => m.id === second.body.messageId)?.text).toBeNull();
+    const otherTopic = await ask(token, 'ರಕ್ತದೊತ್ತಡ ಎಂದರೇನು?', { ...context, lang: 'kn' });
+    expect(otherTopic.body.knowledge.topic).toBe('blood_pressure');
+    const urgent = await ask(token, 'Tell me more, I have severe chest pain', context);
+    expect(urgent.body).toMatchObject({ urgent: true, handoff: true });
+    expect(urgent.body.knowledge).toBeUndefined();
+    const dosage = await ask(token, 'Tell me more, should I stop my insulin?', context);
+    expect(dosage.body).toMatchObject({ intent: 'medicine_question', handoff: true });
+    expect(dosage.body.knowledge).toBeUndefined();
+    expect((await ask(token, 'Tell me more', { previousTopic: 'made_up' })).status).toBe(400);
+  });
+
   it('answers from the plan and keeps only the intent', async () => {
     const lakshmi = box.patient('Lakshmi').patientToken;
     const reply = await ask(lakshmi, 'what do I have to do');

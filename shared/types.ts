@@ -606,6 +606,11 @@ export type SuggestedAction =
   | { type: 'call_emergency'; number: '112' | '14416' }
   | { type: 'repeat_louder' };
 
+export const ASK_KNOWLEDGE_TOPICS = [
+  'fever', 'cold_cough', 'dehydration', 'blood_pressure', 'diabetes', 'hba1c', 'blood_test', 'vaccination', 'headache', 'diarrhea',
+] as const;
+export type AskKnowledgeTopic = typeof ASK_KNOWLEDGE_TOPICS[number];
+
 export interface AskResult {
   messageId: string;
   intent: Intent;
@@ -616,6 +621,7 @@ export interface AskResult {
   handoff: boolean;
   urgent: boolean;
   engine: string;
+  knowledge?: { topic: AskKnowledgeTopic; name: string; url: string; detail: boolean };
   suggestedAction?: SuggestedAction;
 }
 

@@ -1,0 +1,85 @@
+.patient-portal {
+  background: #eff3f8;
+}
+
+.patient-main {
+  max-width: 600px;
+  scroll-margin-top: 5rem;
+}
+
+.patient-main:focus {
+  outline: 0;
+}
+
+.patient-dashboard {
+  max-width: 760px;
+}
+
+.patient-skip {
+  position: fixed;
+  z-index: 50;
+  inset: 0.5rem auto auto 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--color-ink);
+  color: white;
+  transform: translateY(-150%);
+}
+
+.patient-skip:focus {
+  transform: none;
+}
+
+.patient-overview-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-block: 1.25rem 1rem;
+}
+
+.patient-welcome {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: #1d3878;
+  color: white;
+  overflow-wrap: anywhere;
+}
+
+.patient-welcome h1 {
+  color: inherit;
+}
+
+.patient-next,
+.patient-appointment {
+  box-shadow: 0 2px 6px rgb(19 33 63 / 5%);
+  overflow-wrap: anywhere;
+}
+
+.patient-next h2 {
+  color: #1d3878;
+}
+
+.patient-contact-unavailable {
+  background: #e7edf6;
+  color: #354667;
+  cursor: default;
+}
+
+.patient-contact-unavailable:hover {
+  background: #e7edf6;
+  border-color: var(--color-line);
+}
+
+.patient-access-controls button {
+  min-height: 56px;
+}
+
+@media (min-width: 650px) {
+  .patient-overview-header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

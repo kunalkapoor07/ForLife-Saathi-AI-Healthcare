@@ -23,6 +23,7 @@ import { AccountProfile } from './AccountProfile.tsx';
 import { PhoneVerification } from './PhoneVerification.tsx';
 import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
+import './clinic.css';
 
 const NAV:{to:string;label:string;icon:IconName}[] = [
   { to: '/clinic', label: 'Overview',icon:'overview' },
@@ -103,9 +104,9 @@ function Shell() {
   return (
     <div className="min-h-dvh clinic-shell">
       <a href="#main" className="btn btn-pen sr-only focus:not-sr-only">Skip to content</a>
-      <PrototypeLabel/>
-      <div className="mx-auto max-w-[1500px] lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="border-b border-line bg-white lg:min-h-[calc(100dvh-34px)] lg:border-b-0 lg:border-r">
+      {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
+      <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
+        <aside className="clinic-sidebar border-b border-line bg-white lg:min-h-[calc(100dvh-34px)] lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2 p-4 lg:block lg:p-5"><Wordmark to="/clinic"/><button className="btn min-h-11 lg:hidden" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name="list"/> Menu</button></div>
           <nav id="clinic-navigation" aria-label="Clinic" className={`clinic-nav px-3 pb-4 lg:block ${menu?'block':'hidden'}`}>
             {NAV.map(n=>{const active=n.to==='/clinic'?path==='/clinic':path.startsWith(n.to)||(n.to==='/clinic/settings'&&path==='/clinic/switches');return <Link key={n.to} to={n.to} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;})}
@@ -113,12 +114,12 @@ function Shell() {
           </nav>
         </aside>
         <div className="min-w-0">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-7">
-            <div className="min-w-0"><p className="m-0 font-bold truncate">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div>
-            <div className="flex flex-wrap items-center gap-2">{!demo.authenticated&&demo.demoPatients[0]&&<Link className="btn btn-plain" to={`/p?showcase=1#t=${(demo.demoPatients.find(p=>p.language==='en')??demo.demoPatients[0]).patientToken}`}><Icon name="people"/> Patient demo</Link>}<Link className="btn" to="/clinic/notifications"><Icon name="bell"/> Notifications</Link>
+          <header className="clinic-topbar flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-7">
+            <div className="clinic-identity min-w-0"><span className="clinic-metric-icon"><Icon name="clinic" size={22} /></span><div className="min-w-0"><p className="m-0 font-bold truncate">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div></div>
+            <div className="flex flex-wrap items-center gap-2">{!demo.authenticated&&demo.demoPatients[0]&&<Link className="btn btn-plain" to={`/p?showcase=1#t=${(demo.demoPatients.find(p=>p.language==='en')??demo.demoPatients[0]).patientToken}`}><Icon name="people"/> Patient demo</Link>}<Link className="btn" to="/clinic/notifications" aria-current={path==='/clinic/notifications'?'page':undefined}><Icon name="bell"/> Notifications</Link>
             {!demo.authenticated&&<div role="group" aria-label="Demo: who are you?" className="flex overflow-hidden rounded-lg border border-pen">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} className={`min-h-11 px-2 font-medium ${role===r?'bg-pen text-white':'bg-white text-pen'}`} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>}</div>
           </header>
-          {me.data&&!demo.persistent&&<div role="group" aria-label="Demo clock" className="flex flex-wrap items-center justify-end gap-2 px-4 pt-3 text-sm md:px-7"><span>Demo clock: <strong>{longDate(me.data.today)}</strong></span><button className="btn" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button></div>}
+          {me.data&&!demo.persistent&&<div role="group" aria-label="Demo clock" className="clinic-demo-controls flex flex-wrap items-center justify-end gap-2 px-4 py-2 text-sm md:px-7"><span>Demo clock: <strong>{longDate(me.data.today)}</strong></span><button className="btn" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button></div>}
           <main id="main" className="mx-auto max-w-[1180px] px-4 pt-6 pb-20 md:px-7">
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}

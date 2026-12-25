@@ -50,6 +50,23 @@ test('without internet nothing typed is lost, and retry works', async ({ page, c
   await expect(page.getByText(en('offline'))).toHaveCount(0);
 });
 
+test('health education shows the source, follows up, and starts a fresh chat on mobile', async ({ page }) => {
+  await openPatient(page);
+  await page.getByRole('button', { name: en('askSaathi') }).click();
+  await page.getByRole('button', { name: 'What is HbA1c?' }).click();
+  await expect(page.getByRole('link', { name: 'Diabetes UK – HbA1c' })).toHaveAttribute('href', 'https://www.diabetes.org.uk/about-diabetes/looking-after-diabetes/hba1c');
+  await expect(page.getByText(en('askHandoff'))).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tell me more' }).click();
+  await expect(page.getByText('“Tell me more”')).toBeVisible();
+  await page.getByText('Earlier in this chat').click();
+  await expect(page.getByText('“What is HbA1c?”')).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page, true);
+  await page.getByRole('button', { name: 'Start a new chat' }).click();
+  await expect(page.getByText('Earlier in this chat')).toHaveCount(0);
+  await expect(page.locator('#ask-text')).toBeFocused();
+});
+
 test('a missing voice shows large text instead of failing', async ({ page }) => {
   await page.addInitScript(() => { window.speechSynthesis.getVoices = () => []; });
   await openPatient(page);
@@ -79,6 +96,12 @@ test('speech is asked about first and read back before it is sent', async ({ pag
   expect(asked).toBe(0);
   await page.getByRole('button', { name: en('askHeardRight') }).click();
   await expect(page.getByText(en('askFromPlan'))).toBeVisible();
+
+  await page.getByRole('button', { name: en('askTapMic') }).click();
+  await page.getByRole('button', { name: 'Edit what I said' }).click();
+  await expect(page.locator('#ask-text')).toBeFocused();
+  await expect(page.locator('#ask-text')).toHaveValue('what do I have to do');
+  expect(asked).toBe(1);
 });
 
 test('sharing with family takes one form, stopping takes two taps and kills the link', async ({ page, context }) => {

@@ -57,16 +57,21 @@ export async function many<T extends pg.QueryResultRow>(db: Db, sql: string, par
 const SCHEMA_VERSION = createHash('sha256').update(schemaSql).digest('hex').slice(0, 16);
 const MIGRATION_LOCK = 760_612_024;
 
+async function hasSchemaVersion(db: Db): Promise<boolean> {
+  const known = await one<{ ready: boolean }>(db, `select to_regclass('schema_version') is not null as ready`);
+  return Boolean(known?.ready && await one(db, 'select 1 from schema_version where version = $1', [SCHEMA_VERSION]));
+}
+
 /**
  * Creates the tables when this version of schema.sql has not run yet.
  * The lock lives in the transaction, so it also works behind a pooler.
  */
 export async function migrate(pool: pg.Pool): Promise<void> {
-  const known = await one<{ ready: boolean }>(pool, `select to_regclass('schema_version') is not null as ready`);
-  if (known?.ready && (await one(pool, 'select 1 from schema_version where version = $1', [SCHEMA_VERSION]))) return;
+  if (await hasSchemaVersion(pool)) return;
 
   await withTx(pool, async (tx) => {
     await tx.query('select pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
+    if (await hasSchemaVersion(tx)) return;
     await tx.query(schemaSql);
     await tx.query('insert into schema_version (version) values ($1) on conflict do nothing', [SCHEMA_VERSION]);
   });

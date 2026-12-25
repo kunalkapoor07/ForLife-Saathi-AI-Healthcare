@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UiKey } from '../../../shared/i18n.ts';
-import { retrieveEducationTopic, resolveEducationFollowup, type KnowledgeTopic } from '../../../server/ai/knowledge.ts';
-import type { AskResult, PatientTask } from '../../../shared/types.ts';
+import type { AskKnowledgeTopic, AskResult, PatientTask } from '../../../shared/types.ts';
 import type { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
 import { toFailure } from '../lib/useLoad.ts';
@@ -11,12 +10,14 @@ import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
 const HEALTH_PROMPTS = {
-  en: { title: 'Common health questions', more: 'Tell me more', source: 'Source', questions: ['What is fever?', 'What is blood pressure?', 'What is diabetes?', 'What is HbA1c?', 'What is dehydration?'] },
-  hi: { title: 'सामान्य स्वास्थ्य के सवाल', more: 'और बताइए', source: 'स्रोत', questions: ['बुखार क्या है?', 'रक्तचाप क्या है?', 'मधुमेह क्या है?', 'HbA1c क्या है?', 'निर्जलीकरण क्या है?'] },
-  kn: { title: 'ಸಾಮಾನ್ಯ ಆರೋಗ್ಯ ಪ್ರಶ್ನೆಗಳು', more: 'ಇನ್ನಷ್ಟು ಹೇಳಿ', source: 'ಮೂಲ', questions: ['ಜ್ವರ ಎಂದರೇನು?', 'ರಕ್ತದೊತ್ತಡ ಎಂದರೇನು?', 'ಮಧುಮೇಹ ಎಂದರೇನು?', 'HbA1c ಎಂದರೇನು?', 'ನಿರ್ಜಲೀಕರಣ ಎಂದರೇನು?'] },
+  en: { title: 'Common health questions', more: 'Tell me more', source: 'Source', history: 'Earlier in this chat', newChat: 'Start a new chat', edit: 'Edit what I said', questions: ['What is fever?', 'What is blood pressure?', 'What is diabetes?', 'What is HbA1c?', 'What is dehydration?'] },
+  hi: { title: 'सामान्य स्वास्थ्य के सवाल', more: 'और बताइए', source: 'स्रोत', history: 'इस बातचीत के पिछले सवाल', newChat: 'नई बातचीत शुरू करें', edit: 'मेरी कही बात बदलें', questions: ['बुखार क्या है?', 'रक्तचाप क्या है?', 'मधुमेह क्या है?', 'HbA1c क्या है?', 'निर्जलीकरण क्या है?'] },
+  kn: { title: 'ಸಾಮಾನ್ಯ ಆರೋಗ್ಯ ಪ್ರಶ್ನೆಗಳು', more: 'ಇನ್ನಷ್ಟು ಹೇಳಿ', source: 'ಮೂಲ', history: 'ಈ ಸಂಭಾಷಣೆಯ ಹಿಂದಿನ ಪ್ರಶ್ನೆಗಳು', newChat: 'ಹೊಸ ಸಂಭಾಷಣೆ ಆರಂಭಿಸಿ', edit: 'ನಾನು ಹೇಳಿದ್ದನ್ನು ತಿದ್ದಿ', questions: ['ಜ್ವರ ಎಂದರೇನು?', 'ರಕ್ತದೊತ್ತಡ ಎಂದರೇನು?', 'ಮಧುಮೇಹ ಎಂದರೇನು?', 'HbA1c ಎಂದರೇನು?', 'ನಿರ್ಜಲೀಕರಣ ಎಂದರೇನು?'] },
 } as const;
 
 const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare', 'q_why', 'q_transport', 'q_report'];
+type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic };
+type Turn = { question: Question; result: AskResult };
 
 /** Self-harm gets the calm panel. The number is a second check: only the fixed self-harm reply names Tele-MANAS. */
 const isSelfHarm = (r: AskResult) => r.intent === 'self_harm' || r.answer.includes('14416');
@@ -25,8 +26,8 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   const { api, t, lang, home, reload } = ctx;
   const [text, setText] = useState('');
   const [heard, setHeard] = useState<string | null>(null);
-  const [asked, setAsked] = useState<{ q: string; via: 'voice' | 'text' } | null>(null);
-  const [result, setResult] = useState<AskResult | null>(null);
+  const [asked, setAsked] = useState<Question | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState<ApiFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const [urgent, setUrgent] = useState<AskResult | null>(null);
@@ -36,33 +37,66 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   const [choosing, setChoosing] = useState<Flow | null>(null);
   const mic = useMic(lang, setHeard);
   const answerRef = useRef<HTMLDivElement>(null);
-  const lastEducation = useRef<KnowledgeTopic | null>(null);
-  const lastTask = useRef<string | undefined>(undefined);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const request = useRef<AbortController | null>(null);
   const healthCopy = HEALTH_PROMPTS[lang];
-  useEffect(() => { lastEducation.current = null; lastTask.current = undefined; }, [ctx.token, lang]);
+  const latest = turns.at(-1);
+  const result = latest?.result;
+  const previousTopic = result && !result.handoff && !result.urgent ? result.knowledge?.topic : undefined;
 
-  useEffect(() => { if (result) answerRef.current?.focus(); }, [result]);
+  useEffect(() => setVoiceOk(home.consents.voice), [ctx.token, home.consents.voice]);
+  useEffect(() => {
+    setTurns([]);
+    setAsked(null);
+    setBusy(false);
+    setError(null);
+    setText('');
+    setHeard(null);
+    setUrgent(null);
+    return () => { request.current?.abort(); request.current = null; };
+  }, [ctx.token, lang]);
 
-  async function ask(q: string, via: 'voice' | 'text') {
-    setAsked({ q, via });
+  useEffect(() => { if (result && !result.urgent) answerRef.current?.focus(); }, [result]);
+
+  async function send(question: Question) {
+    if (request.current) return;
+    const current = new AbortController();
+    request.current = current;
+    const { q, via, ...context } = question;
+    setAsked(question);
     setHeard(null);
     setBusy(true);
     setError(null);
-    setResult(null);
     try {
-      const query = resolveEducationFollowup(q, lastEducation.current);
-      const taskFollowup = [t('q_when'), t('q_prepare'), t('q_why')].includes(q) || /^(?:when is it due|how (?:do|should) i prepare|why is it (?:needed|important))[?.!]?$ /i.test(q + ' ');
-      const r = await api.ask(query, lang, via, focusTask?.id ?? (taskFollowup ? lastTask.current : undefined));
-      lastEducation.current = !r.handoff && !r.urgent && r.answer.includes('\n\nSource: ') ? retrieveEducationTopic(query) : null;
-      lastTask.current = !r.handoff && !r.urgent && r.answerSource.type === 'approved_plan' ? r.answerSource.taskId : undefined;
+      const r = await api.ask(q, lang, via, context);
+      if (current.signal.aborted) return;
       if (r.urgent) setUrgent(r);
-      setResult(r);
-      if (via === 'text') setText('');
+      setTurns((history) => [...history.slice(-5), { question, result: r }]);
+      if (via === 'text') setText((draft) => draft.trim() === q ? '' : draft);
     } catch (e) {
-      setError(toFailure(e));
+      if (!current.signal.aborted) setError(toFailure(e));
     } finally {
-      setBusy(false);
+      if (request.current === current) {
+        request.current = null;
+        setBusy(false);
+      }
     }
+  }
+
+  function ask(q: string, via: 'voice' | 'text') {
+    const taskFollowup = [t('q_when'), t('q_prepare'), t('q_why')].includes(q) ||
+      /^(?:when is it due|how (?:do|should) i prepare|why is it (?:needed|important))[?.!]?$/i.test(q);
+    const taskId = focusTask?.id ?? (taskFollowup && result?.answerSource.type === 'approved_plan' && !result.handoff ? result.answerSource.taskId : undefined);
+    return send({ q, via, ...(taskId ? { taskId } : {}), ...(previousTopic ? { previousTopic } : {}) });
+  }
+
+  function newChat() {
+    setTurns([]);
+    setAsked(null);
+    setError(null);
+    setHeard(null);
+    setText('');
+    requestAnimationFrame(() => composerRef.current?.focus());
   }
   const closeUrgent = () => { setUrgent(null); void reload(); };
   const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) void ask(text.trim(), 'text'); };
@@ -72,9 +106,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   }
 
   const action = result?.suggestedAction;
-  const sourceParts = result?.answer.split('\n\nSource: ');
-  const citation = sourceParts?.length === 2 ? /^(.+) — (https:\/\/www\.(?:nhs\.uk|diabetes\.org\.uk)\/[^\s]+)$/.exec(sourceParts[1] ?? '') : null;
-  const answerBody = citation ? sourceParts?.[0] ?? result?.answer ?? '' : result?.answer ?? '';
+  const citation = (reply: AskResult) => reply.knowledge && <p className="mt-0 mb-3 text-base"><strong>{healthCopy.source}{' '}</strong><a className="inline-block py-2 underline text-pen" href={reply.knowledge.url} hrefLang="en" target="_blank" rel="noreferrer" lang="en">{reply.knowledge.name}</a></p>;
   function startAction() {
     if (action?.type !== 'transition') return;
     const task = home.tasks.find((x) => x.id === action.taskId);
@@ -98,29 +130,41 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
       <div aria-live="polite">
         {busy && <p className="rounded-xl bg-wash p-4 font-semibold">{t('askThinking')}…</p>}
       </div>
-      {error && <div className="mb-5"><PatientError error={error} t={t} {...(asked ? { onRetry: () => void ask(asked.q, asked.via) } : {})} /></div>}
+      {error && <div className="mb-5"><PatientError error={error} t={t} {...(asked ? { onRetry: () => void send(asked) } : {})} /></div>}
 
-      {result && !busy && (
-        <div ref={answerRef} tabIndex={-1} className="mb-6 rounded-2xl border-2 border-pen bg-white p-4 outline-none">
-          {asked && <p className="mt-0 mb-3 text-soft">“{asked.q}”</p>}
-          <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{answerBody}</p>
-          {citation && <p className="mt-0 mb-3 text-sm"><strong>{healthCopy.source}: </strong><a className="underline text-pen" href={citation[2]} target="_blank" rel="noreferrer">{citation[1]}</a></p>}
+      {turns.length > 1 && <details className="mb-4 rounded-xl border border-line bg-white px-4 py-2">
+        <summary className="min-h-11 cursor-pointer py-2 font-semibold">{healthCopy.history}</summary>
+        <ol className="m-0 list-none p-0">
+          {turns.slice(0, -1).map(({ question, result: reply }) => <li key={reply.messageId} className="border-t border-line py-3 break-words">
+            <p className="m-0 font-semibold">“{question.q}”</p>
+            <p className="mt-2 whitespace-pre-line" lang={reply.answerLang}>{reply.answer}</p>
+            {citation(reply)}
+          </li>)}
+        </ol>
+      </details>}
+
+      {latest && result && (
+        <div ref={answerRef} tabIndex={-1} className="mb-6 rounded-2xl border-2 border-pen bg-white p-4 outline-none break-words">
+          <p className="mt-0 mb-3 text-soft">“{latest.question.q}”</p>
+          <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
+          {citation(result)}
           {result.handoff ? (
             <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('askHandoff')}</p>
-          ) : result.answerSource.type !== 'none' && (
+          ) : !result.knowledge && result.answerSource.type !== 'none' && (
             <p className="mb-4 flex items-center gap-2 text-leaf"><Icon name="check" />{t(result.answerSource.type === 'approved_plan' ? 'askFromPlan' : 'askFixed')}</p>
           )}
           <div className="grid gap-3">
             {action?.type === 'transition' && (
-              <button className={`btn btn-xl ${action.to === 'needs_help' ? 'btn-help' : 'btn-done'}`} onClick={startAction}>
+              <button className={`btn btn-xl ${action.to === 'needs_help' ? 'btn-help' : 'btn-done'}`} disabled={busy} onClick={startAction}>
                 {t(action.to === 'needs_help' ? (action.helpReason === 'feel_fine' ? 'confirmTell' : 'askActionHelp') : 'askActionDone')}
               </button>
             )}
             {(result.handoff || action?.type === 'call_clinic') && (
               <a className="btn btn-xl btn-pen" href={`tel:${home.clinic.phone}`}><Icon name="phone" />{t('callClinic')}</a>
             )}
-            {lastEducation.current && !result.handoff && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(healthCopy.more, 'text')}>{healthCopy.more}</button>}
-            <ListenButton key={result.messageId} text={answerBody} lang={result.answerLang} t={t} quiet />
+            {previousTopic && !result.knowledge?.detail && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(healthCopy.more, 'text')}>{healthCopy.more}</button>}
+            <ListenButton key={result.messageId} text={result.answer} lang={result.answerLang} t={t} quiet />
+            <button className="btn btn-xl btn-plain" type="button" disabled={busy} onClick={newChat}>{healthCopy.newChat}</button>
           </div>
         </div>
       )}
@@ -131,6 +175,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
           <p className="mt-0 mb-4 text-[1.35rem] font-bold">“{heard}”</p>
           <div className="grid gap-3">
             <button className="btn btn-xl btn-pen" onClick={() => void ask(heard, 'voice')}><Icon name="check" />{t('askHeardRight')}</button>
+            <button className="btn btn-xl" onClick={() => { setText(heard.slice(0, 1000)); setHeard(null); requestAnimationFrame(() => composerRef.current?.focus()); }}>{healthCopy.edit}</button>
             <button className="btn btn-xl" onClick={() => { setHeard(null); mic.start(); }}><Icon name="mic" />{t('askHeardWrong')}</button>
             <button className="btn btn-xl btn-plain" onClick={() => setHeard(null)}>{t('cancel')}</button>
           </div>
@@ -151,7 +196,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
 
           <form onSubmit={submit} className="mt-6">
             <label className="block font-bold" htmlFor="ask-text">{t('askType')}</label>
-            <textarea id="ask-text" className="field mt-2 rounded-xl border-2 text-[1.1rem]" rows={2} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea ref={composerRef} id="ask-text" className="field mt-2 rounded-xl border-2 text-[1.1rem]" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
             <button className="btn btn-xl mt-3 w-full" disabled={busy || !text.trim()}>{t('askSend')}</button>
           </form>
 

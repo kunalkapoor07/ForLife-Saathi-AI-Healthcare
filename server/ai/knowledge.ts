@@ -1,3 +1,5 @@
+import type { AskKnowledgeTopic, Lang } from '../../shared/types.ts';
+
 // Small curated retrieval corpus: concise general education only, not diagnosis.
 // Sources are provider-authored public health pages; no unvalidated generated advice.
 export const EXTRA_HEALTH_INFO = {
@@ -49,15 +51,13 @@ export const HEALTH_SOURCES = {
   vaccination: { name: 'NHS – Vaccination', url: 'https://www.nhs.uk/vaccinations/why-vaccination-is-important-and-the-safest-way-to-protect-yourself/' },
   headache: { name: 'NHS – Headaches', url: 'https://www.nhs.uk/symptoms/headaches/' },
   diarrhea: { name: 'NHS – Diarrhoea and vomiting', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
-} as const;
-
-export type KnowledgeTopic = keyof typeof HEALTH_SOURCES;
-export type KnowledgeLanguage = 'en' | 'hi' | 'kn';
+} as const satisfies Record<AskKnowledgeTopic, { name: string; url: string }>;
+type KnowledgeTopic = AskKnowledgeTopic;
 const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
   fever: ['fever','high temperature','बुखार','bukhar','bukhaar','ಜ್ವರ'],
   cold_cough: ['cold','a cold','common cold','cough','a cough','सर्दी','जुकाम','ज़ुकाम','खांसी','खाँसी','sardi','khansi','zukam','ನೆಗಡಿ','ಕೆಮ್ಮು'],
   dehydration: ['dehydration','निर्जलीकरण','पानी की कमी','pani ki kami','dehydration ka matlab','ನಿರ್ಜಲೀಕರಣ'],
-  blood_pressure: ['blood pressure','high blood pressure','hypertension','bp','रक्तचाप','ब्लड प्रेशर','बीपी','रक्त चाप','रಕ್ತದೊತ್ತಡ','ರಕ್ತದ ಒತ್ತಡ','ಅಧಿಕ ರಕ್ತದೊತ್ತಡ'],
+  blood_pressure: ['blood pressure','high blood pressure','hypertension','bp','रक्तचाप','ब्लड प्रेशर','बीपी','रक्त चाप','ರಕ್ತದೊತ್ತಡ','ರಕ್ತದ ಒತ್ತಡ','ಅಧಿಕ ರಕ್ತದೊತ್ತಡ'],
   diabetes: ['type 2 diabetes','type ii diabetes','diabetes','मधुमेह','टाइप 2 मधुमेह','डायबिटीज','डायबिटीज़','sugar','madhumeh','ಮಧುಮೇಹ','ಟೈಪ್ 2 ಮಧುಮೇಹ'],
   hba1c: ['hba1c','hba1c test','a1c','a1c test','एचबीए1सी','एचबीए1सी जांच','एचबीए1सी टेस्ट','ಎಚ್‌ಬಿಎ1ಸಿ'],
   blood_test: ['blood test','a blood test','blood tests','खून की जांच','खून की जाँच','रक्त परीक्षण','ब्लड टेस्ट','blood test ka matlab','ರಕ್ತ ಪರೀಕ್ಷೆ'],
@@ -67,47 +67,34 @@ const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
 };
 
 function normalize(value: string): string {
-  return value.normalize('NFKC').toLowerCase().trim().replace(/[?.!।]+$/u,'').replace(/\s+/g,' ');
+  return value.normalize('NFKC').toLowerCase().trim().replace(/[?.!।]+$/u,'').replace(/\s+/g,' ')
+    .replace(/^please\s+/u, '').replace(/,?\s+please$/u, '');
 }
 
 // Require the full remaining text to be an approved alias. Never use fuzzy keyword
 // matches for no-handoff responses: mixed, personal, and injection prompts must abstain.
 export function retrieveEducationTopic(question: string): KnowledgeTopic | null {
   const q = normalize(question);
-  const english = q.match(/^(?:what (?:is|are)|define|explain|tell me (?:more )?about) (.+)$/u);
+  const english = q.match(/^(?:(?:can (?:you|saathi)|could you) )?(?:what (?:is|are)|define|explain|tell me (?:more )?about) (.+)$/u);
   const meaning = q.match(/^what does (.+) mean$/u);
   const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai|ಎಂದರೇನು|ಅಂದರೆ ಏನು|ಎಂದರೆ ಏನು)$/u);
   const term = english?.[1] ?? meaning?.[1] ?? indian?.[1];
   if (!term) return null;
   for (const topic of Object.keys(ALIASES) as KnowledgeTopic[]) {
-    if (ALIASES[topic].includes(term.trim())) return topic;
+    if (ALIASES[topic].some((alias) => normalize(alias) === term.trim())) return topic;
   }
   return null;
 }
 
-export function knowledgeCitation(topic: KnowledgeTopic): string {
-  const source = HEALTH_SOURCES[topic];
-  return source.name + ' — ' + source.url;
-}
-
-// Expose safe contextual suggestions derived from the last educational topic only.
-// A follow-up is never resolved from personal symptom history or untrusted model text.
-const FOLLOWUP: Record<KnowledgeTopic, string> = {
-  fever:'fever', cold_cough:'common cold', dehydration:'dehydration', blood_pressure:'blood pressure',
-  diabetes:'type 2 diabetes', hba1c:'HbA1c', blood_test:'blood test', vaccination:'vaccination',
-  headache:'headache', diarrhea:'diarrhoea',
-};
-export function resolveEducationFollowup(question: string, previous: KnowledgeTopic | null): string {
-  if (previous === null) return question;
-  if (/^(?:tell me more|explain more|what does that mean|और बताइए|और समझाइए|इसका क्या मतलब है|ಇನ್ನಷ್ಟು ಹೇಳಿ|ಇನ್ನಷ್ಟು ವಿವರಿಸಿ|ಅದಕ್ಕೆ ಅರ್ಥವೇನು)$/u.test(normalize(question))) {
-    return 'Tell me more about ' + FOLLOWUP[previous];
-  }
-  return question;
+// Context is just the previous public topic. Accept only complete phrases so
+// the new turn cannot introduce personal or urgent details through this path.
+export function isEducationFollowup(question: string): boolean {
+  return /^(?:tell me more|explain more|what does that mean|can you explain more|और बताइए|और बताएं|और समझाइए|इसका क्या मतलब है|aur bataiye|aur batao|ಇನ್ನಷ್ಟು ಹೇಳಿ|ಇನ್ನಷ್ಟು ವಿವರಿಸಿ|ಅದಕ್ಕೆ ಅರ್ಥವೇನು)$/u.test(normalize(question));
 }
 
 // Second, still source-bound information paragraph for explicit topic follow-ups.
 // It is emitted only after an educational query has resolved to a specific card.
-const DETAILS: Record<KnowledgeTopic, Record<KnowledgeLanguage,string>> = {
+const DETAILS: Record<KnowledgeTopic, Record<Lang, string>> = {
   fever:{
     en:'Temperature varies between people and throughout the day. Follow the instructions for your thermometer. A person can feel feverish even if the reading is below 38°C.',
     hi:'शरीर का तापमान व्यक्ति और दिन के समय के अनुसार बदलता है। थर्मामीटर के निर्देश मानें। 38°C से कम तापमान होने पर भी किसी को बुखार जैसा लग सकता है।',
@@ -159,6 +146,10 @@ const DETAILS: Record<KnowledgeTopic, Record<KnowledgeLanguage,string>> = {
     kn:'ದ್ರವ ನಷ್ಟವನ್ನು ಗಮನಿಸುವುದು ಮುಖ್ಯ. ಕುಡಿಯಲು ಕಷ್ಟವಾದರೆ ವೈದ್ಯಕೀಯ ಸಲಹೆ ಪಡೆಯಿರಿ; ಔಷಧಗಾರ ಸೂಕ್ತ ಮೌಖಿಕ ಪುನರ್ಜಲೀಕರಣ ಉತ್ಪನ್ನ ಸೂಚಿಸಬಹುದು.',
   },
 };
-export function educationDetail(topic: KnowledgeTopic, language: KnowledgeLanguage, question: string): string {
-  return /^tell me more about\s/u.test(normalize(question)) ? DETAILS[topic][language] : '';
+export function educationDetail(topic: KnowledgeTopic, language: Lang): string {
+  return DETAILS[topic][language];
+}
+
+export function asksForEducationDetail(question: string): boolean {
+  return /^(?:can you |could you )?tell me more about\s/u.test(normalize(question));
 }

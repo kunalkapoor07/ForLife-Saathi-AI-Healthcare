@@ -1,6 +1,6 @@
 import type { Appointment, AppointmentPurpose } from '../../../shared/types.ts';
 import type {
-  ApproveResult, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
+  ApproveResult, AskKnowledgeTopic, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
   ReportDraft, ReportKind, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, Worklist,
 } from '../../../shared/types.ts';
@@ -59,7 +59,8 @@ export function patientApi(token: string) {
     prefs: (p: { language?: Lang; textSize?: TextSize }) => c<{ language: Lang; textSize: TextSize }>('PATCH', '/prefs', p),
     move: (taskId: string, to: PatientMove, helpReason?: HelpReason, note?: string) =>
       c<PatientTask>('POST', `/tasks/${enc(taskId)}/transition`, { to, ...(helpReason ? { helpReason } : {}), ...(note ? { note } : {}) }),
-    ask: (text: string, lang: Lang, via: 'voice' | 'text', taskId?: string) => c<AskResult>('POST', '/ask', { text, lang, via, ...(taskId ? { taskId } : {}) }),
+    ask: (text: string, lang: Lang, via: 'voice' | 'text', context?: { taskId?: string; previousTopic?: AskKnowledgeTopic }) =>
+      c<AskResult>('POST', '/ask', { text, lang, via, ...context }),
     voiceConsent: (granted: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'voice', granted }),
     share: (caregiverName: string, relation: string, canAct: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct }),
     unshare: (caregiverId: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: false, caregiverId }),

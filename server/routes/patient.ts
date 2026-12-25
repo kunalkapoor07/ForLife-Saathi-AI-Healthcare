@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
+import { ASK_KNOWLEDGE_TOPICS } from '../../shared/types.ts';
 import { homeOf, requireRole } from '../auth.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { one, withTx } from '../db.ts';
@@ -53,6 +54,7 @@ export function patientRoutes(services: Services) {
     const body = await readBody(c, z.strictObject({
       text: z.string().trim().min(1, 'cannot be empty').max(1000, 'can be at most 1,000 characters'),
       lang: zLang, via: z.enum(['voice', 'text']).default('text'), taskId: zUuid.optional(),
+      previousTopic: z.enum(ASK_KNOWLEDGE_TOPICS).optional(),
     }));
     return c.json(await ask(services, homeOf(c.get('session')), body));
   });

@@ -1,95 +1,186 @@
-import { useEffect, useState } from 'react';
-import { LANG_NAME, MONTHS, UI_LANGS, ui, type UiLang } from '../../shared/i18n.ts';
+import { useEffect, useRef, useState } from 'react';
+import { LANG_NAME, UI_LANGS, ui, type UiLang } from '../../shared/i18n.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
-import { addDays, longDate, parts, weekday } from './lib/dates.ts';
-import { go, Link } from './lib/router.tsx';
-import { openShowcase } from './lib/session.ts';
-import { useAction } from './lib/useLoad.ts';
-import { ErrorNote, PrototypeLabel, Wordmark } from './ui/common.tsx';
-import { Icon } from './ui/icons.tsx';
+import { Link } from './lib/router.tsx';
+import { MarketingHeader } from './Landing.tsx';
+import { Icon, type IconName } from './ui/icons.tsx';
+import { ShowcaseLauncher } from './ui/ShowcaseLauncher.tsx';
 
-const istToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-const STEPS = [
-  ['The doctor approves', 'Paste the consultation note. Tests, vaccines and visits are listed, each beside the sentence it came from. Medicines are left alone. Nothing goes out until the doctor approves it.'],
-  ['The patient answers', 'By link, by phone call or on paper, in English, Hindi or Kannada. The link has large text and a Listen button, with no app and no password. They answer: done, I need help, or not now.'],
-  ['The clinic closes it', 'Anything late, stuck or unanswered comes to one list, with the reason and the next step. A task is finished only when the clinic confirms it.'],
-] as const;
+const tourSteps = [
+  { id: 'plan', label: 'Care plan', icon: 'file', heading: 'Review the care plan', description: 'Saathi identifies follow-up tasks in a consultation note. The doctor checks the original wording and approves the plan before it reaches the patient.' },
+  { id: 'patient', label: 'Patient portal', icon: 'people', heading: 'See what the patient sees', description: 'Try the same plan in English, Hindi or Kannada. Patients can use large text, listen to instructions and tell the clinic when they need help.' },
+  { id: 'assistant', label: 'Ask Saathi', icon: 'mic', heading: 'Ask a question about the plan', description: 'Patients can ask by voice or text. This scripted example shows how a reply points back to the care plan.' },
+  { id: 'reminders', label: 'Reminders', icon: 'bell', heading: 'Preview a reminder', description: 'See a sample reminder for the follow-up. This step simulates sending it and uses fictional details.' },
+  { id: 'analytics', label: 'Clinic analytics', icon: 'overview', heading: 'Close the follow-up', description: 'The clinic confirms completed tasks. See how that confirmation updates the clinic’s follow-up counts.' },
+] as const satisfies ReadonlyArray<{ id: string; label: string; icon: IconName; heading: string; description: string }>;
+
+type StepId = typeof tourSteps[number]['id'];
+const task = TEMPLATES.follow_up_visit;
 
 export function DemoLanding() {
-  const [lang, setLang] = useState<UiLang>('hi');
-  const [which, setWhich] = useState<'clinic' | 'patient' | null>(null);
-  const act = useAction();
-  useEffect(() => { document.title = 'ForLife Saathi (prototype)'; }, []);
-  const due = addDays(istToday(), 7);
-  const task = TEMPLATES.flu_vaccine;
+  const [step, setStep] = useState(0);
+  const [lang, setLang] = useState<UiLang>('en');
+  const [revealed, setRevealed] = useState<Partial<Record<StepId, boolean>>>({});
+  const [complete, setComplete] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shouldFocus = useRef(false);
+  const current = tourSteps[step]!;
 
-  const open = (side: 'clinic' | 'patient') => {
-    setWhich(side);
-    void act.run(async () => {
-      const d = await openShowcase();
-      if (side === 'clinic') return go('/clinic');
-      const p = d.demoPatients.find((x) => x.language === 'hi') ?? d.demoPatients[0];
-      if (p) go(`/p?showcase=1#t=${p.patientToken}`);
-    });
-  };
+  useEffect(() => { document.title = 'Guided demo | ForLife Saathi'; }, []);
+  useEffect(() => {
+    if (!shouldFocus.current) return;
+    shouldFocus.current = false;
+    heading.current?.focus();
+  }, [step, complete]);
+
+  function changeStep(index: number) {
+    if (index === step && !complete) return;
+    shouldFocus.current = true;
+    setStep(index);
+    setComplete(false);
+  }
+
+  function finish() {
+    shouldFocus.current = true;
+    setComplete(true);
+  }
+
+  function restart() {
+    setLang('en');
+    setRevealed({});
+    changeStep(0);
+  }
+
+  function reveal() {
+    setRevealed((previous) => ({ ...previous, [current.id]: true }));
+  }
 
   return (
-    <div className="min-h-dvh">
-      <PrototypeLabel />
-      <header className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-5 pt-4">
-        <Wordmark />
-        <Link to="/about" className="flex min-h-10 items-center text-right font-semibold">What it cannot do</Link>
-      </header>
-      <main className="mx-auto max-w-[1120px] px-5 pb-16">
-        <div className="grid items-center gap-x-14 gap-y-10 pt-8 lg:grid-cols-[1fr_400px] lg:pt-12">
-          <div>
-            <h1 className="m-0 max-w-[17ch] text-[2.4rem] leading-[1.08] font-bold tracking-[-0.01em] md:text-[3.5rem]">What the doctor asked for, followed until it is done.</h1>
-            <p className="mt-5 mb-7 max-w-[54ch] text-xl">Saathi turns a doctor’s note into a short plan that a patient over 60 can read or hear in their own language, and shows the clinic every task that is not finished.</p>
-            <div className="flex flex-wrap gap-3">
-              <Link to="/admin" className="btn btn-pen min-h-14 px-6 text-lg">Multi-clinic workspace</Link>
-              <Link to="/login" className="btn min-h-14 px-6 text-lg">Sign in</Link>
-              <Link to="/signup" className="btn min-h-14 px-6 text-lg">Create account</Link>
-              <button className="btn btn-pen min-h-14 px-6 text-lg" disabled={act.busy} onClick={() => open('clinic')}>{act.busy && which === 'clinic' ? 'Opening…' : 'Open the clinic view'}</button>
-              <button className="btn min-h-14 border-2 border-pen px-6 text-lg text-pen" disabled={act.busy} onClick={() => open('patient')}>{act.busy && which === 'patient' ? 'Opening…' : 'Open a patient view'}</button>
-            </div>
-            {act.error && <ErrorNote error={act.error} title="The demo could not start" {...(which ? { onRetry: () => open(which) } : {})} />}
-            <p className="mt-5 mb-0 flex max-w-[54ch] items-start gap-2"><Icon name="alert" size={22} /><span><strong>Do not enter real patient information.</strong> You get your own copy with made-up patients. It stops working after 24 hours.</span></p>
-          </div>
-
-          <figure className="m-0">
-            <div className="flex justify-end gap-1 pb-5" role="group" aria-label="Show the example in">
-              {UI_LANGS.map((l) => <button key={l} lang={l} aria-pressed={lang === l} onClick={() => setLang(l)} className={`btn ${lang === l ? 'border-pen bg-pen text-white' : ''}`}>{LANG_NAME[l]}</button>)}
-            </div>
-            <div className="page-leaf" data-more="true" lang={lang}>
-              <div className="page-leaf-strip text-xl font-bold">{ui(lang, 'next')}</div>
-              <div className="px-5 pt-3 pb-5">
-                <p className="m-0 flex items-center gap-4 border-b-2 border-line pb-2">
-                  <span aria-hidden="true" className="text-[5.5rem] leading-none font-bold text-pen tabular-nums">{parts(due).d}</span>
-                  <span aria-hidden="true" className="text-lg"><span className="block text-2xl font-bold">{MONTHS[lang][parts(due).m - 1]}</span>{weekday(due, lang)}</span>
-                  <span className="sr-only">{longDate(due, lang)}, {weekday(due, lang)}</span>
-                </p>
-                <p className="mt-4 mb-2 text-2xl font-bold">{task.title[lang]}</p>
-                <p className="m-0 text-lg">{task.what[lang]}</p>
-                <div className="mt-4 grid gap-2 font-semibold">
-                  <span className="flex items-center gap-2 rounded-xl bg-leaf px-4 py-3 text-white"><Icon name="check" />{ui(lang, 'iHaveDone')}</span>
-                  <span className="flex items-center gap-2 rounded-xl bg-marigold px-4 py-3"><Icon name="help" />{ui(lang, 'iNeedHelp')}</span>
-                </div>
-              </div>
-            </div>
-            <figcaption className="mt-7 text-soft">The doctor wrote “Flu vaccine this week”. This is what the patient sees.</figcaption>
-          </figure>
+    <div className="saathi-marketing sm-demo">
+      <MarketingHeader demo />
+      <main className="sm-container sm-demo-main">
+        <div className="sm-tour-intro">
+          <p className="sm-kicker"><Icon name="later" size={18} /> Guided demo · About 90 seconds</p>
+          <h1>Follow a care plan from clinic to patient.</h1>
+          <p>Walk through a fictional follow-up at your own pace, from the doctor’s first note to the clinic’s final confirmation.</p>
         </div>
 
-        <h2 className="mt-16 mb-4 text-2xl">How it works</h2>
-        <ol className="m-0 grid list-none gap-x-10 gap-y-6 p-0 md:grid-cols-3">
-          {STEPS.map(([h, p], i) => (
-            <li key={h} className="border-t-4 border-pen pt-3">
-              <h3 className="mt-0 mb-1 text-xl">{i + 1}. {h}</h3>
-              <p className="m-0">{p}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="sm-tour">
+          <nav className="sm-tour-steps" aria-label="Demo steps">
+            <ol>
+              {tourSteps.map(({ id, label, icon }, index) => (
+                <li key={id}>
+                  <button type="button" aria-current={!complete && step === index ? 'step' : undefined} onClick={() => changeStep(index)}>
+                    <Icon name={icon} /><span>{label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <section className="sm-tour-panel" aria-labelledby="tour-step-heading">
+            {complete ? (
+              <div className="sm-tour-completion">
+                <span className="sm-feature-icon"><Icon name="check" size={26} /></span>
+                <h2 ref={heading} id="tour-step-heading" tabIndex={-1}>Tour complete</h2>
+                <p>Open the full clinic or patient sandbox to try the workflow with sample records.</p>
+                <div className="sm-actions">
+                  <a className="sm-button sm-button-primary" href="#demo-sandbox">Go to the sandbox <Icon name="next" /></a>
+                  <button type="button" className="sm-button" onClick={restart}>Restart tour</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="sm-step-count">Step {step + 1} of {tourSteps.length}</p>
+                <h2 ref={heading} id="tour-step-heading" tabIndex={-1}>{current.heading}</h2>
+                <p className="sm-step-description">{current.description}</p>
+                <StepExample step={current.id} lang={lang} setLang={setLang} revealed={Boolean(revealed[current.id])} reveal={reveal} />
+                <div className="sm-tour-controls">
+                  {step > 0 && <button type="button" className="sm-button" onClick={() => changeStep(step - 1)}><Icon name="back" /> Back</button>}
+                  <button type="button" className="sm-button sm-button-primary" onClick={step === tourSteps.length - 1 ? finish : () => changeStep(step + 1)}>
+                    {step === tourSteps.length - 1 ? 'Finish tour' : 'Next step'} <Icon name="next" />
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+
+        <section className="sm-sandbox" id="demo-sandbox" aria-labelledby="sandbox-title">
+          <div>
+            <h2 id="sandbox-title">Explore the full sandbox</h2>
+            <p>Try the clinic workspace or patient portal with fictional records. Your demo workspace expires after 24 hours. Please use fictional information only.</p>
+          </div>
+          <div>
+            <ShowcaseLauncher onDemoPage patientLanguage={lang} />
+            <Link to="/admin" className="sm-text-link sm-sandbox-admin">Multi-clinic workspace</Link>
+          </div>
+        </section>
       </main>
+    </div>
+  );
+}
+
+function StepExample({ step, lang, setLang, revealed, reveal }: {
+  step: StepId;
+  lang: UiLang;
+  setLang: (lang: UiLang) => void;
+  revealed: boolean;
+  reveal: () => void;
+}) {
+  if (step === 'patient') {
+    return (
+      <div className="sm-example">
+        <div className="sm-language-controls" role="group" aria-label="Example language">
+          {UI_LANGS.map((language) => (
+            <button key={language} type="button" lang={language} aria-pressed={lang === language} onClick={() => setLang(language)}>{LANG_NAME[language]}</button>
+          ))}
+        </div>
+        <div className="sm-example-card" lang={lang}>
+          <strong>{task.title[lang]}</strong>
+          <p>{task.what[lang]}</p>
+          <button type="button" className="sm-button" onClick={reveal} disabled={revealed}><Icon name="help" /> {ui(lang, 'iNeedHelp')}</button>
+        </div>
+        <div className="sm-example-result" role="status">{revealed && 'Sample response recorded for the clinic.'}</div>
+      </div>
+    );
+  }
+
+  const examples = {
+    plan: {
+      label: 'Fictional consultation note',
+      sample: '“Please book a follow-up visit for Farida next Tuesday.”',
+      action: 'Approve sample care plan',
+      result: 'Example follow-up visit approved for Farida.',
+    },
+    assistant: {
+      label: 'Example patient question',
+      sample: '“When did my clinic ask me to come back?”',
+      action: 'Show example answer',
+      result: 'Your care plan asks you to book a follow-up visit for next Tuesday. Source: fictional care plan.',
+    },
+    reminders: {
+      label: 'Simulated patient reminder',
+      sample: '“Farida, this is a reminder to book your follow-up visit for next Tuesday.”',
+      action: 'Run sample reminder',
+      result: 'Simulation complete. No message was sent.',
+    },
+    analytics: {
+      label: 'Fictional follow-up summary',
+      sample: '3 open tasks · 7 confirmed',
+      action: 'Confirm sample task',
+      result: '2 open tasks · 8 confirmed',
+    },
+  };
+  const example = examples[step];
+
+  return (
+    <div className="sm-example">
+      <div className="sm-example-card">
+        <span className="sm-preview-label">{example.label}</span>
+        <p>{example.sample}</p>
+        <button type="button" className="sm-button" onClick={reveal} disabled={revealed}>{example.action} <Icon name="next" /></button>
+      </div>
+      <div className="sm-example-result" role="status">{revealed && example.result}</div>
     </div>
   );
 }

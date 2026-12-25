@@ -10,7 +10,7 @@ test('clinic and public pages: axe clean, nothing sticks out', async ({ page }) 
   const demo = await startDemo(page);
   const id = demo.demoPatients[0]!.id;
   const pages: Array<[string, string]> = [
-    ['/', 'What the doctor asked for'], ['/about', 'What Saathi does'], ['/clinic', 'need'], ['/clinic/patients', 'Patients'],
+    ['/', 'Care that stays with you.'], ['/about', 'What Saathi does'], ['/clinic', 'Review the clinic'], ['/clinic/patients', 'Patients'],
     [`/clinic/patients/${id}`, 'What happened'], [`/clinic/patients/${id}/call`, 'Phone call mode'], [`/clinic/patients/${id}/plan`, 'New plan for'],
     [`/clinic/patients/${id}/report`, 'Add a report for'], ['/clinic/switches', 'Plan drafter'], ['/clinic/numbers', 'Do we know what happened'],
   ];

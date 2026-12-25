@@ -45,7 +45,7 @@ export function clinicRoutes(services: Services) {
     const { noteText } = await readBody(c, z.strictObject({ noteText: zNoteText.min(1, 'cannot be empty') }));
     const patient = await one<{ name: string }>(pool, 'select name from patients where id = $1 and clinic_id = $2 and not archived', [patientId, session.clinicId]);
     if (!patient) throw notFound('This patient');
-    const draft = await draftPlan(services, noteText, session.today, patient.name);
+    const draft = await draftPlan(services, noteText, session.today, patient.name, session.clinicId);
     return c.json(await withTx(pool, (tx) => saveDraft(tx, session, patientId, { noteText, ...draft })), 201);
   });
 
