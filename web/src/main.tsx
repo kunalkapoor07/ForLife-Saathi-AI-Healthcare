@@ -1,16 +1,44 @@
-import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
+import { Component, lazy, StrictMode, Suspense, type ComponentType, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { About } from './About.tsx';
 import { Landing } from './Landing.tsx';
 import { Link, usePath } from './lib/router.tsx';
 import './styles.css';
 
-const AccountPages = lazy(() => import('./clinic/AccountPages.tsx').then(m => ({ default: m.AccountPages })));
-const Workspace = lazy(() => import('./clinic/Workspace.tsx').then(m => ({ default: m.Workspace })));
-const ClinicApp = lazy(() => import('./clinic/ClinicApp.tsx').then(m => ({ default: m.ClinicApp })));
-const DemoLanding = lazy(() => import('./DemoLanding.tsx').then(m => ({ default: m.DemoLanding })));
-const PatientApp = lazy(() => import('./patient/PatientApp.tsx').then(m => ({ default: m.PatientApp })));
-const PrintCard = lazy(() => import('./patient/PrintCard.tsx').then(m => ({ default: m.PrintCard })));
+function lazyRoute<T extends ComponentType>(load: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      return await load();
+    } catch (error) {
+      // A tab already open during deployment can request a retired route asset.
+      const assetFailed = error instanceof Error &&
+        /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css/i.test(error.message);
+      if (assetFailed && navigator.onLine) {
+        try {
+          const key = `saathi:asset-refresh:${window.location.pathname}`;
+          const now = Date.now();
+          const lastRefresh = Number(sessionStorage.getItem(key));
+          if (now - lastRefresh >= 30_000) {
+            sessionStorage.setItem(key, String(now));
+            window.location.reload();
+            // Keep the loading view visible while the new document starts.
+            return await new Promise<never>(() => {});
+          }
+        } catch {
+          // If storage or navigation is unavailable, render the manual recovery page.
+        }
+      }
+      throw error;
+    }
+  });
+}
+
+const AccountPages = lazyRoute(() => import('./clinic/AccountPages.tsx').then(m => ({ default: m.AccountPages })));
+const Workspace = lazyRoute(() => import('./clinic/Workspace.tsx').then(m => ({ default: m.Workspace })));
+const ClinicApp = lazyRoute(() => import('./clinic/ClinicApp.tsx').then(m => ({ default: m.ClinicApp })));
+const DemoLanding = lazyRoute(() => import('./DemoLanding.tsx').then(m => ({ default: m.DemoLanding })));
+const PatientApp = lazyRoute(() => import('./patient/PatientApp.tsx').then(m => ({ default: m.PatientApp })));
+const PrintCard = lazyRoute(() => import('./patient/PrintCard.tsx').then(m => ({ default: m.PrintCard })));
 
 function App() {
   const path = usePath();
@@ -37,7 +65,10 @@ class Boundary extends Component<{ children: ReactNode }, { broken: boolean }> {
         <p>Nothing you saved is lost. Open the page again.</p>
         <p lang="hi">पेज रुक गया है। कृपया फिर से खोलें।</p>
         <p lang="kn">ಪುಟ ನಿಂತುಹೋಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ತೆರೆಯಿರಿ.</p>
-        <button className="btn btn-xl" onClick={() => window.location.reload()}>Open again</button>
+        <div className="flex flex-wrap gap-3">
+          <button className="btn btn-xl" onClick={() => window.location.reload()}>Open again</button>
+          <a className="btn btn-xl" href="/">Go to the homepage</a>
+        </div>
       </main>
     );
   }
