@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LANG_NAME } from '../../../shared/i18n.ts';
-import { REPORT_KINDS, type Lang, type Localized, type ReportDraft, type ReportKind, type ReportValue } from '../../../shared/types.ts';
+import { IMPORT_WARNINGS, REPORT_KINDS, type ImportWarning, type Lang, type Localized, type ReportDraft, type ReportKind, type ReportValue } from '../../../shared/types.ts';
 import { go, Link } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { SAMPLE_REPORTS } from '../samples.ts';
@@ -32,6 +32,7 @@ export function ReportPage({ id }: { id: string }) {
   const [importProgress, setImportProgress] = useState('');
   const [importStatus, setImportStatus] = useState('');
   const [importError, setImportError] = useState('');
+  const [importWarnings, setImportWarnings] = useState<ImportWarning[]>([]);
   const activeImport = useRef<AbortController | null>(null);
   const act = useAction();
   const on = me.clinic.features.report_explainer;
@@ -67,6 +68,10 @@ export function ReportPage({ id }: { id: string }) {
       const { readReportDocument } = await import('./report-document.ts');
       const result = await readReportDocument(documentFile, signal, setImportProgress);
       setText(result.text);
+      setImportWarnings([
+        ...(result.lowConfidence ? ['scan_unclear' as const] : result.usedOcr ? ['read_from_scan' as const] : []),
+        ...(result.truncated ? ['text_cut_off' as const] : []),
+      ]);
       setImportStatus([
         result.usedOcr ? 'Text recognized from the file.' : 'Text copied from the PDF.',
         result.lowConfidence ? 'Some words may be unclear. Check each value and unit against the original.' : 'Compare the text with the original before creating a draft.',
@@ -83,7 +88,7 @@ export function ReportPage({ id }: { id: string }) {
     }
   };
   const read = (manual: boolean) => void act.run(async () => {
-    const body = { kind, text, ...(manual ? { manual: true } : {}) };
+    const body = { kind, text, importWarnings, ...(manual ? { manual: true } : {}) };
     const r = draft ? await api.correctReport(draft.reportId, body) : await api.report(id, { ...body, ...(taskId ? { taskId } : {}) });
     setDraft(r);
     setWords(r.draftExplanation);
@@ -100,6 +105,7 @@ export function ReportPage({ id }: { id: string }) {
   });
   const edit = () => {
     setText(source);
+    setImportWarnings(IMPORT_WARNINGS.filter((w) => draft?.warnings.includes(w)));
     setImportStatus('');
     setImportError('');
     setDocumentFile(null);
@@ -144,7 +150,7 @@ export function ReportPage({ id }: { id: string }) {
                 <p role="status" className={importProgress || importStatus ? 'm-0' : 'sr-only'}>{importProgress || importStatus}</p>
                 {importError && <p role="alert" className="m-0 text-alarm">{importError}</p>}
               </section>
-              <label className="font-semibold">Text of the report<textarea className="field mt-1 font-normal" rows={9} maxLength={8000} value={text} disabled={!!importProgress} onChange={(e) => setText(e.target.value)} /></label>
+              <label className="font-semibold">Text of the report<textarea className="field mt-1 font-normal" rows={9} maxLength={8000} value={text} disabled={!!importProgress} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) setImportWarnings([]); }} /></label>
               <p className="m-0 text-soft">Do not enter real patient information.</p>
               {act.error && <ErrorNote error={act.error} title="The report was not read" />}
               <div className="flex flex-wrap gap-3">
@@ -155,7 +161,7 @@ export function ReportPage({ id }: { id: string }) {
             </div>
             {!editing && <section>
               <h2 className="mt-0 mb-2 text-lg">Use a sample report</h2>
-              <div className="grid gap-2">{SAMPLE_REPORTS.map((s) => <button key={s.id} className="btn justify-start text-left" disabled={!!importProgress || act.busy} onClick={() => { setText(s.text); setKind(s.kind); setImportStatus(''); }}>{s.label}</button>)}</div>
+              <div className="grid gap-2">{SAMPLE_REPORTS.map((s) => <button key={s.id} className="btn justify-start text-left" disabled={!!importProgress || act.busy} onClick={() => { setText(s.text); setKind(s.kind); setImportStatus(''); setImportWarnings([]); }}>{s.label}</button>)}</div>
             </section>}
           </div>
         </>
