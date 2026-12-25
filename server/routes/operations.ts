@@ -192,7 +192,7 @@ export function operationsRoutes({pool}:Services) {
       if(count!.n>=100) throw new AppError('rate_limited','Maximum 100 fictional patients per clinic.');
       const p=await one<{id:string}>(tx,"insert into patients(clinic_id,name,phone,age,language,lives_with,about,text_size) values($1,$2,$8,$3,$4,$5,$6,$7) returning id",[s.clinicId,b.name,b.age,b.language,b.livesWith,b.about,b.textSize,w?.persistent?b.phone:'0000000000']);
       await audit(tx,s,'patient.registered',{patientId:p!.id});
-      if(w?.persistent){await putPatientDetails(tx,s.clinicId,p!.id,b);await tx.query('update patients set contact_permission=true,contact_permission_at=now() where id=$1',[p!.id]);return {id:p!.id,invite:await issueInvite(tx,s.clinicId,null,p!.id)};}
+      if(w?.persistent){await putPatientDetails(tx,s.clinicId,p!.id,b);await tx.query('update patients set contact_permission=true,contact_permission_at=now() where id=$1',[p!.id]);return {id:p!.id};}
       return {id:p!.id,...await renewPatientLink(tx,s.clinicId,p!.id)};
     }),201);
   });
@@ -206,7 +206,6 @@ export function operationsRoutes({pool}:Services) {
       const phone=w?.persistent?b.phone!:old.phone;
       await tx.query('update patients set name=$3,age=$4,language=$5,lives_with=$6,about=$7,text_size=$8,phone_verified_at=case when phone=$9 then phone_verified_at else null end,phone=$9,reminder_consent=case when phone=$9 then reminder_consent else false end where clinic_id=$1 and id=$2',[s.clinicId,id,b.name,b.age,b.language,b.livesWith,b.about,b.textSize,phone]);
       if(w?.persistent){await putPatientDetails(tx,s.clinicId,id,b);await tx.query('update patients set contact_permission=true,contact_permission_at=now() where id=$1',[id]);}
-      if(phone!==old.phone) await tx.query('update accounts set phone=$2,phone_verified_at=null where patient_id=$1',[id,phone]);
       await audit(tx,s,'patient.updated',{patientId:id});
     });
     return c.json({ok:true});
@@ -217,7 +216,7 @@ export function operationsRoutes({pool}:Services) {
     return c.json(await withTx(pool,async tx=>{
       const p=await one(tx,'select p.id from patients p join clinics cl on cl.id=p.clinic_id join sandboxes b on b.id=cl.sandbox_id where p.id=$1 and p.clinic_id=$2 and b.persistent and not p.archived for update of p',[id,s.clinicId]);
       if(!p) throw notFound('Patient');
-      if(await one(tx,'select id from accounts where patient_id=$1',[id])) throw new AppError('conflict','This patient has an account. Use their recovery code.');
+      if(await one(tx,'select patient_id from patient_clinic_links where patient_id=$1 and revoked_at is null',[id])) throw new AppError('conflict','This patient is already connected to your clinic.');
       const invite=await issueInvite(tx,s.clinicId,null,id);
       await audit(tx,s,'patient.invited',{patientId:id});
       return {invite};
@@ -230,7 +229,8 @@ export function operationsRoutes({pool}:Services) {
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
       if(!await one(tx,'update patients set archived=true,reminder_consent=false where id=$1 and clinic_id=$2 returning id',[id,s.clinicId])) throw notFound('Patient');
       await tx.query('update sessions set revoked_at=now() where patient_id=$1 and clinic_id=$2 and revoked_at is null',[id,s.clinicId]);
-      await tx.query('update accounts set disabled_at=now() where patient_id=$1 and disabled_at is null',[id]);
+      await tx.query('update patient_clinic_links set revoked_at=now() where patient_id=$1 and clinic_id=$2 and revoked_at is null',[id,s.clinicId]);
+      await tx.query("update patient_clinic_requests set status='declined',reviewed_at=now() where patient_id=$1 and clinic_id=$2 and status='pending'",[id,s.clinicId]);
       await tx.query("update appointments set status='cancelled',updated_at=now() where patient_id=$1 and clinic_id=$2 and status='booked'",[id,s.clinicId]);
       await tx.query('update account_invites set used_at=now() where patient_id=$1 and used_at is null',[id]);
       await audit(tx,s,'patient.archived',{patientId:id});

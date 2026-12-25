@@ -1,6 +1,24 @@
-import { expect,test } from '@playwright/test';
+import { expect,test,type APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { startDemo,expectNoOverflow } from './helpers.ts';
+
+async function createDoctor(request:APIRequestContext,admin:string,clinicId:string){
+ const username='doctor'+randomUUID().slice(0,8),password='SaathiDoctor1!';
+ const staff=await request.post('/api/workspace/clinics/'+clinicId+'/staff',{headers:{Authorization:'Bearer '+admin},data:{name:'Fictional doctor',role:'doctor'}});
+ expect(staff.status()).toBe(201);
+ const added=await request.post('/api/accounts/register-invite',{data:{invite:(await staff.json()).code,audience:'clinic',
+  identity:{username,password,name:'Fictional doctor',phone:'+910000000006',email:'',contactPermission:true}}});
+ expect(added.status()).toBe(201);
+ return {username,password,headers:{Authorization:'Bearer '+(await added.json()).token}};
+}
+
+async function approveRequest(request:APIRequestContext,headers:{Authorization:string},patientId:string){
+ const listing=await request.get('/api/clinic/access/requests',{headers});
+ expect(listing.ok()).toBeTruthy();
+ const pending=(await listing.json()).requests[0];
+ const approval=await request.post('/api/clinic/access/requests/'+pending.id+'/review',{headers,data:{decision:'approve',patientId}});
+ expect(approval.ok()).toBeTruthy();
+}
 test('homepage only presents the two account actions and signup offers two experiences',async({page})=>{
  await page.goto('/');
  await expect(page.getByRole('heading',{name:'Care that stays with you.'})).toBeVisible();
@@ -62,6 +80,10 @@ test.describe('mobile patient enrollment',()=>{
   const name='Fictional invite patient',phone='+910000000013';
   const clinic=await request.post('/api/accounts/register-clinic',{data:{username:clinicUsername,password}});
   expect(clinic.status()).toBe(201);
+  const primaryAdmin=(await clinic.json()).token;
+  const primaryDirectory=await request.get('/api/workspace/clinics',{headers:{Authorization:'Bearer '+primaryAdmin}});
+  const primaryId=(await primaryDirectory.json()).clinics[0].id;
+  const doctor=createDoctor(request,primaryAdmin,primaryId);
 
   // Verify what is copied without writing to the computer's clipboard.
   await page.addInitScript(()=>{
@@ -90,52 +112,133 @@ test.describe('mobile patient enrollment',()=>{
   await clinicPhone.pressSequentially(phone.slice(-1));
   await expect(clinicPhone).toHaveValue(phone);
   await page.getByRole('button',{name:'Register patient'}).tap();
-  const initialLink=page.getByLabel('Private patient signup link');
-  await expect(initialLink).toHaveValue(/#invite=[\w-]{43}$/);
-  const firstInvite=await initialLink.inputValue();
-
-  await page.getByRole('button',{name:'Close registration'}).tap();
   const row=page.getByRole('listitem').filter({has:page.getByRole('link',{name,exact:true})});
+  await expect(row.getByText('Record only')).toBeVisible();
   await row.getByRole('button',{name:'Invite patient',exact:true}).tap();
   const privateLink=row.getByLabel('Private patient signup link');
-  await expect(privateLink).not.toHaveValue(firstInvite);
+  await expect(privateLink).toHaveValue(/#invite=[\w-]{43}$/);
+  await expect(row.getByText('Invite ready')).toBeVisible();
   await row.getByRole('button',{name:'Copy signup link'}).tap();
   await expect(row.getByRole('status')).toHaveText('Signup link copied.');
   const copied=await page.evaluate(()=>sessionStorage.getItem('testCopiedSignupLink'));
   expect(copied).toBe(await privateLink.inputValue());
   expect(copied).toMatch(/\/signup\?role=patient#invite=[\w-]{43}$/);
+  await page.getByRole('button',{name:'Clinic invitation code',exact:true}).tap();
+  const code=page.getByLabel('Shareable clinic code');
+  await expect(code).toHaveValue(/^[0-9A-F]{12}$/);
+  const shareCode=await code.inputValue();
+  const shareLink=await page.getByLabel('Clinic invitation link').inputValue();
+  expect(shareLink).toContain('#invite='+shareCode);
   await expectNoOverflow(page);
 
   const patient=await page.context().newPage();
   try{
+   await patient.goto(shareLink);
+   await expect(patient.getByLabel('Clinic invitation code',{exact:true})).toHaveValue(shareCode);
+   await patient.getByRole('link',{name:'Sign in to request clinic access'}).tap();
+   await expect(patient.getByLabel('Clinic invitation code',{exact:true})).toHaveValue(shareCode);
    await patient.goto(copied!);
-   await expect(patient.getByRole('button',{name:'Patient',exact:true})).toHaveAttribute('aria-pressed','true');
-   await expect(patient.getByLabel('Clinic invitation code')).toHaveCount(0);
+   await expect(patient.getByRole('heading',{name:'Create patient account'})).toBeVisible();
+   await expect(patient.getByLabel('Clinic invitation code',{exact:true})).toHaveValue(new URL(copied!).hash.slice('#invite='.length));
    await expectNoOverflow(patient);
-   await patient.getByLabel('Full name').fill(name);
-   const mobile=patient.getByLabel('Mobile number');
-   await expect(mobile).toHaveValue('+91');
-   await mobile.press('End');
-   await mobile.pressSequentially('0000000014');
+   await expect(patient.getByLabel('Full name')).toHaveCount(0);
+   await expect(patient.getByLabel('Mobile number',{exact:true})).toHaveCount(0);
    await patient.getByLabel('Username',{exact:true}).fill(patientUsername);
    await patient.getByLabel('Password',{exact:true}).fill(password);
-   await patient.getByLabel('I authorize storing these contact details').check();
-   await patient.getByRole('button',{name:'Create account',exact:true}).tap();
-   await expect(patient.getByRole('alert')).toContainText('Use the phone number registered with your clinic.');
-   await mobile.fill(phone.slice(3));
    await patient.getByRole('button',{name:'Create account',exact:true}).tap();
    await expect(patient.getByRole('heading',{name:'Save your recovery code'})).toBeVisible();
-   expect(new URL(patient.url()).hash).toBe('');
    await patient.getByRole('button',{name:'I have saved my code'}).tap();
+   const mobile=patient.getByLabel('Registered mobile number');
+   await expect(mobile).toHaveValue('+91');
+   await mobile.fill('+910000000014');
+   await patient.getByRole('button',{name:'Send join request',exact:true}).tap();
+   await expect(patient.getByRole('alert')).toContainText('Use the phone number registered with your clinic.');
+   await mobile.fill(phone.slice(3));
+   await patient.getByRole('button',{name:'Send join request',exact:true}).tap();
+   await expect(patient.getByText('Waiting for clinic doctor approval',{exact:false})).toBeVisible();
+   await expect(patient.getByRole('heading',{name:'Hello, '+name})).toHaveCount(0);
+   const firstDoctor=await doctor;
+   const doctorPage=await page.context().newPage();
+   try{
+    await doctorPage.goto('/login');
+    await doctorPage.getByLabel('Username',{exact:true}).fill(firstDoctor.username);
+    await doctorPage.getByLabel('Password',{exact:true}).fill(firstDoctor.password);
+    await doctorPage.getByRole('button',{name:'Sign in',exact:true}).tap();
+    await expect(doctorPage).toHaveURL(/\/clinic$/);
+    await doctorPage.goto('/clinic/patients');
+    const review=doctorPage.getByRole('region',{name:'Patient join requests'});
+    await expect(review.getByRole('heading',{name:patientUsername})).toBeVisible();
+    await review.getByRole('button',{name:'Approve access'}).tap();
+    await expect(review.getByText('No pending join requests.')).toBeVisible();
+   }finally{await doctorPage.close();}
+   await patient.getByRole('button',{name:'Refresh requests'}).tap();
    await expect(patient.getByRole('heading',{name:'Hello, '+name})).toBeVisible();
+   expect(new URL(patient.url()).hash).toBe('');
+   await expect(patient.getByRole('combobox',{name:'My clinics'})).toHaveCount(0);
    await patient.getByRole('button',{name:'Settings and reports',exact:true}).tap();
    await patient.getByRole('button',{name:'Sign out',exact:true}).tap();
    await expect(patient).toHaveURL(/\/login$/);
+
+   const river=await request.post('/api/accounts/register-clinic',{data:{
+    identity:{username:'river'+suffix,password,name:'Fictional admin',phone,email:'',contactPermission:true},
+    clinic:{name:'River clinic',phone,email:'',address:'',hours:'',registrationNumber:''},
+   }});
+   expect(river.status()).toBe(201);
+   const admin=(await river.json()).token;
+   const riverClinics=await request.get('/api/workspace/clinics',{headers:{Authorization:'Bearer '+admin}});
+   const riverId=(await riverClinics.json()).clinics[0].id;
+   const riverOpened=await request.post('/api/accounts/admin/clinic/'+riverId+'/open',{headers:{Authorization:'Bearer '+admin},data:{}});
+   const staff=(await riverOpened.json()).sessions.coordinator;
+   const staffHeaders={Authorization:'Bearer '+staff};
+   const riverName='Fictional patient at River';
+   const riverRecord=await request.post('/api/clinic/operations/patients',{headers:staffHeaders,data:{name:riverName,age:70,language:'en',livesWith:'family',textSize:'large',about:'',phone,contactPermission:true}});
+   expect(riverRecord.status()).toBe(201);
+   const riverPatient=(await riverRecord.json()).id;
+   const riverDoctor=await createDoctor(request,admin,riverId);
+   const riverInvite=await request.post('/api/clinic/access/invite-code',{headers:staffHeaders,data:{}});
+   expect(riverInvite.ok()).toBeTruthy();
+   const riverCode=(await riverInvite.json()).code;
+   await patient.getByLabel('Clinic invitation code (optional)',{exact:true}).fill(riverCode);
    await patient.getByLabel('Username',{exact:true}).fill(patientUsername);
    await patient.getByLabel('Password',{exact:true}).fill(password);
    await patient.getByRole('button',{name:'Sign in',exact:true}).tap();
+   await expect(patient.getByRole('heading',{name:'River clinic'})).toBeVisible();
+   await patient.getByLabel('Registered mobile number').fill(phone);
+   await patient.getByRole('button',{name:'Send join request',exact:true}).tap();
    await expect(patient).toHaveURL(/\/p$/);
+   await expect(patient.getByText('Waiting for clinic doctor approval',{exact:false})).toBeVisible();
+   await expect(patient.getByRole('combobox',{name:'My clinics'})).toHaveCount(0);
+   await approveRequest(request,riverDoctor.headers,riverPatient);
+   await patient.getByRole('button',{name:'Refresh requests'}).tap();
+   const clinics=patient.getByRole('combobox',{name:'My clinics'});
+   await expect(clinics.getByRole('option')).toHaveCount(2);
+   await clinics.selectOption({label:'River clinic'});
+   await expect(patient.getByRole('heading',{name:'Hello, '+riverName})).toBeVisible();
+   await clinics.selectOption({label:'My clinic'});
    await expect(patient.getByRole('heading',{name:'Hello, '+name})).toBeVisible();
+   const garden=await request.post('/api/workspace/clinics',{headers:{Authorization:'Bearer '+admin},data:{name:'Garden clinic',phone,email:'',address:'',hours:'',registrationNumber:''}});
+   expect(garden.status()).toBe(201);
+   const gardenId=(await garden.json()).id;
+   const gardenOpened=await request.post('/api/accounts/admin/clinic/'+gardenId+'/open',{headers:{Authorization:'Bearer '+admin},data:{}});
+   const gardenStaff={Authorization:'Bearer '+(await gardenOpened.json()).sessions.coordinator};
+   const gardenName='Fictional patient at Garden';
+   const gardenRecord=await request.post('/api/clinic/operations/patients',{headers:gardenStaff,data:{name:gardenName,age:70,language:'en',livesWith:'family',textSize:'large',about:'',phone,contactPermission:true}});
+   expect(gardenRecord.status()).toBe(201);
+   const gardenPatient=(await gardenRecord.json()).id;
+   const gardenDoctor=await createDoctor(request,admin,gardenId);
+   const gardenInvite=await request.post('/api/clinic/operations/patients/'+gardenPatient+'/invite',{headers:gardenStaff,data:{}});
+   expect(gardenInvite.ok()).toBeTruthy();
+   await patient.goto('/signup?role=patient#invite='+(await gardenInvite.json()).invite);
+   await expect(patient.getByRole('heading',{name:'Garden clinic'})).toBeVisible();
+   await patient.getByLabel('Registered mobile number').fill(phone);
+   await patient.getByRole('button',{name:'Send join request',exact:true}).tap();
+   await expect(patient.getByText('Waiting for clinic doctor approval',{exact:false})).toBeVisible();
+   await approveRequest(request,gardenDoctor.headers,gardenPatient);
+   await patient.getByRole('button',{name:'Refresh requests'}).tap();
+   await expect(clinics.getByRole('option')).toHaveCount(3);
+   await clinics.selectOption({label:'Garden clinic'});
+   await expect(patient.getByRole('heading',{name:'Hello, '+gardenName})).toBeVisible();
+   await expectNoOverflow(patient);
   }finally{
    await patient.close();
   }
@@ -155,8 +258,12 @@ test('signed-in patient sees only their personal appointment and care actions',a
  const patient=await request.post('/api/clinic/operations/patients',{headers:auth(staff),data:{name:'Fictional senior',age:75,language:'en',textSize:'large',livesWith:'family',about:'Synthetic only',phone:'+910000000003',contactPermission:true}});
  expect(patient.status()).toBe(201);
  const registered=await patient.json(),username='patient_'+suffix;
- const enrollment=await request.post('/api/accounts/register-invite',{data:{identity:{...identity,username,name:'Fictional senior',phone:'+910000000003'},invite:registered.invite,audience:'patient'}});
+ const invitation=await request.post('/api/clinic/operations/patients/'+registered.id+'/invite',{headers:auth(staff),data:{}});
+ expect(invitation.ok()).toBeTruthy();
+ const enrollment=await request.post('/api/accounts/register-invite',{data:{identity:{...identity,username,name:'Fictional senior',phone:'+910000000003'},invite:(await invitation.json()).invite,audience:'patient'}});
  expect(enrollment.status()).toBe(201);
+ const doctor=await createDoctor(request,admin,clinic.id);
+ await approveRequest(request,doctor.headers,registered.id);
  const me=await request.get('/api/me',{headers:auth(staff)});
  const day=(await me.json()).today;
  const booking=await request.post('/api/clinic/operations/appointments',{headers:auth(staff),data:{patientId:registered.id,day,slot:'10:00',purpose:'consultation'}});

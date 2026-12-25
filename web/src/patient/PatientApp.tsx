@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLoad } from '../lib/useLoad.ts';
 import type { PatientReport } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
@@ -7,9 +7,8 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { AccountProfile } from '../clinic/AccountProfile.tsx';
 import { PatientReminders,reminderTitle } from './PatientReminders.tsx';
 import { PhoneVerification } from '../clinic/PhoneVerification.tsx';
-import { call } from '../lib/http.ts';
-import { go } from '../lib/router.tsx';
-import { PATIENT_KEY } from '../lib/account.ts';
+import { PATIENT_KEY, PATIENT_LOGIN_KEY } from '../lib/account.ts';
+import { PatientAccount, signOutPatient } from './PatientAccount.tsx';
 import { ContactPreferences } from './ContactPreferences.tsx';
 import { Ask } from './Ask.tsx';
 import { Family } from './Family.tsx';
@@ -22,11 +21,18 @@ type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 's
 
 export function PatientApp() {
   const token = useToken();
+  const login=sessionStorage.getItem(PATIENT_LOGIN_KEY);
+  if(login&&!new URLSearchParams(location.hash.slice(1)).has('t')){
+    return <PatientAccount login={login} renderClinic={(scope,selector,refresh)=>
+      <PatientInner key={scope} token={scope} login={login} clinicSelector={selector} refreshClinics={refresh}/>}/>;
+  }
   return <PatientInner key={token} token={token} />;
 }
 
-function PatientInner({ token }: { token: string }) {
-  const p = usePatient(token);
+function PatientInner({ token,login,clinicSelector,refreshClinics }: {
+  token: string; login?: string; clinicSelector?: ReactNode; refreshClinics?: () => Promise<void>;
+}) {
+  const p = usePatient(token,!!login);
   const { load, t, lang } = p;
   const [view, setView] = useView<View>('home');
   const [pickLang, setPickLang] = useState(false);
@@ -40,8 +46,11 @@ function PatientInner({ token }: { token: string }) {
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
   }, [reload]);
+  useEffect(()=>{
+    if(isDeadLink(load.error)) void refreshClinics?.();
+  },[load.error,refreshClinics]);
 
-  if (!token || (isDeadLink(load.error) && !load.data)) {
+  if (!token || (isDeadLink(load.error) && (!load.data || !!login))) {
     return (
       <>
         <PatientTop lang={lang} />
@@ -69,7 +78,7 @@ function PatientInner({ token }: { token: string }) {
   }
 
   const home = load.data;
-  const account=sessionStorage.getItem(PATIENT_KEY)===token;
+  const account=!!login||sessionStorage.getItem(PATIENT_KEY)===token;
   const showcase=new URLSearchParams(location.search).get('showcase')==='1';
   const dashboard=account||showcase;
   const ctx: PatientCtx = { api: p.api, token, home, lang, size: p.size, t, reload, setLang: p.setLang, setSize: p.setSize };
@@ -80,6 +89,7 @@ function PatientInner({ token }: { token: string }) {
     <div className="flex min-h-dvh flex-col">
       <PatientTop lang={lang} />
       <main className="mx-auto w-full max-w-[600px] flex-1 px-4 pt-4 pb-10">
+        {clinicSelector}
         <div className="flex items-stretch justify-between gap-2">
           <button className="btn min-h-14 min-w-0 flex-1 rounded-xl border-2 border-pen px-2 font-bold text-pen" style={{ fontSize: 18 }} onClick={() => setPickLang(true)}>
             <Icon name="globe" size={22} /><span className="sr-only">{t('changeLanguage')}: </span>{LANG_NAME[lang]}
@@ -95,7 +105,7 @@ function PatientInner({ token }: { token: string }) {
         {view === 'care' && <Home ctx={ctx} compact={dashboard} notice={notice} setNotice={setNotice} open={setView}/>}
         {view === 'appointments' && <PatientAppointments ctx={ctx}/>}
         {view === 'reminders' && <PatientReminders ctx={ctx}/>}
-        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>setView('reports')}><Icon name="file"/>{t('reports')}</button><button className="btn btn-xl justify-start" onClick={()=>setView('family')}><Icon name="people"/>{t('familyTitle')}</button><a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={token}/><PhoneVerification token={token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{patientWords(lang).signout}</button>}</>}
+        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>setView('reports')}><Icon name="file"/>{t('reports')}</button><button className="btn btn-xl justify-start" onClick={()=>setView('family')}><Icon name="people"/>{t('familyTitle')}</button><a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={login??token}/><PhoneVerification token={login??token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>void signOutPatient(login??token)}>{patientWords(lang).signout}</button>}</>}
         {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} />:<div className="sheet mt-4 p-4"><p>{patientWords(lang).askDisabled}</p><a className="btn btn-xl" href={`tel:${home.clinic.phone}`}>{t('callClinic')}</a></div>)}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && <Reports reports={home.reports} ctx={ctx} />}

@@ -187,6 +187,7 @@ export interface PatientSummary {
   name: string;
   phone: string;
   phoneVerified?: boolean;
+  portalStatus?: 'record_only' | 'invite_ready' | 'approval_pending' | 'connected';
   birthDate?: string|null;
   gender?: ''|'female'|'male'|'other'|'prefer_not_to_say';
   address?: string;

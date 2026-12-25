@@ -42,7 +42,7 @@ function savedLang(token: string): Lang | null {
   } catch { return null; }
 }
 
-export function usePatient(token: string) {
+export function usePatient(token: string,authenticated=false) {
   const api = useMemo(() => patientApi(token), [token]);
   const [lang, setLangState] = useState<Lang | null>(() => savedLang(token));
   const [size, setSizeState] = useState<TextSize | null>(null);
@@ -69,7 +69,7 @@ export function usePatient(token: string) {
   }, [shownSize, shownLang]);
 
   const t = useCallback<T>((key, vars) => ui(shownLang, key, vars), [shownLang]);
-  return { api, token, load, chosen: lang !== null || sessionStorage.getItem(PATIENT_KEY) === token || new URLSearchParams(location.search).get('showcase')==='1', lang: shownLang, size: shownSize, t, setLang, setSize };
+  return { api, token, load, chosen: authenticated || lang !== null || sessionStorage.getItem(PATIENT_KEY) === token || new URLSearchParams(location.search).get('showcase')==='1', lang: shownLang, size: shownSize, t, setLang, setSize };
 }
 
 export function isDeadLink(e: ApiFailure | null) {
