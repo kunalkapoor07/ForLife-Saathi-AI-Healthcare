@@ -116,7 +116,7 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   await rememberLang(family, new URL(href!).hash.slice(3), 'en');
   await family.setViewportSize({ width: 360, height: 740 });
   await family.goto(href!);
-  await family.getByText(t('careCanAct')).waitFor();
+  await family.getByText(/You can look, but only/).waitFor();
   await expectNoOverflow(family);
   await expectNoAxeViolations(family, true);
 

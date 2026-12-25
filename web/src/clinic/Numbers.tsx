@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Metrics, Ratio } from '../../../shared/types.ts';
+import { metricsCsv, SMALL_DAY } from '../../../shared/metricsCsv.ts';
 import { dayDiff, longDate } from '../lib/dates.ts';
 import { useLoad } from '../lib/useLoad.ts';
 import { ErrorNote } from '../ui/common.tsx';
@@ -29,16 +30,20 @@ export function Numbers() {
 
   const directQuestions = Math.max(0, m.questions.total - m.questions.handedOff);
   const directPct = m.questions.total ? Math.round(directQuestions / m.questions.total * 100) : null;
-  const { operations } = m;
 
   return (
     <>
       <div className="clinic-page-heading"><div><h1>Reports</h1><p>Care outcomes and follow-up activity for this clinic.</p></div><span className="clinic-report-period"><Icon name="calendar" size={18} /> {longDate(m.window.from)} to {longDate(m.window.to)}</span></div>
       {!demo.persistent && <p className="text-soft">Demo data from fictional patients.</p>}
       <RangePicker key={`${m.window.from}/${m.window.to}`} range={m.window} today={me.today} loading={loading} onApply={setRange} />
+      <div className="sheet mt-4 flex flex-wrap items-center gap-3 p-4">
+        <p className="m-0 min-w-0 flex-1 basis-72 text-soft">Both dates are included, midnight to midnight in India. A task counts from the day after its due date. Results are shown as they stand now, so a period can change when staff confirm something later.</p>
+        <button className="btn" onClick={() => downloadCsv(m, demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv')}><Icon name="file" size={18} />Export aggregate CSV</button>
+        <p className="m-0 w-full text-sm text-soft">The file holds counts and their definitions, with no names, notes or questions. Days with fewer than {SMALL_DAY} tasks due are added together.</p>
+      </div>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="These numbers may be out of date" />}
 
-      <OperationalPanels operations={operations} />
+      <OperationalPanels operations={m.operations} />
 
       <section aria-labelledby="lead" className="sheet mt-5 p-5">
         <h2 id="lead" className="mt-0 mb-3 text-xl">Do we know what happened?</h2>
@@ -72,21 +77,6 @@ export function Numbers() {
       <section aria-labelledby="ask-routing-title" className="sheet mt-8 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div><h2 id="ask-routing-title" className="mt-0 mb-1 text-xl">Ask Saathi · answer routing</h2><p className="mt-0 text-soft">Question routing for the selected reporting period.</p></div>
-          <button className="btn" onClick={() => {
-            const rows = [
-              ['metric', 'value'], ['window_from', m.window.from], ['window_to', m.window.to],
-              ['due_tasks', due], ['confirmed_tasks', confirmed], ['known_outcomes', m.knownOutcome.num],
-              ['questions', m.questions.total], ['no_handoff', directQuestions], ['clinic_follow_up', m.questions.handedOff], ['urgent_flags', m.questions.urgent],
-              ['appointments_completed', operations.appointments.completed], ['appointments_cancelled', operations.appointments.cancelled], ['appointments_no_show', operations.appointments.noShow],
-              ['reminder_attempts', operations.reminders.attempts], ['reminder_responses', operations.reminders.responses], ['reminder_escalations', operations.reminders.escalated],
-              ['engaged_patients', operations.engagement.patients], ['engagement_actions', operations.engagement.actions], ['caregiver_actions', operations.engagement.caregiverActions],
-              ...operations.completion.flatMap(row => [[`due_${row.date}`, row.due], [`confirmed_${row.date}`, row.confirmed]]),
-            ];
-            const blob = new Blob([rows.map((row) => row.join(',')).join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv'; a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }}>Export aggregate CSV</button>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[['Questions', m.questions.total], ['No handoff', directQuestions], ['Clinic follow-up', m.questions.handedOff], ['Urgent flags', m.questions.urgent]].map(([label, value]) =>
@@ -100,7 +90,7 @@ export function Numbers() {
             <div style={{ width: directPct + '%', backgroundColor: '#21785c' }} /><div style={{ width: (100 - directPct) + '%', backgroundColor: '#b97715' }} />
           </div>
         </div>}
-        <p className="mt-4 mb-0 text-sm text-soft">Urgent flags can overlap with clinic follow-ups. The CSV contains aggregate counts only.</p>
+        <p className="mt-4 mb-0 text-sm text-soft">Urgent flags can overlap with clinic follow-ups.</p>
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
@@ -138,6 +128,21 @@ export function Numbers() {
   );
 }
 
+function downloadCsv(m: Metrics, name: string) {
+  const url = URL.createObjectURL(new Blob([metricsCsv(m)], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Activity({ title, r, detail }: { title: string; r: Ratio; detail: string }) {
+  return <article className="sheet p-4"><h3 className="mt-0">{title}</h3>
+    <p className="my-2 text-2xl font-bold">{r.den ? `${r.num} of ${r.den}` : 'None yet'}</p>
+    <p className="mt-0 mb-2">{detail}</p><p className="mb-0 text-sm text-soft">{r.definition}</p></article>;
+}
+
 function RangePicker({ range, today, loading, onApply }: { range: Metrics['window']; today: string; loading: boolean; onApply: (range?: Metrics['window']) => void }) {
   const [error, setError] = useState(false);
   return <form className="sheet mt-4 flex flex-wrap items-end gap-3 p-4" onSubmit={event => {
@@ -145,7 +150,7 @@ function RangePicker({ range, today, loading, onApply }: { range: Metrics['windo
     const fields = new FormData(event.currentTarget);
     const from = String(fields.get('from'));
     const to = String(fields.get('to'));
-    const valid = from <= to && to <= today && dayDiff(from, to) < 90;
+    const valid = from <= to && to <= today && dayDiff(to, from) < 90;
     setError(!valid);
     if (valid) onApply({ from, to });
   }}>
@@ -158,16 +163,17 @@ function RangePicker({ range, today, loading, onApply }: { range: Metrics['windo
 }
 
 function OperationalPanels({ operations }: { operations: Metrics['operations'] }) {
-  const { appointments, reminders, engagement, completion } = operations;
-  const closed = appointments.completed + appointments.noShow;
+  const { appointments, reminders, engagement, completion, completionDefinition } = operations;
+  const { outcomes } = reminders;
   return <section className="mt-6" aria-labelledby="operational-metrics">
     <h2 id="operational-metrics" className="text-xl">Clinic activity</h2>
     <div className="grid gap-3 md:grid-cols-3">
-      <article className="sheet p-4"><h3 className="mt-0">Missed appointments</h3><p className="my-2 text-2xl font-bold">{appointments.noShow} of {closed}</p><p className="mb-0 text-soft">Of visits marked completed or missed. {appointments.cancelled} cancelled.</p></article>
-      <article className="sheet p-4"><h3 className="mt-0">Reminder responses</h3><p className="my-2 text-2xl font-bold">{reminders.responses} of {reminders.attempts}</p><p className="mb-0 text-soft">Simulated attempts with a response. {reminders.escalated} escalated.</p></article>
-      <article className="sheet p-4"><h3 className="mt-0">Patient engagement</h3><p className="my-2 text-2xl font-bold">{engagement.patients}</p><p className="mb-0 text-soft">Patients with a task action or question. {engagement.caregiverActions} of {engagement.actions} actions came from caregivers.</p></article>
+      <Activity title="Visits attended" r={appointments.attendance} detail={`${appointments.noShow} missed, ${appointments.cancelled} cancelled, ${appointments.unrecorded} past and not marked.`} />
+      <Activity title="Reminder responses" r={reminders.response} detail={`${outcomes.understood} understood, ${outcomes.needsHelp} asked for help, ${outcomes.stop} asked to stop, ${outcomes.noAnswer} no answer, ${outcomes.wrongNumber} wrong number. ${reminders.escalated} passed to staff.`} />
+      <Activity title="Patient engagement" r={engagement.engaged} detail={`${engagement.actions} updates and questions, ${engagement.caregiverActions} of them from family.`} />
     </div>
     <div className="sheet mt-4 p-4"><h3 className="mt-0">Care completion by due date</h3>
+      <p className="mt-0 text-sm text-soft">{completionDefinition}</p>
       {completion.length ? <table className="w-full max-w-xl text-left">
         <thead><tr><th scope="col">Due date</th><th scope="col">Tasks due</th><th scope="col">Confirmed</th></tr></thead>
         <tbody>{completion.map(day => <tr key={day.date} className="border-t border-line"><th scope="row" className="py-2 font-medium"><time dateTime={day.date}>{longDate(day.date)}</time></th><td>{day.due}</td><td>{day.confirmed}</td></tr>)}</tbody>
