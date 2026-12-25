@@ -11,6 +11,8 @@ export type T = (key: UiKey, vars?: Record<string, string>) => string;
 export interface PatientCtx {
   api: PatientApi;
   token: string;
+  /** Signed in with a username, so pages can be reopened without the token in the address. */
+  account: boolean;
   home: PatientHome;
   lang: Lang;
   size: TextSize;
