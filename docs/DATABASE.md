@@ -53,7 +53,7 @@ A patient login (`accounts`), a clinic's record (`patients`) and the link betwee
 - `account_invites` holds record invitations. Each is bound to one record, works once and ends after seven days.
 - `clinic_patient_invite_codes` holds one reusable code per clinic. It only starts a request.
 - `patient_clinic_requests` holds each request: `pending`, `approved` or `declined`. It gives no access.
-- `patient_clinic_links` gives access. A doctor's approval creates the row, for a record the server checks again.
+- `patient_clinic_links` gives access. A doctor's approval creates the row, for a record the server checks again. A doctor can end that access: the row is deleted, the account's sessions and the family links made since the approval end, and the record can be connected again.
 
 ### Upgrading from the release before memberships
 
@@ -63,7 +63,12 @@ A patient login (`accounts`), a clinic's record (`patients`) and the link betwee
 
 1. Take a database backup.
 2. Give preview deployments their own database. A preview refuses to upgrade a database that another release already uses. Set `PREVIEW_DATABASE_IS_SEPARATE=true` for previews only when their database is separate.
-3. To go back, put the older release in front of users first. Then run `scripts/rollback-memberships.sql`. Patients sign in once more.
+3. Prefer to fix forward. To go back, follow these steps in order:
+   1. Take another backup.
+   2. Put the older release in front of users.
+   3. Delete every newer production deployment in Vercel. Their old URLs keep working, and one request to any of them after step 4 would upgrade the database again and shut patients out.
+   4. Run `scripts/rollback-memberships.sql`. Patients sign in once more.
+   5. Do not deploy the newer release again until you want the upgrade.
 
 The rollback deletes no records. The older release knows one clinic per login: a patient with several clinics gets the one linked first, and a login without an approved clinic cannot open a record. `tests/membership-migration.test.ts` checks the upgrade, a second run, the rollback and a new upgrade.
 

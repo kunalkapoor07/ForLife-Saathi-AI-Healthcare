@@ -27,12 +27,12 @@ async function addRecord(clinic: Clinic, name: string, number = phone) {
 }
 const invite = async (clinic: Clinic, patientId: string) => (await call(clinic.staff, 'POST', `${ops}/patients/${patientId}/invite`, {})).body.invite as string;
 const newLogin = async () => (await call(null, 'POST', auth + '/register-patient', { username: unique('patient'), password }, headers())).body.token as string;
-const connect = (login: string, body: object) => call(login, 'POST', auth + '/patient/clinics/connect', body);
-const details = async (login: string, token: string) => (await call(login, 'POST', auth + '/patient/invite/details', { invite: token })).body;
+const connect = (login: string, body: object) => call(login, 'POST', auth + '/patient/clinics/connect', body, headers());
+const details = async (login: string, token: string) => (await call(login, 'POST', auth + '/patient/invite/details', { invite: token }, headers())).body;
 const queue = async (clinic: Clinic) => (await call(clinic.doctor, 'GET', access + '/requests')).body;
 const review = (clinic: Clinic, id: string, body: object) => call(clinic.doctor, 'POST', `${access}/requests/${id}/review`, body);
-const open = (login: string, clinic: Clinic) => call(login, 'POST', `${auth}/patient/clinics/${clinic.id}/open`, {});
-const directory = async (login: string) => (await call(login, 'GET', auth + '/patient/clinics')).body;
+const open = (login: string, clinic: Clinic) => call(login, 'POST', `${auth}/patient/clinics/${clinic.id}/open`, {}, headers());
+const directory = async (login: string) => (await call(login, 'GET', auth + '/patient/clinics', undefined, headers())).body;
 
 let clinic: Clinic;
 beforeAll(async () => { clinic = await newClinic(); });
@@ -125,4 +125,48 @@ it('simultaneous requests from one account leave one pending request', async () 
   const replies = await Promise.all(Array.from({ length: 5 }, () => connect(login, { invite: code, phone })));
   expect(replies.map(r => r.status)).toEqual([202, 202, 202, 202, 202]);
   expect((await directory(login)).requests).toHaveLength(1);
+});
+
+it('a doctor can undo a wrong approval, and the record can then go to the right account', async () => {
+  const home = await newClinic(), away = await newClinic();
+  const record = await addRecord(home, 'Fictional mixed up record'), elsewhere = await addRecord(away, 'Fictional second record');
+  const approve = async (at: Clinic, login: string, id: string) => {
+    expect((await connect(login, { invite: await invite(at, id) })).status).toBe(202);
+    const request = (await queue(at)).requests.find((r: { invitedRecordId: string }) => r.invitedRecordId === id);
+    expect((await review(at, request.id, { decision: 'approve', patientId: id })).status).toBe(200);
+  };
+  const share = async (token: string) => {
+    const r = await call(token, 'POST', '/api/p/consent', { purpose: 'caregiver_share', granted: true, caregiverName: 'Fictional relative', relation: 'daughter', canAct: true });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    return /t=([\w-]{43})/.exec(JSON.stringify(r.body))![1]!;
+  };
+  const end = (token: string, id: string) => call(token, 'POST', `${access}/patients/${id}/disconnect`, {});
+  const sees = async (token: string) => (await call(token, 'GET', '/api/p/home')).status;
+
+  const wrong = await newLogin();
+  await approve(home, wrong, record);
+  await approve(away, wrong, elsewhere);
+  const scope = (await open(wrong, home)).body.token, other = (await open(wrong, away)).body.token;
+  const relative = await share(scope), otherRelative = await share(other);
+  await pool.query("insert into caregivers(clinic_id,patient_id,name,relation,language,created_at) values($1,$2,'Fictional earlier relative','son','en',now()-interval '1 day')", [home.id, record]);
+  expect([await sees(scope), await sees(relative)]).toEqual([200, 200]);
+
+  // Only a doctor of that clinic may do it.
+  expect((await end(home.staff, record)).status).toBe(403);
+  expect((await end(away.doctor, record)).status).toBe(404);
+  expect(await sees(scope)).toBe(200);
+
+  expect((await end(home.doctor, record)).status).toBe(200);
+  expect([await sees(scope), await sees(relative)]).toEqual([401, 401]);
+  expect((await open(wrong, home)).status).toBe(404);
+  expect((await pool.query('select name from caregivers where patient_id=$1 and revoked_at is null', [record])).rows).toEqual([{ name: 'Fictional earlier relative' }]);
+  // The same account keeps its other clinic, and no longer lists this one.
+  expect([await sees(other), await sees(otherRelative)]).toEqual([200, 200]);
+  expect(await directory(wrong)).toMatchObject({ clinics: [{ id: away.id }], requests: [{ status: 'approved' }] });
+  expect((await end(home.doctor, record)).status).toBe(404);
+
+  const right = await newLogin();
+  await approve(home, right, record);
+  expect(await sees((await open(right, home)).body.token)).toBe(200);
+  expect((await open(wrong, home)).status).toBe(404);
 });
