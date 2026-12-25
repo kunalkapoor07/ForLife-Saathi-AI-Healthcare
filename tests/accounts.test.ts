@@ -91,8 +91,10 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  expect(doc.status,JSON.stringify(doc.body)).toBe(201);
  expect(doc.body.staffSession.sessions.coordinator).toBe('');
  expect((await call(doc.body.token,'GET','/api/me')).body.role).toBe('doctor');
- const pending=(await call(doc.body.token,'GET',access+'/requests')).body.requests[0];
- expect(pending.candidates).toEqual([{id:p.body.id,name:patient.name}]);
+ const queue=(await call(doc.body.token,'GET',access+'/requests')).body,pending=queue.requests[0];
+ expect(pending.invitedRecordId).toBe(p.body.id);
+ expect(queue.records).toMatchObject([{id:p.body.id,name:patient.name,phone:patient.phone}]);
+ expect((await call(coordinator,'GET',access+'/requests')).status).toBe(403);
  expect((await call(coordinator,'POST',access+'/requests/'+pending.id+'/review',{decision:'approve',patientId:p.body.id})).status).toBe(403);
  expect((await call(doc.body.token,'POST',access+'/requests/'+pending.id+'/review',{decision:'approve',patientId:p.body.id})).body.status).toBe('approved');
  const patientScope=(await call(enrol.body.token,'POST',auth+'/patient/clinics/'+id+'/open',{})).body.token;
@@ -191,8 +193,8 @@ it('links an independent login to multiple clinic records and revokes only the a
    expect((await open(third!.id)).status).toBe(404);
  }finally{sms.mockRestore();vi.unstubAllEnvs();}
  for(const location of locations){
-   const review=(await call(location.doctor,'GET',access+'/requests')).body.requests[0];
-   expect(review.candidates).toEqual([{id:location.patientId,name:'Patient at '+location.name}]);
+   const queue=(await call(location.doctor,'GET',access+'/requests')).body,review=queue.requests[0];
+   expect(queue.records.map((entry:{id:string;name:string})=>[entry.id,entry.name])).toEqual([[location.patientId,'Patient at '+location.name]]);
    expect((await call(location.doctor,'POST',access+'/requests/'+review.id+'/review',{decision:'approve',patientId:location.patientId})).body.status).toBe('approved');
    expect((await call(location.staff,'GET','/api/clinic/patients')).body.patients[0].portalStatus).toBe('connected');
  }

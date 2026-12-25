@@ -24,14 +24,15 @@ export function patientAccessRoutes({ pool }: Services) {
   app.get('/requests', async c => {
     const doctor = doctorOf(c.get('session'));
     const requests = await many(pool, `select r.id,a.username,r.phone,r.phone_verified as "phoneVerified",r.created_at as "createdAt",
-        coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'name',p.name) order by p.name,p.id)
-          from patients p where p.clinic_id=r.clinic_id and not p.archived and p.phone=r.phone
-          and (r.patient_id is null or r.patient_id=p.id)
-          and not exists (select 1 from patient_clinic_links l where l.patient_id=p.id)), '[]') as candidates
+        r.patient_id as "invitedRecordId"
       from patient_clinic_requests r join accounts a on a.id=r.account_id
       where r.clinic_id=$1 and r.status='pending' and a.role='patient' and a.disabled_at is null
       order by r.created_at,r.id limit 100`, [doctor.clinicId]);
-    return c.json({ requests });
+    // Every record that can still be connected. The doctor chooses: nothing is matched by name or phone.
+    const records = requests.length ? await many(pool, `select p.id,p.name,p.phone,p.birth_date::text as "birthDate" from patients p
+      where p.clinic_id=$1 and not p.archived and not exists (select 1 from patient_clinic_links l where l.patient_id=p.id)
+      order by p.name,p.id`, [doctor.clinicId]) : [];
+    return c.json({ requests, records });
   });
 
   app.post('/requests/:id/review', async c => {
@@ -55,8 +56,11 @@ export function patientAccessRoutes({ pool }: Services) {
         'select patient_id,phone,phone_verified,status from patient_clinic_requests where id=$1 and clinic_id=$2 for update',[requestId,doctor.clinicId]);
       if (!request || request.status!=='pending') throw new AppError('conflict','This request has already been reviewed.');
       if (patient) {
-        if ((request.patient_id&&request.patient_id!==patient.id)||request.phone!==patient.phone) {
-          throw new AppError('bad_request','Choose the invited patient record with the matching registered mobile number.');
+        if (request.patient_id&&request.patient_id!==patient.id) {
+          throw new AppError('bad_request','This request came from a private invitation for another record. Choose the invited record.');
+        }
+        if (request.phone!==patient.phone) {
+          throw new AppError('bad_request','The mobile number on this record does not match the request. Confirm the number with the patient, then correct the record or decline.');
         }
         const link=await one(tx,`insert into patient_clinic_links(patient_id,clinic_id,account_id)
           values($1,$2,$3) on conflict do nothing returning patient_id`,[patient.id,doctor.clinicId,target.account_id]);

@@ -75,6 +75,19 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 
 An emergency question is answered even when questions are switched off or voice consent is missing.
 
+## Patient accounts and clinics
+
+The login token opens these. Only `open` returns a token for clinic data.
+
+| Method and path | What it does |
+|---|---|
+| `POST /api/accounts/patient/invite/details` | Clinic name and status of an invitation, and whether a phone number is needed |
+| `POST /api/accounts/patient/clinics/connect` | Asks to join with an invitation or clinic code. Answers `202`: a doctor decides |
+| `GET /api/accounts/patient/clinics` | Approved clinics and open requests |
+| `POST /api/accounts/patient/clinics/:id/open` | A session for one approved clinic |
+| `GET /api/clinic/access/requests` | Doctor only: waiting requests and the clinic's open records |
+| `POST /api/clinic/access/requests/:id/review` | Doctor only: approve for a chosen record, or decline |
+
 ## Who may move a task
 
 The rules are one table in `server/domain/stateMachine.ts`. "Open" means approved, understood, arranged or needs_help.
