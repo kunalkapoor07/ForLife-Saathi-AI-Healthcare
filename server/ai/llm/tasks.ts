@@ -5,7 +5,7 @@ import { TEMPLATE_KEYS, TEMPLATES } from '../../../shared/templates.ts';
 import type { Services } from '../../context.ts';
 import { dueDate } from '../due.ts';
 import { extractPlan, INSTRUCTION_LIKE, type ExtractedTask, type Extraction } from '../extract.ts';
-import { askLlm, demoLlm } from './client.ts';
+import { askLlm, freeTextLlm } from './client.ts';
 
 /**
  * The two jobs a language model may do here: propose tasks from a note, and
@@ -67,7 +67,7 @@ export async function draftPlan(
   services: Services, note: string, today: IsoDate, patientName: string, clinicId: string,
 ): Promise<Extraction & { engine: PlanEngine }> {
   const rules = extractPlan(note, today);
-  const provider = (await demoLlm(services, clinicId).catch(() => null))?.provider;
+  const provider = (await freeTextLlm(services, clinicId).catch(() => null))?.provider;
   if (!provider) return { ...rules, engine: 'rules' };
 
   const masked = maskNote(note, patientName);
