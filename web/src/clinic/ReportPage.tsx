@@ -26,8 +26,14 @@ export function ReportPage({ id }: { id: string }) {
   const [words, setWords] = useState<Localized>({ en: '', hi: '', kn: '' });
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [importProgress, setImportProgress] = useState('');
+  const [importStatus, setImportStatus] = useState('');
+  const [importError, setImportError] = useState('');
+  const activeImport = useRef<AbortController | null>(null);
   const act = useAction();
   const on = me.clinic.features.report_explainer;
+  useEffect(() => () => activeImport.current?.abort(), []);
 
   // Open a report that is already waiting, from ?report= or from the task that brought us here.
   const resumed = useRef(false);
@@ -45,6 +51,34 @@ export function ReportPage({ id }: { id: string }) {
   if (!detail.data) return detail.error ? <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" /> : <p role="status">Loading…</p>;
   const { patient, tasks } = detail.data;
   const tests = tasks.filter((t) => t.kind === 'test' && OPEN.includes(t.state));
+  const importFile = async () => {
+    if (!documentFile || activeImport.current) return;
+    const controller = new AbortController();
+    activeImport.current = controller;
+    const timeout = AbortSignal.timeout(90_000);
+    const signal = AbortSignal.any([controller.signal, timeout]);
+    setImportError('');
+    setImportStatus('');
+    setImportProgress('Preparing document tools…');
+    try {
+      const { readReportDocument } = await import('./report-document.ts');
+      const result = await readReportDocument(documentFile, signal, setImportProgress);
+      setText(result.text);
+      setImportStatus([
+        result.usedOcr ? 'Text recognized from the file.' : 'Text copied from the PDF.',
+        result.lowConfidence ? 'Some words may be unclear. Check each value and unit against the original.' : 'Compare the text with the original before creating a draft.',
+        result.truncated ? 'Only the first 8,000 characters fit. Split the file to review the remainder.' : '',
+      ].filter(Boolean).join(' '));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setImportError(timeout.aborted
+        ? 'The file took too long to read. Try one page at a time or paste the text.'
+        : error instanceof Error ? error.message : 'This file could not be read. Try a clearer copy or paste the text.');
+    } finally {
+      activeImport.current = null;
+      if (!controller.signal.aborted) setImportProgress('');
+    }
+  };
   const read = (manual: boolean) => void act.run(async () => {
     const r = await api.report(id, { kind, text, ...(taskId ? { taskId } : {}), ...(manual ? { manual: true } : {}) });
     setDraft(r);
@@ -76,17 +110,29 @@ export function ReportPage({ id }: { id: string }) {
                 <label className="font-semibold">Kind of report<select className="field mt-1 font-normal" value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>{REPORT_KINDS.map((k) => <option key={k} value={k}>{KINDS[k]}</option>)}</select></label>
                 <label className="font-semibold">For which task<select className="field mt-1 font-normal" value={taskId} onChange={(e) => setTaskId(e.target.value)}><option value="">No task</option>{tests.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
               </div>
-              <label className="font-semibold">Text of the report<textarea className="field mt-1 font-normal" rows={9} maxLength={8000} value={text} onChange={(e) => setText(e.target.value)} /></label>
+              <section className="sheet space-y-3 p-4" aria-labelledby="document-import-title">
+                <h2 id="document-import-title" className="m-0 flex items-center gap-2 text-lg"><Icon name="file" size={20} />Import a report file</h2>
+                <p id="document-import-formats" className="m-0 text-soft">PDF, JPEG, or PNG up to 10 MB. PDFs can have up to six pages. Image and scan recognition supports English.</p>
+                <label className="block font-semibold">Choose a report file
+                  <input type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" aria-describedby="document-import-formats" className="field mt-1 min-w-0 max-w-full font-normal" disabled={!!importProgress || act.busy} onChange={(e) => { setDocumentFile(e.target.files?.[0] ?? null); setImportStatus(''); setImportError(''); }} />
+                </label>
+                <p className="m-0 text-soft">The file stays on this device. Creating a draft saves the text below in the clinic workspace.</p>
+                {documentFile && text.trim() && !importStatus && <p className="m-0 text-soft">Reading the file replaces the text below.</p>}
+                <button className="btn min-h-11" disabled={!documentFile || !!importProgress || act.busy} onClick={() => void importFile()}>Read file on this device</button>
+                <p role="status" className={importProgress || importStatus ? 'm-0' : 'sr-only'}>{importProgress || importStatus}</p>
+                {importError && <p role="alert" className="m-0 text-alarm">{importError}</p>}
+              </section>
+              <label className="font-semibold">Text of the report<textarea className="field mt-1 font-normal" rows={9} maxLength={8000} value={text} disabled={!!importProgress} onChange={(e) => setText(e.target.value)} /></label>
               <p className="m-0 text-soft">Do not enter real patient information.</p>
               {act.error && <ErrorNote error={act.error} title="The report was not read" />}
               <div className="flex flex-wrap gap-3">
-                {on && <button className="btn btn-pen min-h-12 px-5" disabled={act.busy || !text.trim()} onClick={() => read(false)}>{act.busy ? 'Reading…' : 'Read values and draft'}</button>}
-                <button className={`btn min-h-12 px-5 ${on ? '' : 'btn-pen'}`} disabled={act.busy || !text.trim()} onClick={() => read(true)}>Write the explanation by hand</button>
+                {on && <button className="btn btn-pen min-h-12 px-5" disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(false)}>{act.busy ? 'Reading…' : 'Read values and draft'}</button>}
+                <button className={`btn min-h-12 px-5 ${on ? '' : 'btn-pen'}`} disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(true)}>Write the explanation by hand</button>
               </div>
             </div>
             <section>
               <h2 className="mt-0 mb-2 text-lg">Use a sample report</h2>
-              <div className="grid gap-2">{SAMPLE_REPORTS.map((s) => <button key={s.id} className="btn justify-start text-left" onClick={() => { setText(s.text); setKind(s.kind); }}>{s.label}</button>)}</div>
+              <div className="grid gap-2">{SAMPLE_REPORTS.map((s) => <button key={s.id} className="btn justify-start text-left" disabled={!!importProgress || act.busy} onClick={() => { setText(s.text); setKind(s.kind); setImportStatus(''); }}>{s.label}</button>)}</div>
             </section>
           </div>
         </>
@@ -96,9 +142,8 @@ export function ReportPage({ id }: { id: string }) {
         <>
           <p className="mt-0 max-w-[80ch]">The draft says only whether each value is inside the range printed on this report. It does not say what that means for the patient. That part is for the doctor to add.</p>
           {draft.warnings.map((w) => <p key={w} className="my-2 flex items-center gap-2 rounded-lg bg-marigold-wash px-4 py-2 text-marigold-ink"><Icon name="alert" />{REPORT_WARNING[w]}</p>)}
-          {draft.values.length > 0
-            ? <ValuesTable values={draft.values} />
-            : source && <details className="mt-2"><summary className="min-h-10 font-semibold text-pen">Show the report text</summary><pre className="sheet overflow-x-auto p-4">{source}</pre></details>}
+          {draft.values.length > 0 && <ValuesTable values={draft.values} />}
+          {source && <details className="mt-3"><summary className="min-h-11 font-semibold text-pen">Show the report text</summary><pre className="sheet whitespace-pre-wrap break-words p-4">{source}</pre></details>}
 
           <h2 className="mt-7 mb-1 text-xl">What the patient will read and hear</h2>
           <p className="mt-0">{patient.name} reads the {LANG_EN[patient.language]} version. If you change one language, change the others too.</p>

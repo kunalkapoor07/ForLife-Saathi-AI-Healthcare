@@ -42,7 +42,7 @@ export const EXTRA_HEALTH_INFO = {
 
 export const HEALTH_SOURCES = {
   fever: { name: 'NHS – Fever in adults', url: 'https://www.nhs.uk/symptoms/fever-in-adults/' },
-  cold_cough: { name: 'NHS – Common cold and cough', url: 'https://www.nhs.uk/conditions/common-cold/' },
+  cold_cough: { name: 'NHS – Common cold', url: 'https://www.nhs.uk/conditions/common-cold/' },
   dehydration: { name: 'NHS – Dehydration', url: 'https://www.nhs.uk/conditions/dehydration/' },
   blood_pressure: { name: 'NHS – Blood pressure test', url: 'https://www.nhs.uk/tests-and-treatments/blood-pressure-test/' },
   diabetes: { name: 'NHS – Type 2 diabetes', url: 'https://www.nhs.uk/conditions/type-2-diabetes/what-is-type-2-diabetes/' },
@@ -52,19 +52,30 @@ export const HEALTH_SOURCES = {
   headache: { name: 'NHS – Headaches', url: 'https://www.nhs.uk/symptoms/headaches/' },
   diarrhea: { name: 'NHS – Diarrhoea and vomiting', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
 } as const satisfies Record<AskKnowledgeTopic, { name: string; url: string }>;
+
+export function healthReferences(topics: readonly AskKnowledgeTopic[]) {
+  return topics.flatMap((topic) => topic === 'cold_cough' ? [HEALTH_SOURCES[topic], {
+    name: 'NHS – Cough', url: 'https://www.nhs.uk/symptoms/cough/',
+  }] : [HEALTH_SOURCES[topic]]);
+}
+
 type KnowledgeTopic = AskKnowledgeTopic;
 const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
   fever: ['fever','high temperature','बुखार','bukhar','bukhaar','ಜ್ವರ'],
   cold_cough: ['cold','a cold','common cold','cough','a cough','सर्दी','जुकाम','ज़ुकाम','खांसी','खाँसी','sardi','khansi','zukam','ನೆಗಡಿ','ಕೆಮ್ಮು'],
   dehydration: ['dehydration','निर्जलीकरण','पानी की कमी','pani ki kami','dehydration ka matlab','ನಿರ್ಜಲೀಕರಣ'],
   blood_pressure: ['blood pressure','high blood pressure','hypertension','bp','रक्तचाप','ब्लड प्रेशर','बीपी','रक्त चाप','ರಕ್ತದೊತ್ತಡ','ರಕ್ತದ ಒತ್ತಡ','ಅಧಿಕ ರಕ್ತದೊತ್ತಡ'],
-  diabetes: ['type 2 diabetes','type ii diabetes','diabetes','मधुमेह','टाइप 2 मधुमेह','डायबिटीज','डायबिटीज़','sugar','madhumeh','ಮಧುಮೇಹ','ಟೈಪ್ 2 ಮಧುಮೇಹ'],
+  diabetes: ['type 2 diabetes','type ii diabetes','diabetes','मधुमेह','टाइप 2 मधुमेह','डायबिटीज','डायबिटीज़','madhumeh','ಮಧುಮೇಹ','ಟೈಪ್ 2 ಮಧುಮೇಹ'],
   hba1c: ['hba1c','hba1c test','a1c','a1c test','एचबीए1सी','एचबीए1सी जांच','एचबीए1सी टेस्ट','ಎಚ್‌ಬಿಎ1ಸಿ'],
   blood_test: ['blood test','a blood test','blood tests','खून की जांच','खून की जाँच','रक्त परीक्षण','ब्लड टेस्ट','blood test ka matlab','ರಕ್ತ ಪರೀಕ್ಷೆ'],
   vaccination: ['vaccination','vaccine','vaccines','a vaccine','टीका','टीकाकरण','वैक्सीन','teeka','tika','ಲಸಿಕೆ','ಲಸಿಕಾಕರಣ'],
   headache: ['headache','a headache','सिरदर्द','सिर दर्द','sir dard','sirdard','ತಲೆನೋವು'],
   diarrhea: ['diarrhoea','diarrhea','loose stools','दस्त','loose motion','dast','ಅತಿಸಾರ'],
 };
+
+const TOPIC_INDEX = new Map(Object.entries(ALIASES).flatMap(([topic, terms]) =>
+  terms.map((term) => [normalize(term), topic as KnowledgeTopic] as const),
+));
 
 function normalize(value: string): string {
   return value.normalize('NFKC').toLowerCase().trim().replace(/[?.!।]+$/u,'').replace(/\s+/g,' ')
@@ -73,17 +84,29 @@ function normalize(value: string): string {
 
 // Require the full remaining text to be an approved alias. Never use fuzzy keyword
 // matches for no-handoff responses: mixed, personal, and injection prompts must abstain.
-export function retrieveEducationTopic(question: string): KnowledgeTopic | null {
+type Retrieval = { topics: [KnowledgeTopic] | [KnowledgeTopic, KnowledgeTopic]; detail: boolean };
+
+/** Retrieve exact medical terms after recognizing a bounded educational request. */
+export function retrieveEvidence(question: string): Retrieval | null {
   const q = normalize(question);
+  const comparison = q.match(/^(?:what is the difference between|compare) (.+?) (?:and|with|vs\.?) (.+)$/u)
+    ?? q.match(/^(.+?) और (.+?) में क्या अंतर है$/u)
+    ?? q.match(/^(.+?) ಮತ್ತು (.+?) ನಡುವಿನ ವ್ಯತ್ಯಾಸವೇನು$/u);
+  if (comparison) {
+    const first = TOPIC_INDEX.get(comparison[1]!);
+    const second = TOPIC_INDEX.get(comparison[2]!);
+    return first && second && first !== second ? { topics: [first, second], detail: false } : null;
+  }
   const english = q.match(/^(?:(?:can (?:you|saathi)|could you) )?(?:what (?:is|are)|define|explain|tell me (?:more )?about) (.+)$/u);
   const meaning = q.match(/^what does (.+) mean$/u);
+  const measure = q.match(/^what does (?:the |a |an )?(.+?) measure$/u)
+    ?? q.match(/^(.+?) क्या मापता है$/u)
+    ?? q.match(/^(.+?) ಏನನ್ನು ಅಳೆಯುತ್ತದೆ$/u);
   const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai|ಎಂದರೇನು|ಅಂದರೆ ಏನು|ಎಂದರೆ ಏನು)$/u);
-  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1];
+  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? measure?.[1];
   if (!term) return null;
-  for (const topic of Object.keys(ALIASES) as KnowledgeTopic[]) {
-    if (ALIASES[topic].some((alias) => normalize(alias) === term.trim())) return topic;
-  }
-  return null;
+  const topic = TOPIC_INDEX.get(term.trim());
+  return topic ? { topics: [topic], detail: !!measure || asksForEducationDetail(q) } : null;
 }
 
 // Context is just the previous public topic. Accept only complete phrases so

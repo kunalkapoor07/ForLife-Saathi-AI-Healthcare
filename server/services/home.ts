@@ -90,6 +90,7 @@ export async function homeTasks(db: Db, session: HomeSession, lang: Lang, taskId
 }
 
 export async function releasedReports(db: Db, session: HomeSession, lang: Lang): Promise<PatientReport[]> {
+  if (session.caregiver) return [];
   const rows = await many<{ id: string; kind: ReportKind; explanation: Localized; note: string | null; released_at: Date }>(
     db,
     `select id, kind, explanation, note, released_at from reports
@@ -102,11 +103,11 @@ export async function releasedReports(db: Db, session: HomeSession, lang: Lang):
 }
 
 export async function patientCaregivers(db: Db, clinicId: string, patientId: string): Promise<Caregiver[]> {
-  const rows = await many<{ id: string; name: string; relation: string; can_act: boolean; created_at: Date; revoked_at: Date | null }>(
-    db, 'select * from caregivers where patient_id = $1 and clinic_id = $2 order by created_at desc, id', [patientId, clinicId],
+  const rows = await many<{ id: string; name: string; relation: string; can_act: boolean; schedule_access: boolean; created_at: Date; revoked_at: Date | null }>(
+    db, 'select id, name, relation, can_act, schedule_access, created_at, revoked_at from caregivers where patient_id = $1 and clinic_id = $2 order by created_at desc, id', [patientId, clinicId],
   );
   return rows.map((r) => ({
-    id: r.id, name: r.name, relation: r.relation, canAct: r.can_act, since: r.created_at.toISOString(), revokedAt: r.revoked_at?.toISOString() ?? null,
+    id: r.id, name: r.name, relation: r.relation, canAct: r.can_act, scheduleAccess: r.schedule_access, since: r.created_at.toISOString(), revokedAt: r.revoked_at?.toISOString() ?? null,
   }));
 }
 
@@ -140,7 +141,7 @@ export async function buildHome(db: Db, session: HomeSession, lang: Lang): Promi
     today: session.today,
     // Language and size of the person holding the phone.
     patient: { name: patient!.name, language: session.language, textSize: session.textSize },
-    ...(session.caregiver ? { viewer: { name: session.name, relation: session.caregiver.relation } } : {}),
+    ...(session.caregiver ? { viewer: { name: session.name, relation: session.caregiver.relation, scheduleAccess: session.caregiver.scheduleAccess } } : {}),
     clinic: { name: session.clinicName, phone: session.clinicPhone, doctorName: patient!.doctor },
     tasks,
     reports,
@@ -173,16 +174,17 @@ export async function setVoiceConsent(tx: pg.PoolClient, session: HomeSession, g
 const MAX_CAREGIVERS = 5;
 
 export async function addCaregiver(
-  tx: pg.PoolClient, session: HomeSession, input: { name: string; relation: string; canAct: boolean },
+  tx: pg.PoolClient, session: HomeSession, input: { name: string; relation: string; canAct: boolean; scheduleAccess: boolean },
 ): Promise<ConsentResult> {
+  await tx.query('select id from patients where clinic_id = $1 and id = $2 for update', [session.clinicId, session.patientId]);
   const active = await one<{ n: number }>(
     tx, 'select count(*)::int as n from caregivers where patient_id = $1 and clinic_id = $2 and revoked_at is null', [session.patientId, session.clinicId],
   );
   if (active!.n >= MAX_CAREGIVERS) throw new AppError('conflict', 'You already share with five people. Remove one first.');
   const caregiver = await one<{ id: string }>(
     tx,
-    `insert into caregivers (clinic_id, patient_id, name, relation, can_act, language, created_at) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-    [session.clinicId, session.patientId, input.name, input.relation, input.canAct, session.language, session.now],
+    `insert into caregivers (clinic_id, patient_id, name, relation, can_act, language, created_at, schedule_access) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+    [session.clinicId, session.patientId, input.name, input.relation, input.canAct, session.language, session.now, input.scheduleAccess],
   );
   const consent = await one<{ id: string }>(
     tx,
@@ -190,7 +192,7 @@ export async function addCaregiver(
     [session.clinicId, session.patientId, caregiver!.id, session.now],
   );
   const token = await createSession(tx, { clinicId: session.clinicId, role: 'caregiver', patientId: session.patientId, caregiverId: caregiver!.id });
-  await audit(tx, session, 'consent.grant', { patientId: session.patientId }, { purpose: 'caregiver_share', canAct: input.canAct });
+  await audit(tx, session, 'consent.grant', { patientId: session.patientId }, { purpose: 'caregiver_share', canAct: input.canAct, scheduleAccess: input.scheduleAccess });
   return {
     consentId: consent!.id, purpose: 'caregiver_share', granted: true, caregiver: { id: caregiver!.id, token, link: `/p#t=${token}` },
   };

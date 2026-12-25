@@ -443,6 +443,7 @@ export interface Caregiver {
   name: string;
   relation: string;
   canAct: boolean;
+  scheduleAccess: boolean;
   since: IsoTime;
   /** Null while access is active. */
   revokedAt: IsoTime | null;
@@ -482,6 +483,12 @@ export interface Ratio {
 
 export interface Metrics {
   window: { from: IsoDate; to: IsoDate };
+  operations: {
+    completion: Array<{ date: IsoDate; due: number; confirmed: number }>;
+    appointments: { booked: number; completed: number; cancelled: number; noShow: number };
+    reminders: { attempts: number; responses: number; escalated: number };
+    engagement: { patients: number; actions: number; caregiverActions: number };
+  };
   /** Confirmed (here or elsewhere), out of approved tasks whose due date has passed. */
   northStar: Ratio & { confirmedHere: number; confirmedElsewhere: number };
   /**
@@ -566,7 +573,7 @@ export interface PatientHome {
   today: IsoDate;
   patient: { name: string; language: Lang; textSize: TextSize };
   /** Set for caregiver sessions: who is looking. `patient.name` shared the plan. */
-  viewer?: { name: string; relation: string };
+  viewer?: { name: string; relation: string; scheduleAccess: boolean };
   clinic: { name: string; phone: string; doctorName: string };
   tasks: PatientTask[];
   reports: PatientReport[];
@@ -623,8 +630,14 @@ export interface AskResult {
   urgent: boolean;
   engine: string;
   knowledge?: { topic: AskKnowledgeTopic; name: string; url: string; detail: boolean };
+  evidence?: AskEvidence[];
   suggestedAction?: SuggestedAction;
 }
+
+/** A cited passage or authenticated record viewed through the patient portal. */
+export type AskEvidence =
+  | { kind: 'health_reference'; name: string; url: string }
+  | { kind: 'care' | 'reports' | 'appointments'; recordId?: string; label?: string; date?: IsoTime | IsoDate };
 
 export interface ConsentResult {
   consentId: string;
@@ -642,6 +655,8 @@ export interface Health {
 }
 
 export type AppointmentPurpose = 'follow_up' | 'consultation' | 'report_review' | 'other';
+export type AppointmentStatus = 'booked' | 'completed' | 'cancelled' | 'no_show';
+export interface AppointmentBlock { id: string; day: IsoDate; slot: string }
 export interface Appointment {
   id: string;
   patientId: string;
@@ -649,5 +664,7 @@ export interface Appointment {
   day: IsoDate;
   slot: string;
   purpose: AppointmentPurpose;
-  status: 'booked' | 'completed' | 'cancelled';
+  status: AppointmentStatus;
+  doctorId?: string | null;
+  doctorName?: string | null;
 }

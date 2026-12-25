@@ -29,11 +29,14 @@
     "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
     "@fontsource-variable/noto-sans-kannada": "^5.3.1",
     "@hono/node-server": "^2.1.13",
+    "@tesseract.js-data/eng": "1.0.0",
     "hono": "^5.0.5",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
