@@ -11,6 +11,7 @@ import { ANSWER_STATE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
 import { messageDraft, patientCaregivers } from '../services/home.ts';
 import { buildMetrics } from '../services/metrics.ts';
+import { addDays, daysBetween } from '../domain/dates.ts';
 import { schedule } from './operations.ts';
 import { addManualTask, approvePlan, assertPatient, discardDraft, saveDraft } from '../services/plans.ts';
 import { addReport, patientReports, releaseReport } from '../services/reports.ts';
@@ -30,7 +31,17 @@ export function clinicRoutes(services: Services) {
   // Reading ------------------------------------------------------------------
 
   app.get('/worklist', async (c) => c.json(await buildWorklist(pool, staffOf(c.get('session')))));
-  app.get('/metrics', async (c) => c.json(await buildMetrics(pool, staffOf(c.get('session')))));
+  app.get('/metrics', async (c) => {
+    const session = staffOf(c.get('session'));
+    const start = c.req.query('from');
+    const end = c.req.query('to');
+    if (start === undefined && end === undefined) return c.json(await buildMetrics(pool, session));
+    const to = check(zDate, end ?? session.today);
+    const from = check(zDate, start ?? addDays(to, -28));
+    const length = daysBetween(from, to);
+    if (to > session.today || length < 0 || length > 89) throw new AppError('bad_request', 'Choose a date range of up to 90 days ending no later than today.');
+    return c.json(await buildMetrics(pool, session, { from, to }));
+  });
   app.get('/patients', async (c) => c.json({ patients: await patientList(pool, staffOf(c.get('session'))) }));
   app.get('/patients/:id', async (c) => c.json(await patientDetail(pool, staffOf(c.get('session')), idParam(c))));
 
@@ -77,7 +88,7 @@ export function clinicRoutes(services: Services) {
     return c.json(await withTx(pool, async tx => {
       await tx.query('select id from clinics where id=$1 for update',[session.clinicId]);
       const result=await approvePlan(tx,session,idParam(c),body);
-      await schedule(tx,session.clinicId,session.today);
+      await schedule(tx,session.clinicId,session.today,session.now);
       return result;
     }));
   });

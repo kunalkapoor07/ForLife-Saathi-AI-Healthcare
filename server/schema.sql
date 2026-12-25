@@ -455,3 +455,51 @@ create table if not exists reminder_attempts (
   status text not null,
   unique(job_id,attempt)
 );
+
+-- Scheduling information is an independent patient-controlled sharing permission.
+alter table caregivers add column if not exists schedule_access boolean not null default false;
+
+create index if not exists tasks_clinic_due_approved_idx on tasks (clinic_id, due_on) where approved_at is not null;
+create index if not exists audit_clinic_at_idx on audit_log (clinic_id, at);
+
+-- Bookable slots and reminder jobs for clinic visits.
+alter table appointments add column if not exists doctor_id uuid;
+alter table appointments add column if not exists reminder_revision integer not null default 1;
+alter table appointments drop constraint if exists appointments_status_check;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_allowed_status') then
+    alter table appointments add constraint appointment_allowed_status check (status in ('booked','completed','cancelled','no_show'));
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_doctor_clinic_fk') then
+    alter table appointments add constraint appointment_doctor_clinic_fk foreign key (doctor_id,clinic_id) references staff(id,clinic_id);
+  end if;
+end $$;
+create unique index if not exists appointment_clinic_patient_key on appointments(id,clinic_id,patient_id);
+create unique index if not exists appointment_doctor_slot_unique on appointments(doctor_id,day,slot)
+  where doctor_id is not null and status='booked';
+
+create table if not exists clinic_appointment_blocks (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  day date not null,
+  slot time(0) not null,
+  unique(clinic_id,day,slot)
+);
+
+alter table reminder_jobs alter column task_id drop not null;
+alter table reminder_jobs add column if not exists appointment_id uuid;
+alter table reminder_jobs add column if not exists appointment_revision integer;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='reminder_jobs'::regclass and conname='reminder_appointment_patient_fk') then
+    alter table reminder_jobs add constraint reminder_appointment_patient_fk foreign key (appointment_id,clinic_id,patient_id)
+      references appointments(id,clinic_id,patient_id) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='reminder_jobs'::regclass and conname='reminder_single_source') then
+    alter table reminder_jobs add constraint reminder_single_source check (
+      (task_id is not null and appointment_id is null and appointment_revision is null)
+      or (task_id is null and appointment_id is not null and appointment_revision is not null)
+    );
+  end if;
+end $$;
+create unique index if not exists reminder_appointment_revision on reminder_jobs(appointment_id,appointment_revision);
+alter table callback_requests add column if not exists reason text not null default 'requested';

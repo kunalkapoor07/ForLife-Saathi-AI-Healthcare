@@ -20,12 +20,14 @@ import { MAX_BODY_BYTES, readBody } from './validate.ts';
 import * as z from 'zod';
 
 const CSP = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self' data:",
+  "default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self' data:",
   "connect-src 'self'", "manifest-src 'self'", "media-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
+const OCR_WORKER = /^\/assets\/worker\.min-[\w-]+\.js$/u;
+const OCR_WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
+
 const HEADERS: Record<string, string> = {
-  'content-security-policy': CSP,
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
@@ -52,6 +54,7 @@ export function createApp(services: Services) {
     c.set('requestId', randomUUID());
     await next();
     for (const [name, value] of Object.entries(HEADERS)) c.header(name, value);
+    c.header('content-security-policy', OCR_WORKER.test(c.req.path) ? OCR_WORKER_CSP : CSP);
     c.header('x-request-id', c.get('requestId'));
     const api = c.req.path.startsWith('/api/');
     if (api || c.req.path === '/healthz') c.header('cache-control', 'no-store');
