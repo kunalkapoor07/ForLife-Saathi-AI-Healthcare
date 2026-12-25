@@ -73,7 +73,7 @@ export function Home({ ctx, notice, setNotice, open, compact = false }: { compac
             {task.state === 'arranged' && <p className="mt-0 mb-2"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
             {task.doctorTitle && <p className="mt-0">{t('doctorWrote')}: {task.doctorTitle}</p>}
             <p className="mt-0 mb-4">{task.what}</p>
-            <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} />
+            <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly />
             <Fact label={t('why')}>{task.why}</Fact>
             {task.prepare.length > 0 && (
               <Fact label={t('prepare')}>

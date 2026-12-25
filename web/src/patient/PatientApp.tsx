@@ -155,7 +155,7 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
           <h2 className="mt-1 text-[1.1rem]"><time dateTime={r.releasedAt}>{new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(r.releasedAt))}</time></h2>
           <p className="text-[1.15rem] whitespace-pre-line">{r.explanation}</p>
           {r.note && <><h2 className="mb-0 text-[1rem] text-pen">{t('doctorSays')}</h2><p className="mt-0">{r.note}</p></>}
-          <ListenButton key={r.id + lang} text={`${r.explanation} ${r.note ?? ''}`} lang={lang} t={t} />
+          <ListenButton key={r.id + lang} text={`${r.explanation} ${r.note ?? ''}`} lang={lang} t={t} localOnly />
         </article>
       ))}
     </>
