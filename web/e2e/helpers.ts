@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import type { DemoStart, Lang, PatientDetail } from '../../shared/types.ts';
 
 const demos = new Map<string, DemoStart>();
@@ -58,4 +59,22 @@ export async function expectNoOverflow(page: Page) {
     return out.slice(0, 5);
   });
   expect(wide).toEqual([]);
+}
+
+export async function createDoctor(request:APIRequestContext,admin:string,clinicId:string){
+ const username='doctor'+randomUUID().slice(0,8),password='SaathiDoctor1!';
+ const staff=await request.post('/api/workspace/clinics/'+clinicId+'/staff',{headers:{Authorization:'Bearer '+admin},data:{name:'Fictional doctor',role:'doctor'}});
+ expect(staff.status()).toBe(201);
+ const added=await request.post('/api/accounts/register-invite',{data:{invite:(await staff.json()).code,audience:'clinic',
+  identity:{username,password,name:'Fictional doctor',phone:'+910000000006',email:'',contactPermission:true}}});
+ expect(added.status()).toBe(201);
+ return {username,password,headers:{Authorization:'Bearer '+(await added.json()).token}};
+}
+
+export async function approveRequest(request:APIRequestContext,headers:{Authorization:string},patientId:string){
+ const listing=await request.get('/api/clinic/access/requests',{headers});
+ expect(listing.ok()).toBeTruthy();
+ const pending=(await listing.json()).requests[0];
+ const approval=await request.post('/api/clinic/access/requests/'+pending.id+'/review',{headers,data:{decision:'approve',patientId}});
+ expect(approval.ok()).toBeTruthy();
 }

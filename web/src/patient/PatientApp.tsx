@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLoad } from '../lib/useLoad.ts';
 import type { PatientReport } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
@@ -7,11 +7,10 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { AccountProfile } from '../clinic/AccountProfile.tsx';
 import { PatientReminders, reminderTitle } from './PatientReminders.tsx';
 import { PhoneVerification } from '../clinic/PhoneVerification.tsx';
-import { call } from '../lib/http.ts';
-import { go } from '../lib/router.tsx';
-import { PATIENT_KEY } from '../lib/account.ts';
+import { PATIENT_KEY, PATIENT_LOGIN_KEY } from '../lib/account.ts';
+import { PatientAccount, rememberAccountLang, signOutPatient, type AccountLang } from './PatientAccount.tsx';
 import { ContactPreferences } from './ContactPreferences.tsx';
-import { Ask } from './Ask.tsx';
+import { Ask, clearChat } from './Ask.tsx';
 import { CareTimeline, PortalGuide, timelineTitle } from './CareTimeline.tsx';
 import { Family } from './Family.tsx';
 import { Home, PatientTools } from './Home.tsx';
@@ -24,11 +23,20 @@ type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 's
 
 export function PatientApp() {
   const token = useToken();
+  const login = sessionStorage.getItem(PATIENT_LOGIN_KEY);
+  // A plan link opens the plan it names, even while someone is signed in on this phone.
+  if (login && !new URLSearchParams(location.hash.slice(1)).has('t')) {
+    return <PatientAccount key={login} login={login} renderClinic={(scope, selector, refresh) =>
+      <PatientInner key={scope} token={scope} login={login} clinicSelector={selector} refreshClinic={refresh} />} />;
+  }
   return <PatientInner key={token} token={token} />;
 }
 
-function PatientInner({ token }: { token: string }) {
-  const p = usePatient(token);
+/** With `login`, the token is one clinic's scope. The key above gives every clinic its own fresh state. */
+function PatientInner({ token, login, clinicSelector, refreshClinic }: {
+  token: string; login?: string; clinicSelector?: (lang: AccountLang) => ReactNode; refreshClinic?: () => Promise<void>;
+}) {
+  const p = usePatient(token, !!login);
   const { load, t, lang } = p;
   const [view, setView] = useView<View>('home');
   const [pickLang, setPickLang] = useState(false);
@@ -58,7 +66,21 @@ function PatientInner({ token }: { token: string }) {
     return () => document.removeEventListener('visibilitychange', on);
   }, [reload]);
 
-  if (!token || isDeadLink(load.error)) {
+  const dead = isDeadLink(load.error);
+  const [reopening, setReopening] = useState(!!login);
+  useEffect(() => {
+    if (!dead || !refreshClinic) return;
+    let active = true;
+    setReopening(true);
+    void refreshClinic().finally(() => { if (active) setReopening(false); });
+    return () => { active = false; };
+  }, [dead, refreshClinic]);
+  // Leaving a clinic ends its conversation at once, even if Ask Saathi is never opened in the next one.
+  useEffect(() => login ? clearChat : undefined, [login]);
+  useEffect(() => { if (login && load.data) rememberAccountLang(lang); }, [login, load.data, lang]);
+
+  if (!token || dead) {
+    if (login && reopening) return <><PatientTop lang={lang} /><main className="mx-auto max-w-[560px] px-4 py-10"><p role="status" className="text-[1.2rem] font-semibold">{t('loading')}…</p></main></>;
     return (
       <>
         <PatientTop lang={lang} />
@@ -86,11 +108,11 @@ function PatientInner({ token }: { token: string }) {
   }
 
   const home = load.data;
-  const account=sessionStorage.getItem(PATIENT_KEY)===token;
+  const account=!!login||sessionStorage.getItem(PATIENT_KEY)===token;
   const showcase=new URLSearchParams(location.search).get('showcase')==='1';
   const dashboard=account||showcase;
   const canSeeSchedule = home.role === 'patient' || home.viewer?.scheduleAccess === true;
-  const ctx: PatientCtx = { api: p.api, token, home, lang, size: p.size, t, reload, setLang: p.setLang, setSize: p.setSize };
+  const ctx: PatientCtx = { api: p.api, token, account, home, lang, size: p.size, t, reload, setLang: p.setLang, setSize: p.setSize };
   const toHome = (n?: Notice) => { open(n&&dashboard?'care':'home'); void reload().then(() => setNotice(n ?? null)); };
   const next = home.tasks.filter((x) => x.step === 'to_do' || x.step === 'arranged').sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9'))[0];
 
@@ -99,6 +121,7 @@ function PatientInner({ token }: { token: string }) {
       <a className="patient-skip" href="#patient-main" onClick={(event) => { event.preventDefault(); main.current?.focus(); }}>{patientWords(lang).skip}</a>
       <PatientTop lang={lang} />
       <main id="patient-main" ref={main} tabIndex={-1} className={`patient-main mx-auto w-full flex-1 px-4 pt-4 pb-10 ${dashboard && view === 'home' ? 'patient-dashboard' : ''}`}>
+        {clinicSelector?.(lang)}
         <div className="patient-access-controls flex items-stretch justify-between gap-2">
           <button className="btn btn-xl min-w-0 flex-1 rounded-xl border-2 border-pen px-4 font-bold text-pen focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2" onClick={() => setPickLang(true)}>
             <Icon name="globe" size={24} /><span className="sr-only">{t('changeLanguage')}: </span>{LANG_NAME[lang]}
@@ -126,7 +149,7 @@ function PatientInner({ token }: { token: string }) {
         {view === 'appointments' && canSeeSchedule && <PatientAppointments ctx={ctx}/>}
         {view === 'reminders' && canSeeSchedule && <PatientReminders ctx={ctx}/>}
         {view === 'timeline' && <CareTimeline ctx={ctx} open={open} canSeeSchedule={canSeeSchedule}/>}
-        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>open('reports')}><Icon name="file"/>{t('reports')}</button>{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={token}/><PhoneVerification token={token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{patientWords(lang).signout}</button>}</>}
+        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>open('reports')}><Icon name="file"/>{t('reports')}</button>{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={login??token}/><PhoneVerification token={login??token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>void signOutPatient(login??token)}>{patientWords(lang).signout}</button>}</>}
         {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} onOpenRecord={open} />:<div className="sheet mt-4 p-4"><p>{patientWords(lang).askDisabled}</p><ClinicContact ctx={ctx} className="btn btn-xl" /></div>)}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && home.role === 'patient' && <Reports reports={home.reports} ctx={ctx} />}
