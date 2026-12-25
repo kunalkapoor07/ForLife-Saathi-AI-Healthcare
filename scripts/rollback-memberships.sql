@@ -1,5 +1,7 @@
 -- Lets the release before clinic memberships (b45202c) sign patients in again.
--- Run it with psql right after that older release is back in front of users:
+-- First put that older release back in front of users, then delete every newer
+-- production deployment: one request to its old URL would upgrade the data again.
+-- docs/DATABASE.md has the full steps. Then run:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/rollback-memberships.sql
 --
 -- It deletes no record. Memberships and requests stay in their tables, unused.
