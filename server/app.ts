@@ -45,7 +45,7 @@ export function createApp(services: Services) {
 
   // Run the schema once per instance. A failure is retried on the next request.
   let ready: Promise<void> | null = null;
-  const ensureReady = () => (ready ??= migrate(pool).catch((error) => {
+  const ensureReady = () => (ready ??= migrate(pool, config.upgradeDatabase).catch((error) => {
     ready = null;
     throw error;
   }));

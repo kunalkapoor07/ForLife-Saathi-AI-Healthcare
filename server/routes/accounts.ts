@@ -84,9 +84,11 @@ async function patientLogin(db:Db,authorization:string|undefined,lock=false){
 
 async function patientInvitation(db:Db,token:string){
   const hash=hashToken(token);
-  const target=await one<{patient_id:string;clinic_id:string}>(db,
-    'select patient_id,clinic_id from account_invites where token_hash=$1 and patient_id is not null and used_at is null and expires_at>now()',[hash]);
+  const target=await one<{patient_id:string;clinic_id:string;used:boolean;expired:boolean}>(db,
+    'select patient_id,clinic_id,used_at is not null as used,expires_at<=now() as expired from account_invites where token_hash=$1 and patient_id is not null',[hash]);
   if(!target) throw new AppError('unauthorized','This invitation is unavailable. Ask your clinic for a new link.');
+  if(target.used) throw new AppError('unauthorized','This invitation has already been used or replaced. Ask your clinic for a new link.');
+  if(target.expired) throw new AppError('unauthorized','This invitation has expired. Ask your clinic for a new link.');
   // Clinic edits, link replacement and archiving all serialize on this patient row.
   await one(db,'select id from patients where id=$1 and clinic_id=$2 for update',[target.patient_id,target.clinic_id]);
   const invite=await one<PatientInvite>(db,`select i.id,i.clinic_id,i.patient_id,cl.sandbox_id,p.phone,p.name
@@ -110,13 +112,23 @@ async function requestPatientClinic(db:Db,invite:RequestTarget,accountId:string,
   if(await one(db,'select patient_id from patient_clinic_links where account_id=$1 and clinic_id=$2 and revoked_at is null',[accountId,invite.clinic_id])){
     throw new AppError('conflict','Your account is already connected to this clinic.');
   }
-  const request=await one(db,`insert into patient_clinic_requests(account_id,clinic_id,patient_id,phone,phone_verified)
-    values($1,$2,$3,$4,$5) on conflict(account_id,clinic_id) where status='pending' do nothing returning id`,
-    [accountId,invite.clinic_id,invite.patient_id,phone,verified]);
-  if(request){
-    if(invite.id) await db.query('update account_invites set used_at=now() where id=$1',[invite.id]);
+  // The caller holds the account row, so one account cannot race itself here.
+  const waiting=await one<{id:string;patient_id:string|null}>(db,
+    "select id,patient_id from patient_clinic_requests where account_id=$1 and clinic_id=$2 and status='pending' for update",[accountId,invite.clinic_id]);
+  if(waiting&&invite.patient_id){
+    if(waiting.patient_id&&waiting.patient_id!==invite.patient_id){
+      throw new AppError('conflict','You already have a request waiting for another record at this clinic. Ask the clinic to review it first.');
+    }
+    // A private invitation is more specific than the clinic code, so it binds the waiting request to its record.
+    await db.query('update patient_clinic_requests set patient_id=$2,phone=$3,phone_verified=$4 or (phone_verified and phone=$3) where id=$1',
+      [waiting.id,invite.patient_id,phone,verified]);
+    await identityAudit(db,invite.sandbox_id,accountId,'patient.clinic_request_updated');
+  }else if(!waiting){
+    await db.query('insert into patient_clinic_requests(account_id,clinic_id,patient_id,phone,phone_verified) values($1,$2,$3,$4,$5)',
+      [accountId,invite.clinic_id,invite.patient_id,phone,verified]);
     await identityAudit(db,invite.sandbox_id,accountId,'patient.clinic_requested');
   }
+  if(invite.id) await db.query('update account_invites set used_at=now() where id=$1',[invite.id]);
   return {clinicId:invite.clinic_id,status:'pending' as const};
 }
 async function createPatientAccount(db:Db,details:{username:string;name:string;phone:string;passwordHash:string;recoveryCode:string}){
@@ -229,24 +241,35 @@ export function accountRoutes({pool,config}:Services){
       join clinics cl on cl.id=l.clinic_id join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
       where l.account_id=$1 and l.revoked_at is null and not p.archived order by l.linked_at,cl.id`,[login.account_id]);
     const requests=await many(pool,`select latest.id,latest.name,latest.status from (
-      select distinct on (r.clinic_id) r.id,cl.name,r.status,r.created_at from patient_clinic_requests r
+      select distinct on (r.clinic_id) r.id,r.clinic_id,cl.name,r.status,r.created_at,r.reviewed_at from patient_clinic_requests r
       join clinics cl on cl.id=r.clinic_id where r.account_id=$1
       order by r.clinic_id,r.created_at desc,r.id desc
-    ) latest where latest.status<>'approved' order by latest.created_at desc limit 50`,[login.account_id]);
+    ) latest where latest.status<>'approved' or (latest.reviewed_at>now()-interval '1 day' and exists(
+      select 1 from patient_clinic_links l join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
+      where l.account_id=$1 and l.clinic_id=latest.clinic_id and l.revoked_at is null and not p.archived))
+    order by latest.created_at desc limit 50`,[login.account_id]);
     return c.json({clinics,requests,username:login.username});
   });
   app.post('/patient/invite/details',async c=>{
     const {invite}=await readBody(c,z.strictObject({invite:patientCodeSchema}));
-    await patientLogin(pool,c.req.header('authorization'));
+    const login=await patientLogin(pool,c.req.header('authorization'));
     const general=clinicInvitePattern.test(invite);
-    const clinic=general?await one<{name:string}>(pool,`select cl.name from clinic_patient_invite_codes k
+    type Target={id:string;name:string;patient_id:string|null;state:'new'|'used'|'expired'};
+    const clinic=general?await one<Target>(pool,`select cl.id,cl.name,null::uuid as patient_id,'new' as state from clinic_patient_invite_codes k
       join clinics cl on cl.id=k.clinic_id join sandboxes b on b.id=cl.sandbox_id where k.code=$1 and b.persistent`,[invite])
-      :await one<{name:string}>(pool,`select cl.name from account_invites i
-      join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id
+      :await one<Target>(pool,`select cl.id,cl.name,i.patient_id,case when i.used_at is not null then 'used' when i.expires_at<=now() then 'expired' else 'new' end as state
+      from account_invites i join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id
       join patients p on p.id=i.patient_id and p.clinic_id=i.clinic_id
-      where i.token_hash=$1 and i.used_at is null and i.expires_at>now() and b.persistent and not p.archived`,[hashToken(invite)]);
+      where i.token_hash=$1 and b.persistent and not p.archived`,[hashToken(invite)]);
     if(!clinic) throw new AppError('bad_request','This invitation is unavailable. Ask your clinic for a new link.');
-    return c.json({clinicName:clinic.name,inviteOtpAvailable:!general&&!!provider()});
+    // Someone who opens their own link again sees where their request stands.
+    const mine=await one<{status:'pending'|'approved'}>(pool,`select 'approved' as status from patient_clinic_links l
+        join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
+        where l.account_id=$1 and l.clinic_id=$2 and l.revoked_at is null and not p.archived
+      union all select 'pending' from patient_clinic_requests r
+        where r.account_id=$1 and r.clinic_id=$2 and r.status='pending'
+          and ($3::uuid is null or r.patient_id=$3 or $4<>'new') limit 1`,[login.account_id,clinic.id,clinic.patient_id,clinic.state]);
+    return c.json({clinicId:clinic.id,clinicName:clinic.name,status:mine?.status??clinic.state,phoneRequired:general,inviteOtpAvailable:!general&&!!provider()});
   });
   app.post('/patient/clinics/:id/open',async c=>{
     const clinicId=idParam(c);
@@ -279,7 +302,7 @@ export function accountRoutes({pool,config}:Services){
   });
   app.post('/patient/clinics/connect',async c=>{
     const b=await readBody(c,z.union([
-      z.strictObject({invite:patientCodeSchema,phone:patientPhoneSchema}),
+      z.strictObject({invite:patientCodeSchema,phone:patientPhoneSchema.optional()}),
       z.strictObject({invite:tokenSchema,code:z.string().regex(/^\d{4,10}$/)}),
     ]));
     const login=await patientLogin(pool,c.req.header('authorization'));
@@ -296,12 +319,21 @@ export function accountRoutes({pool,config}:Services){
     }
     return c.json(await withTx(pool,async tx=>{
       const active=await patientLogin(tx,c.req.header('authorization'),true);
+      // Sending the same private invitation twice (a double tap or a lost reply) repeats the first answer.
+      const repeated=await one<{clinic_id:string}>(tx,`select r.clinic_id from account_invites i
+        join patient_clinic_requests r on r.clinic_id=i.clinic_id and r.patient_id=i.patient_id
+        where i.token_hash=$1 and i.used_at is not null and r.account_id=$2 and r.status='pending'`,[hashToken(b.invite),active.account_id]);
+      if(repeated) return {clinicId:repeated.clinic_id,status:'pending' as const};
       const invite=await clinicRequestTarget(tx,b.invite);
-      if('phone' in b&&invite.phone&&b.phone!==invite.phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
+      const entered='code' in b?undefined:b.phone;
+      if(entered&&invite.phone&&entered!==invite.phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
       if(verification&&(verification.invite_id!==invite.id||verification.phone!==invite.phone||
         !await one(tx,`delete from patient_invite_challenges where account_id=$1 and invite_id=$2 and provider_id=$3 and expires_at>now() returning invite_id`,
           [active.account_id,invite.id,verification.provider_id]))) throw new AppError('conflict','Request a new verification code for the current clinic number.');
-      return requestPatientClinic(tx,invite,active.account_id,'phone' in b?b.phone:verification!.phone,!!verification);
+      // A private invitation already identifies the record, so its clinic number is reused. The clinic code has no record.
+      const phone=verification?.phone??entered??invite.phone;
+      if(!phone) throw new AppError('bad_request','Enter your mobile number so the clinic can find your record.');
+      return requestPatientClinic(tx,invite,active.account_id,phone,!!verification);
     }),202);
   });
   app.post('/login',async c=>{
