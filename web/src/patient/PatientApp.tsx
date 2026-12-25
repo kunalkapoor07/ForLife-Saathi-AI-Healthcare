@@ -125,29 +125,7 @@ function PatientInner({ token }: { token: string }) {
           <ClinicContact ctx={ctx} className="btn btn-xl min-w-0 flex-col gap-1 px-1 py-1.5 text-[0.95rem]" />
         </div>
       </footer>}
-      {/* Bottom navigation for quick access */}
-      {dashboard && (
-        <nav className="fixed bottom-0 inset-x-0 bg-white border-t-2 border-pen z-20 lg:hidden">
-          <div className="flex justify-around max-w-[576px] mx-auto">
-            <button className={`flex flex-col items-center py-2 px-3 min-w-[64px] ${view === 'home' || view === 'care' ? 'text-pen' : 'text-soft'}`} onClick={() => open('home')}>
-              <Icon name="list" size={24} />
-              <span className="text-xs mt-1">{patientWords(lang).care}</span>
-            </button>
-            <button className={`flex flex-col items-center py-2 px-3 min-w-[64px] ${view === 'appointments' ? 'text-pen' : 'text-soft'}`} onClick={() => open('appointments')}>
-              <Icon name="calendar" size={24} />
-              <span className="text-xs mt-1">{patientWords(lang).appointments}</span>
-            </button>
-            <button className={`flex flex-col items-center py-2 px-3 min-w-[64px] ${view === 'reminders' ? 'text-pen' : 'text-soft'}`} onClick={() => open('reminders')}>
-              <Icon name="bell" size={24} />
-              <span className="text-xs mt-1">{reminderTitle(lang)}</span>
-            </button>
-            <button className={`flex flex-col items-center py-2 px-3 min-w-[64px] ${view === 'settings' ? 'text-pen' : 'text-soft'}`} onClick={() => open('settings')}>
-              <Icon name="settings" size={24} />
-              <span className="text-xs mt-1">{patientWords(lang).settings}</span>
-            </button>
-          </div>
-        </nav>
-      )}
+      {/* Bottom navigation removed - all items integrated into main view */}
     </div>
   );
 }
