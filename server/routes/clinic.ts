@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
 import type { AuditEntry, ClinicMessage, ConsentRecord, Features, PatientDetail, PatientSummary, Plan } from '../../shared/types.ts';
+import { IMPORT_WARNINGS } from '../../shared/types.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
 import { draftPlan } from '../ai/llm/tasks.ts';
 import { audit } from '../audit.ts';
@@ -220,6 +221,7 @@ export function clinicRoutes(services: Services) {
     kind: z.enum(['hba1c', 'sugar', 'lipid', 'kidney', 'cbc', 'thyroid', 'urine_acr', 'other']),
     text: z.string().trim().min(1, 'cannot be empty').max(10000, 'can be at most 10,000 characters'),
     manual: z.boolean().default(false),
+    importWarnings: z.array(z.enum(IMPORT_WARNINGS)).max(IMPORT_WARNINGS.length).default([]),
   });
   const assertExplainer = (manual: boolean, on: boolean) => {
     if (!manual && !on) throw new AppError('feature_off', 'Report drafts are switched off. You can add the report and write the text by hand.');
@@ -252,7 +254,9 @@ export function clinicRoutes(services: Services) {
     const session = doctorOf(c.get('session'));
     const body = await readBody(c, z.strictObject({
       explanation: z.strictObject({ en: zExplanation, hi: zExplanation, kn: zExplanation }), note: zNote.optional(),
-      reviewedText: z.string().max(20000).optional(),
+      // The doctor confirms the check, and names the text it was made against.
+      checked: z.literal(true, 'must be true: check the values and the words against the report first'),
+      reviewedText: z.string().max(20000),
     }));
     return c.json(await withTx(pool, (tx) => releaseReport(tx, session, idParam(c), body)));
   });

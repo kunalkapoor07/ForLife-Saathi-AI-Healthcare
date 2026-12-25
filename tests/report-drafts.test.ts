@@ -33,9 +33,9 @@ it('reads corrected text into the same draft, and the patient still sees nothing
 it('stops a doctor releasing text that was corrected after they opened it', async () => {
   const { box, url } = await draftWithTypo();
   await call(box.coordinator, 'PUT', url, { kind: 'hba1c', text: GOOD });
-  const stale = await call(box.doctor, 'POST', `${url}/release`, { explanation, reviewedText: 'HbAlc 7.2 % Reference range 4.0 - 5.6' });
+  const stale = await call(box.doctor, 'POST', `${url}/release`, { explanation, checked: true, reviewedText: 'HbAlc 7.2 % Reference range 4.0 - 5.6' });
   expect(stale.status).toBe(409);
-  expect((await call(box.doctor, 'POST', `${url}/release`, { explanation, reviewedText: GOOD })).status).toBe(200);
+  expect((await call(box.doctor, 'POST', `${url}/release`, { explanation, checked: true, reviewedText: GOOD })).status).toBe(200);
 });
 
 it('discards a draft but never changes a released report', async () => {
@@ -45,8 +45,30 @@ it('discards a draft but never changes a released report', async () => {
   expect((await call(first.box.doctor, 'DELETE', first.url)).status).toBe(404);
 
   const second = await draftWithTypo();
-  await call(second.box.doctor, 'POST', `${second.url}/release`, { explanation });
+  await call(second.box.doctor, 'POST', `${second.url}/release`, { explanation, checked: true, reviewedText: 'HbAlc 7.2 % Reference range 4.0 - 5.6' });
   expect((await call(second.box.doctor, 'PUT', second.url, { kind: 'hba1c', text: GOOD })).status).toBe(409);
   expect((await call(second.box.doctor, 'DELETE', second.url)).status).toBe(409);
   expect((await second.reports()).find((r) => r.id === second.reportId)).toMatchObject({ status: 'released' });
+});
+
+it('releases only when the doctor confirms the check against the saved text', async () => {
+  const { box, url, reportId, reports } = await draftWithTypo();
+  const text = 'HbAlc 7.2 % Reference range 4.0 - 5.6';
+  for (const body of [{ explanation }, { explanation, reviewedText: text }, { explanation, checked: false, reviewedText: text }, { explanation, checked: true }]) {
+    expect((await call(box.doctor, 'POST', `${url}/release`, body)).status, JSON.stringify(body)).toBe(400);
+  }
+  expect((await reports()).find((r) => r.id === reportId)).toMatchObject({ status: 'draft' });
+  expect((await call(box.coordinator, 'POST', `${url}/release`, { explanation, checked: true, reviewedText: text })).status).toBe(403);
+});
+
+it('keeps a scan warning on the draft until the text no longer comes from the scan', async () => {
+  const { box, url, reportId, reports } = await draftWithTypo();
+  const saved = async () => (await reports()).find((r) => r.id === reportId)!.warnings;
+  await call(box.coordinator, 'PUT', url, { kind: 'hba1c', text: GOOD, importWarnings: ['scan_unclear', 'text_cut_off'] });
+  expect(await saved()).toEqual(['scan_unclear', 'text_cut_off']);
+  await call(box.coordinator, 'PUT', url, { kind: 'hba1c', text: GOOD, manual: true, importWarnings: ['read_from_scan'] });
+  expect(await saved()).toEqual(['read_from_scan']);
+  await call(box.coordinator, 'PUT', url, { kind: 'hba1c', text: GOOD });
+  expect(await saved()).toEqual([]);
+  expect((await call(box.coordinator, 'PUT', url, { kind: 'hba1c', text: GOOD, importWarnings: ['made_up'] })).status).toBe(400);
 });
