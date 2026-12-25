@@ -175,7 +175,7 @@ function patientDate(day:string,slot:string,lang:PatientCtx['lang']){
 function PatientOverview({ctx,open}:{ctx:PatientCtx;open:(v:View)=>void}){
  const {home,lang,t}=ctx,w=patientWords(lang);
  const load=useLoad(()=>ctx.api.appointments(),[ctx.api]);
- const next=load.data?.appointments.find(a=>a.status==='booked'&&a.day>=home.today);
+ const next=load.data?.appointments.filter(a=>a.status==='booked'&&a.day>=home.today).sort((a,b)=>a.day.localeCompare(b.day))[0];
  const count=home.tasks.filter(a=>a.step==='to_do'||a.step==='arranged').length;
  const hasOpenTasks=count>0;
  const action=(view:View,icon:IconName,label:string,primary=false)=> <button className={`patient-action ${primary?'primary':''}`} onClick={()=>open(view)}><Icon name={icon} size={30}/>{label}</button>;
