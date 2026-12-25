@@ -6,7 +6,7 @@ import { createDoctor, expectNoAxeViolations, expectNoOverflow } from './helpers
 const password = 'SaathiDemo1!', phone = '+910000000013';
 const auth = (token: string) => ({ Authorization: 'Bearer ' + token });
 const unique = (name: string) => name + randomUUID().slice(0, 8);
-type Clinic = { id: string; name: string; staff: { Authorization: string }; doctor: { Authorization: string } };
+type Clinic = { id: string; name: string; staff: { Authorization: string }; doctor: { Authorization: string }; doctorLogin: { username: string; password: string } };
 
 async function post(request: APIRequestContext, path: string, headers: Record<string, string>, data: object, status?: number) {
   const r = await request.post(path, { headers, data });
@@ -18,7 +18,8 @@ async function newClinic(request: APIRequestContext, name: string): Promise<Clin
   if (!admin) admin = (await post(request, '/api/accounts/register-clinic', {}, { username: unique('admin'), password }, 201)).token;
   const id = (await post(request, '/api/workspace/clinics', auth(admin), { name, phone, email: '', address: '', hours: '', registrationNumber: '' }, 201)).id;
   const opened = await post(request, '/api/accounts/admin/clinic/' + id + '/open', auth(admin), {});
-  return { id, name, staff: auth(opened.sessions.coordinator), doctor: (await createDoctor(request, admin, id)).headers };
+  const doctor = await createDoctor(request, admin, id);
+  return { id, name, staff: auth(opened.sessions.coordinator), doctor: doctor.headers, doctorLogin: doctor };
 }
 async function addRecord(request: APIRequestContext, clinic: Clinic, name: string, language = 'en') {
   return (await post(request, '/api/clinic/operations/patients', clinic.staff,
@@ -133,6 +134,27 @@ test('pending, declined and used invitations are explained without showing a rec
   await expect(page.getByRole('status')).toHaveText('This invitation has already been used or replaced. Ask your clinic for a new link.');
   await expect(page.getByRole('button', { name: 'Send join request' })).toHaveCount(0);
   await request.post('/api/accounts/logout', { headers: login, data: {} });
+});
+
+test('a doctor ends access given to the wrong account and can invite again', async ({ page, request }) => {
+  const { login } = await newPatient(request);
+  const name = 'Fictional ' + unique('mistake'), id = await addRecord(request, hill, name);
+  await join(request, login, hill, id, 'approve');
+  await page.goto('/login');
+  await page.getByLabel('Username', { exact: true }).fill(hill.doctorLogin.username);
+  await page.getByLabel('Password', { exact: true }).fill(hill.doctorLogin.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+  await page.goto('/clinic/patients');
+  const row = page.getByRole('listitem').filter({ hasText: name });
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible();
+  await row.getByRole('button', { name: 'Manage' }).click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await row.getByRole('button', { name: 'End portal access' }).click();
+  await expect(row.getByText('Record only', { exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'End portal access' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Invite patient' })).toBeVisible();
+  await post(request, `/api/accounts/patient/clinics/${hill.id}/open`, login, {}, 404);
 });
 
 test('the join pages fit and read well in three languages at three widths', async ({ page, request }) => {

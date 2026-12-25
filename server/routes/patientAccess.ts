@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
+import { audit } from '../audit.ts';
 import { doctorOf, staffOf } from '../auth.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { many, one, withTx } from '../db.ts';
@@ -73,6 +74,36 @@ export function patientAccessRoutes({ pool }: Services) {
       const clinic=await one<{sandbox_id:string}>(tx,'select sandbox_id from clinics where id=$1',[doctor.clinicId]);
       await identityAudit(tx,clinic!.sandbox_id,target.account_id,patient?'patient.clinic_approved':'patient.clinic_declined');
       return {status};
+    }));
+  });
+
+  /** Undoes an approval. The record stays, and can be connected to another account. */
+  app.post('/patients/:id/disconnect', async c => {
+    const doctor = doctorOf(c.get('session'));
+    const patientId = idParam(c);
+    await readBody(c,z.strictObject({}));
+    return c.json(await withTx(pool, async tx => {
+      const active='select account_id from patient_clinic_links where patient_id=$1 and clinic_id=$2 and revoked_at is null';
+      const target=await one<{account_id:string}>(tx,active,[patientId,doctor.clinicId]);
+      if (!target) throw notFound('Connected patient account');
+      // The same order as a review: account, then record. Opening a clinic also holds the account.
+      await one(tx,'select id from accounts where id=$1 for update',[target.account_id]);
+      const patient=await one(tx,'select id from patients where id=$1 and clinic_id=$2 and not archived for update',[patientId,doctor.clinicId]);
+      // Deleted, not marked as ended: a record can hold one link, and it must be free for the right account.
+      const link=patient&&await one<{linked_at:Date}>(tx,`delete from patient_clinic_links
+        where patient_id=$1 and clinic_id=$2 and account_id=$3 and revoked_at is null returning linked_at`,[patientId,doctor.clinicId,target.account_id]);
+      if (!link) throw notFound('Connected patient account');
+      await tx.query('update sessions set revoked_at=now() where account_id=$1 and patient_id=$2 and clinic_id=$3 and revoked_at is null',
+        [target.account_id,patientId,doctor.clinicId]);
+      // The account could have shared the record with family. Those links end with it; older ones stay.
+      const family=(await many<{id:string}>(tx,`update caregivers set revoked_at=now()
+        where patient_id=$1 and clinic_id=$2 and revoked_at is null and created_at>=$3 returning id`,[patientId,doctor.clinicId,link.linked_at])).map(g=>g.id);
+      await tx.query('update sessions set revoked_at=now() where caregiver_id=any($1) and revoked_at is null',[family]);
+      await tx.query('update consents set revoked_at=now() where caregiver_id=any($1) and revoked_at is null',[family]);
+      await audit(tx,doctor,'patient.access_ended',{patientId},{people:family.length});
+      const clinic=await one<{sandbox_id:string}>(tx,'select sandbox_id from clinics where id=$1',[doctor.clinicId]);
+      await identityAudit(tx,clinic!.sandbox_id,target.account_id,'patient.clinic_disconnected');
+      return {ok:true};
     }));
   });
   return app;
