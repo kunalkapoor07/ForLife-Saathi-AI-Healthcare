@@ -144,12 +144,19 @@ test('sharing with family takes one form, stopping takes two taps and kills the 
   const family = await context.newPage();
   await rememberLang(family, new URL(href!).hash.slice(3), 'en');
   await family.goto(href!);
+  // View only until the patient says otherwise.
+  await expect(family.getByText(/You can look, but only/)).toBeVisible();
+  await expect(family.getByRole('button', { name: en('iNeedHelp') })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Let them help' }).click();
+  await expect(page.getByText('Changed. It applies right away.')).toBeVisible();
+  await family.reload();
   await expect(family.getByText(en('careCanAct'))).toBeVisible();
   await expect(family.getByRole('button', { name: en('iHaveDone') })).toHaveCount(0);
   await stop.click();
   await page.getByRole('button', { name: en('familyStopYes') }).click();
   await expect(page.getByText(en('familyStopped'))).toBeVisible();
-  await family.reload();
+  // The page they already had open closes as soon as they touch it.
+  await family.getByRole('button', { name: 'My care timeline' }).click();
   await expect(family.getByText(en('linkBadTitle'))).toBeVisible();
 });
 

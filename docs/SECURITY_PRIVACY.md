@@ -40,7 +40,8 @@
 | 4 | Staff do more than their role allows | One table of allowed moves by role | BUILT, `stateMachine.ts` |
 | | | Checked by the server on every request | BUILT, tested |
 | 5 | Family access continues after the patient withdraws it | Withdrawal dates on the caregiver, consent and session, all checked on every request | BUILT |
-| | | Link stops at once | BUILT, tested |
+| | | Link stops at once. A page they already have open closes at its next request, or within 30 seconds | BUILT, tested |
+| | | View only by default. The patient can take back acting or schedule rights without ending access, and can replace a link | BUILT, tested |
 | 6 | AI output reaches a patient unchecked | Drafts start as `suggested`. Only a doctor can approve | BUILT, rules |
 | | | A report cannot be marked released without a text, a time and a named releaser | BUILT, `schema.sql`. The server also checks that the person is a doctor (tested) |
 | 7 | Text in a note or question tries to instruct the model | Model may only choose from a list. Quotes must match the note exactly. Bad output is dropped | BUILT, tested with a stand-in provider. Not tried with a real one |

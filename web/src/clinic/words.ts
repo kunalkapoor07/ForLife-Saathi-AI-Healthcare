@@ -130,7 +130,7 @@ export function groupOf(item: WorklistItem): Group {
 const ACTION: Record<string, string> = {
   'appointment.booked': 'Appointment booked', 'appointment.rescheduled': 'Appointment moved', 'appointment.completed': 'Visit completed', 'appointment.cancelled': 'Appointment cancelled', 'appointment.no_show': 'No-show recorded',
   'callback.resolved': 'Callback handled', 'reminder.simulated': 'Reminder call simulated',
-  'consent.grant': 'Permission given', 'consent.revoke': 'Permission withdrawn', 'demo.advance': 'Demo clock moved', 'features.change': 'AI switch changed',
+  'consent.grant': 'Permission given', 'consent.revoke': 'Permission withdrawn', 'consent.change': 'Permission changed', 'consent.new_link': 'New family link made', 'demo.advance': 'Demo clock moved', 'features.change': 'AI switch changed',
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
   'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved',
 };

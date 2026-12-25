@@ -5,7 +5,7 @@ import type {
 } from '../../shared/types.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
 import { audit } from '../audit.ts';
-import { createSession } from '../auth.ts';
+import { createSession, hashToken } from '../auth.ts';
 import type { HomeSession, StaffSession } from '../context.ts';
 import { many, one, type Db } from '../db.ts';
 import { dueText } from '../domain/dates.ts';
@@ -103,11 +103,19 @@ export async function releasedReports(db: Db, session: HomeSession, lang: Lang):
 }
 
 export async function patientCaregivers(db: Db, clinicId: string, patientId: string): Promise<Caregiver[]> {
-  const rows = await many<{ id: string; name: string; relation: string; can_act: boolean; schedule_access: boolean; created_at: Date; revoked_at: Date | null }>(
-    db, 'select id, name, relation, can_act, schedule_access, created_at, revoked_at from caregivers where patient_id = $1 and clinic_id = $2 order by created_at desc, id', [patientId, clinicId],
+  const rows = await many<{ id: string; name: string; relation: string; can_act: boolean; schedule_access: boolean; created_at: Date; revoked_at: Date | null; link_expires_at: Date | null }>(
+    db,
+    `select g.id, g.name, g.relation, g.can_act, g.schedule_access, g.created_at, g.revoked_at,
+            (select max(least(b.expires_at, coalesce(s.expires_at, b.expires_at)))
+             from sessions s join clinics c on c.id = s.clinic_id join sandboxes b on b.id = c.sandbox_id
+             where s.caregiver_id = g.id and s.clinic_id = g.clinic_id and s.revoked_at is null
+               and least(b.expires_at, coalesce(s.expires_at, b.expires_at)) > now()) as link_expires_at
+     from caregivers g where g.patient_id = $1 and g.clinic_id = $2 order by g.created_at desc, g.id`,
+    [patientId, clinicId],
   );
   return rows.map((r) => ({
-    id: r.id, name: r.name, relation: r.relation, canAct: r.can_act, scheduleAccess: r.schedule_access, since: r.created_at.toISOString(), revokedAt: r.revoked_at?.toISOString() ?? null,
+    id: r.id, name: r.name, relation: r.relation, canAct: r.can_act, scheduleAccess: r.schedule_access, since: r.created_at.toISOString(),
+    linkExpiresAt: r.link_expires_at?.toISOString() ?? null, revokedAt: r.revoked_at?.toISOString() ?? null,
   }));
 }
 
@@ -191,11 +199,51 @@ export async function addCaregiver(
     `insert into consents (clinic_id, patient_id, purpose, caregiver_id, granted_at) values ($1, $2, 'caregiver_share', $3, $4) returning id`,
     [session.clinicId, session.patientId, caregiver!.id, session.now],
   );
-  const token = await createSession(tx, { clinicId: session.clinicId, role: 'caregiver', patientId: session.patientId, caregiverId: caregiver!.id });
+  const link = await caregiverLink(tx, session, caregiver!.id);
   await audit(tx, session, 'consent.grant', { patientId: session.patientId }, { purpose: 'caregiver_share', canAct: input.canAct, scheduleAccess: input.scheduleAccess });
-  return {
-    consentId: consent!.id, purpose: 'caregiver_share', granted: true, caregiver: { id: caregiver!.id, token, link: `/p#t=${token}` },
-  };
+  return { consentId: consent!.id, purpose: 'caregiver_share', granted: true, caregiver: link };
+}
+
+async function caregiverLink(tx: pg.PoolClient, session: HomeSession, id: string): Promise<NonNullable<ConsentResult['caregiver']>> {
+  const token = await createSession(tx, { clinicId: session.clinicId, role: 'caregiver', patientId: session.patientId, caregiverId: id });
+  const row = await one<{ expires_at: Date }>(
+    tx,
+    `select least(b.expires_at, coalesce(s.expires_at, b.expires_at)) as expires_at
+     from sessions s join clinics c on c.id = s.clinic_id join sandboxes b on b.id = c.sandbox_id where s.token_hash = $1`,
+    [hashToken(token)],
+  );
+  return { id, token, link: `/p#t=${token}`, expiresAt: row!.expires_at.toISOString() };
+}
+
+/** Locks one caregiver this patient still shares with. */
+async function lockCaregiver(tx: pg.PoolClient, session: HomeSession, id: string) {
+  const row = await one<{ id: string }>(
+    tx, 'select id from caregivers where id = $1 and patient_id = $2 and clinic_id = $3 and revoked_at is null for update',
+    [id, session.patientId, session.clinicId],
+  );
+  if (!row) throw notFound('This person');
+}
+
+/** Rights are read again on every request, so a change here applies to a link that is already open. */
+export async function changeCaregiver(
+  tx: pg.PoolClient, session: HomeSession, id: string, rights: { canAct?: boolean | undefined; scheduleAccess?: boolean | undefined },
+): Promise<Caregiver> {
+  await lockCaregiver(tx, session, id);
+  await one(
+    tx, 'update caregivers set can_act = coalesce($2, can_act), schedule_access = coalesce($3, schedule_access) where id = $1',
+    [id, rights.canAct ?? null, rights.scheduleAccess ?? null],
+  );
+  await audit(tx, session, 'consent.change', { patientId: session.patientId }, { purpose: 'caregiver_share', ...rights });
+  return (await patientCaregivers(tx, session.clinicId, session.patientId)).find((c) => c.id === id)!;
+}
+
+/** A new link for the same person. Every earlier link of theirs stops at once. */
+export async function renewCaregiverLink(tx: pg.PoolClient, session: HomeSession, id: string): Promise<NonNullable<ConsentResult['caregiver']>> {
+  await lockCaregiver(tx, session, id);
+  await one(tx, 'update sessions set revoked_at = now() where caregiver_id = $1 and clinic_id = $2 and revoked_at is null', [id, session.clinicId]);
+  const link = await caregiverLink(tx, session, id);
+  await audit(tx, session, 'consent.new_link', { patientId: session.patientId }, { purpose: 'caregiver_share' });
+  return link;
 }
 
 /** Ends access at once: consent, caregiver and every session, in one transaction. */
