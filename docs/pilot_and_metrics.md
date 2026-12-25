@@ -52,6 +52,19 @@
 | False overdue | Overdue tasks that had in fact been done | Overdue tasks checked | Monthly sample of 20 per clinic | None | Pilot sheet. One study found 49 of 206 among those reached by phone (C27) |
 | Cost per extra confirmed task | ForLife cost | Confirmed tasks above the comparison arm | Pilot | Engineering cost | Workbook |
 
+### Clinic activity and the CSV
+
+Days run from midnight to midnight in India, and both chosen dates are included. Outcomes are counted as they stand when the page is opened.
+
+| Metric, `operations` | Numerator | Denominator | Left out |
+|---|---|---|---|
+| Care completion, `completion` | Tasks confirmed since | Approved tasks by due date, from the day after it | Cancelled |
+| Attendance, `appointments.attendance` | Visits marked completed | Visits marked completed or missed, by visit day | Cancelled visits, and past visits nobody marked (shown apart as `unrecorded`) |
+| Reminder responses, `reminders.response` | Attempts answered: understood, needs help or stop | All attempts made. Simulated only | None |
+| Engagement, `engagement.engaged` | Patients with a task update or question, by them or family | Patients on the clinic's list today | Archived patients. Opening a page is not counted |
+
+The CSV (`shared/metricsCsv.ts`) has totals and definitions only. Days with fewer than five tasks due are added together, so one day cannot point at one patient.
+
 ### Clinic retention: do not use logins
 
 ForLife runs the service, so a clinic can be healthy and rarely log in (hypothesis E1 in file 01).

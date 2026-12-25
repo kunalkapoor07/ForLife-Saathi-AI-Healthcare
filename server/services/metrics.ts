@@ -1,16 +1,17 @@
-import type { Contact, IsoDate, Lang, Metrics, Ratio, TaskState } from '../../shared/types.ts';
+import type { Contact, IsoDate, Lang, Metrics, TaskState } from '../../shared/types.ts';
 import type { StaffSession } from '../context.ts';
 import { many, one, type Db } from '../db.ts';
 import { addDays, daysBetween, toIsoDate } from '../domain/dates.ts';
 import { isUnreachable } from '../domain/worklist.ts';
 import { CONTACTS_SQL } from './tasks.ts';
-import { operationalMetrics } from './analytics.ts';
+import { operationalMetrics, ratio } from './analytics.ts';
 
 /**
  * Clinic metrics. Definitions follow docs/pilot_and_metrics.md and travel with
  * the numbers, so a screen can never show a rate without saying what it is.
  *
- * Window: the last 28 days on the demo clock. A task belongs to the window in
+ * Window: today and the 28 days before it, on the demo clock, unless staff pick
+ * dates. Both ends are included, in India time. A task belongs to the window in
  * which its due date falls. A due date has "passed" the day after it.
  */
 export const WINDOW_DAYS = 28;
@@ -26,8 +27,6 @@ interface TaskFact {
   contacts: Contact[];
   events: Array<{ from: TaskState; to: TaskState; at: string; via: string; role: string }>;
 }
-
-const ratio = (num: number, den: number, definition: string): Ratio => ({ num, den, rate: den === 0 ? null : num / den, definition });
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -82,7 +81,7 @@ export async function buildMetrics(db: Db, session: StaffSession, window = { fro
        group by 1`,
       [clinicId, new Date(`${activeFrom}T00:00:00+05:30`), until],
     ),
-    operationalMetrics(db, clinicId, from, to, today),
+    operationalMetrics(db, clinicId, from, to, today, session.now),
   ]);
 
   // North star and leading metric: same denominator -------------------------

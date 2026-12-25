@@ -7,18 +7,52 @@ import { PatientError, PatientSheet } from './parts.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
 const RELATIONS = ['son', 'daughter', 'spouse', 'other'] as const;
-const SCHEDULE = {
-  en: 'Also share my appointments and reminders',
-  hi: 'मेरी अपॉइंटमेंट और रिमाइंडर भी साझा करें',
-  kn: 'ನನ್ನ ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನೂ ಹಂಚಿಕೊಳ್ಳಿ',
+const WORDS = {
+  en: {
+    schedule: 'Also share my appointments and reminders',
+    view: 'View only', act: 'Can help',
+    sees: 'They can look at your tasks and dates.', readOnly: 'They cannot change anything.',
+    actMeans: 'They can also say a task is arranged or done elsewhere, ask the clinic for help, and ask for a call back.',
+    never: 'They can never see your reports, change your settings, or share with anyone else.',
+    visitsYes: 'They can see your appointments and reminders.', visitsNo: 'They cannot see your appointments or reminders.',
+    allowAct: 'Let them help', stopAct: 'Change to view only', allowVisits: 'Share appointments and reminders', stopVisits: 'Stop sharing appointments and reminders',
+    works: 'Their link works until {time}.', ended: 'Their link has ended. Make a new one to let them back in.',
+    newLink: 'Make a new link', newLinkMeans: 'Making a new link stops the old one.', changed: 'Changed. It applies right away.',
+  },
+  hi: {
+    schedule: 'मेरी अपॉइंटमेंट और रिमाइंडर भी साझा करें',
+    view: 'केवल देख सकते हैं', act: 'मदद कर सकते हैं',
+    sees: 'वे आपके काम और तारीख देख सकते हैं।', readOnly: 'कुछ बदल नहीं सकते।',
+    actMeans: 'वे यह भी बता सकते हैं कि इंतज़ाम हो गया या काम कहीं और हो गया, क्लिनिक से मदद माँग सकते हैं और फ़ोन करने को कह सकते हैं।',
+    never: 'वे आपकी रिपोर्ट कभी नहीं देख सकते, आपकी सेटिंग नहीं बदल सकते और किसी और से साझा नहीं कर सकते।',
+    visitsYes: 'वे आपकी अपॉइंटमेंट और रिमाइंडर देख सकते हैं।', visitsNo: 'वे आपकी अपॉइंटमेंट या रिमाइंडर नहीं देख सकते।',
+    allowAct: 'उन्हें मदद करने दें', stopAct: 'केवल देखने तक सीमित करें', allowVisits: 'अपॉइंटमेंट और रिमाइंडर साझा करें', stopVisits: 'अपॉइंटमेंट और रिमाइंडर साझा करना बंद करें',
+    works: 'उनका लिंक {time} तक चलेगा।', ended: 'उनका लिंक बंद हो चुका है। उन्हें फिर दिखाने के लिए नया लिंक बनाएँ।',
+    newLink: 'नया लिंक बनाएँ', newLinkMeans: 'नया लिंक बनाने पर पुराना लिंक बंद हो जाता है।', changed: 'बदल दिया गया। यह तुरंत लागू है।',
+  },
+  kn: {
+    schedule: 'ನನ್ನ ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನೂ ಹಂಚಿಕೊಳ್ಳಿ',
+    view: 'ನೋಡಬಹುದು ಮಾತ್ರ', act: 'ಸಹಾಯ ಮಾಡಬಹುದು',
+    sees: 'ಅವರು ನಿಮ್ಮ ಕೆಲಸ ಮತ್ತು ದಿನಾಂಕಗಳನ್ನು ನೋಡಬಹುದು.', readOnly: 'ಏನನ್ನೂ ಬದಲಾಯಿಸಲು ಆಗುವುದಿಲ್ಲ.',
+    actMeans: 'ವ್ಯವಸ್ಥೆ ಆಗಿದೆ ಅಥವಾ ಬೇರೆ ಕಡೆ ಮಾಡಿಸಲಾಗಿದೆ ಎಂದು ಅವರು ಹೇಳಬಹುದು, ಕ್ಲಿನಿಕ್‌ನಿಂದ ಸಹಾಯ ಕೇಳಬಹುದು, ಕರೆ ಮಾಡಲು ಕೇಳಬಹುದು.',
+    never: 'ಅವರು ನಿಮ್ಮ ವರದಿಗಳನ್ನು ಎಂದಿಗೂ ನೋಡಲಾರರು, ನಿಮ್ಮ ಸೆಟ್ಟಿಂಗ್ ಬದಲಾಯಿಸಲಾರರು, ಬೇರೆಯವರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲಾರರು.',
+    visitsYes: 'ಅವರು ನಿಮ್ಮ ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನು ನೋಡಬಹುದು.', visitsNo: 'ಅವರು ನಿಮ್ಮ ಭೇಟಿಗಳು ಅಥವಾ ಜ್ಞಾಪನೆಗಳನ್ನು ನೋಡಲಾರರು.',
+    allowAct: 'ಅವರಿಗೆ ಸಹಾಯ ಮಾಡಲು ಬಿಡಿ', stopAct: 'ನೋಡಲು ಮಾತ್ರ ಬಿಡಿ', allowVisits: 'ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ', stopVisits: 'ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳ ಹಂಚಿಕೆ ನಿಲ್ಲಿಸಿ',
+    works: 'ಅವರ ಲಿಂಕ್ {time} ವರೆಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ.', ended: 'ಅವರ ಲಿಂಕ್ ಮುಗಿದಿದೆ. ಮತ್ತೆ ತೋರಿಸಲು ಹೊಸ ಲಿಂಕ್ ಮಾಡಿ.',
+    newLink: 'ಹೊಸ ಲಿಂಕ್ ಮಾಡಿ', newLinkMeans: 'ಹೊಸ ಲಿಂಕ್ ಮಾಡಿದರೆ ಹಳೆಯ ಲಿಂಕ್ ನಿಲ್ಲುತ್ತದೆ.', changed: 'ಬದಲಾಯಿಸಲಾಗಿದೆ. ಇದು ಈಗಲೇ ಅನ್ವಯಿಸುತ್ತದೆ.',
+  },
 };
+const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
+const until = (at: string, lang: PatientCtx['lang']) => new Intl.DateTimeFormat(LOCALE[lang],
+  { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(at));
 
 /** Links are shown once by the server, so keep the new one only while this screen is open. */
 export function Family({ ctx }: { ctx: PatientCtx }) {
   const { api, home, t, reload, lang } = ctx;
+  const w = WORDS[lang];
   const [name, setName] = useState('');
   const [relation, setRelation] = useState<(typeof RELATIONS)[number]>('daughter');
-  const [canAct, setCanAct] = useState(true);
+  const [canAct, setCanAct] = useState(false);
   const [scheduleAccess, setScheduleAccess] = useState(false);
   const [fresh, setFresh] = useState<{ id: string; name: string; url: string } | null>(null);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
@@ -36,12 +70,23 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
       const r = await api.share(who, relation, canAct, scheduleAccess);
       if (r.caregiver) setFresh({ id: r.caregiver.id, name: who, url: new URL(r.caregiver.link, window.location.origin).href });
       setName('');
+      setCanAct(false);
       setScheduleAccess(false);
       setMessage('');
       setCopied(null);
       await reload();
     });
   };
+
+  const change = (id: string, rights: { canAct?: boolean; scheduleAccess?: boolean }) =>
+    act.run(async () => { await api.changeCaregiver(id, rights); setMessage(w.changed); await reload(); });
+  const renew = (c: Caregiver) => act.run(async () => {
+    const { link } = await api.renewCaregiverLink(c.id);
+    setFresh({ id: c.id, name: c.name, url: new URL(link, window.location.origin).href });
+    setMessage('');
+    setCopied(null);
+    await reload();
+  });
 
   return (
     <>
@@ -54,8 +99,13 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
       {active.map((c) => (
         <section key={c.id} className="mt-4 rounded-2xl border-2 border-pen bg-white p-4">
           <h2 className="m-0 text-[1.2rem]">{t('familyShared', { name: c.name })}</h2>
-          <p className="mt-1 mb-3">{relName(c.relation)}{c.canAct ? `. ${t('familyCanAct')}` : ''}</p>
-          {c.scheduleAccess && <p className="mt-0">{SCHEDULE[lang]}</p>}
+          <p className="mt-1 mb-2">{relName(c.relation)} · <strong>{c.canAct ? w.act : w.view}</strong></p>
+          <ul className="mt-0 mb-3 pl-6">
+            <li className="list-disc">{w.sees} {c.canAct ? w.actMeans : w.readOnly}</li>
+            <li className="list-disc">{c.scheduleAccess ? w.visitsYes : w.visitsNo}</li>
+            <li className="list-disc">{w.never}</li>
+          </ul>
+          <p className="mt-0">{c.linkExpiresAt ? w.works.replace('{time}', until(c.linkExpiresAt, lang)) : w.ended}</p>
           {fresh?.id === c.id && (
             <div className="mb-4 rounded-xl bg-wash p-3">
               <p className="mt-0">{t('familyLinkReady', { name: c.name })}</p>
@@ -67,7 +117,13 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
               </div>
             </div>
           )}
-          <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
+          <div className="grid gap-3">
+            <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { canAct: !c.canAct })}>{c.canAct ? w.stopAct : w.allowAct}</button>
+            <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { scheduleAccess: !c.scheduleAccess })}>{c.scheduleAccess ? w.stopVisits : w.allowVisits}</button>
+            <button className="btn btn-xl w-full" disabled={act.busy} aria-describedby={`new-link-${c.id}`} onClick={() => void renew(c)}>{w.newLink}</button>
+            <p id={`new-link-${c.id}`} className="m-0">{w.newLinkMeans}</p>
+            <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
+          </div>
         </section>
       ))}
 
@@ -86,13 +142,15 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
               </label>
             ))}
           </fieldset>
+          <p className="m-0"><strong>{w.view}.</strong> {w.sees} {w.readOnly} {w.never}</p>
           <label className="flex min-h-14 items-center gap-3">
-            <input type="checkbox" className="size-7 flex-none accent-pen" checked={canAct} onChange={(e) => setCanAct(e.target.checked)} />
+            <input type="checkbox" aria-describedby="act-means" className="size-7 flex-none accent-pen" checked={canAct} onChange={(e) => setCanAct(e.target.checked)} />
             {t('familyCanAct')}
           </label>
+          <p id="act-means" className="m-0">{w.actMeans}</p>
           <label className="flex min-h-14 items-center gap-3">
             <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
-            {SCHEDULE[lang]}
+            {w.schedule}
           </label>
           <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim()}>{t('familyShare')}</button>
         </form>

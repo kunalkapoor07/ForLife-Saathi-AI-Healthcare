@@ -1,5 +1,5 @@
 import { PATIENT_KEY } from '../lib/account.ts';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ui, type UiKey } from '../../../shared/i18n.ts';
 import type { Lang, PatientHome, TextSize } from '../../../shared/types.ts';
 import { patientApi, type PatientApi } from '../lib/api.ts';
@@ -45,10 +45,13 @@ function savedLang(token: string): Lang | null {
 }
 
 export function usePatient(token: string,authenticated=false) {
-  const api = useMemo(() => patientApi(token), [token]);
+  // Any page can be the first to learn that access has ended. Loading home again then closes them all.
+  const recheck = useRef(() => {});
+  const api = useMemo(() => patientApi(token, () => recheck.current()), [token]);
   const [lang, setLangState] = useState<Lang | null>(() => savedLang(token));
   const [size, setSizeState] = useState<TextSize | null>(null);
   const load = useLoad(() => api.home(lang ?? undefined), [api, lang]);
+  recheck.current = () => void load.reload();
 
   const setLang = useCallback((l: Lang) => {
     try { localStorage.setItem(chosenKey(token), l); } catch { /* still works for this visit */ }

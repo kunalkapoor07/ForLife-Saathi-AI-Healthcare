@@ -1,10 +1,10 @@
 import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus } from '../../../shared/types.ts';
 import type {
-  ApproveResult, AskKnowledgeTopic, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
+  ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
   ReportDraft, ImportWarning, ReportKind, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, Worklist,
 } from '../../../shared/types.ts';
-import { call } from './http.ts';
+import { ApiFailure, call } from './http.ts';
 
 const enc = encodeURIComponent;
 
@@ -58,8 +58,12 @@ export function clinicApi(token: string) {
 }
 export type ClinicApi = ReturnType<typeof clinicApi>;
 
-export function patientApi(token: string) {
-  const c = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api/p${path}`, token, body);
+/** `onEnded` runs when the server says this link or session no longer works. */
+export function patientApi(token: string, onEnded?: () => void) {
+  const c = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api/p${path}`, token, body).catch((error: unknown) => {
+    if (error instanceof ApiFailure && error.status === 401 && !path.startsWith('/home')) onEnded?.();
+    throw error;
+  });
   return {
     appointments: () => c<{appointments:Appointment[]}>('GET','/operations/appointments'),
     home: (lang?: Lang) => c<PatientHome>('GET', `/home${lang ? `?lang=${lang}` : ''}`),
@@ -71,6 +75,8 @@ export function patientApi(token: string) {
     voiceConsent: (granted: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'voice', granted }),
     share: (caregiverName: string, relation: string, canAct: boolean, scheduleAccess: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct, scheduleAccess }),
     unshare: (caregiverId: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: false, caregiverId }),
+    changeCaregiver: (caregiverId: string, rights: { canAct?: boolean; scheduleAccess?: boolean }) => c<Caregiver>('PATCH', `/caregivers/${enc(caregiverId)}`, rights),
+    renewCaregiverLink: (caregiverId: string) => c<NonNullable<ConsentResult['caregiver']>>('POST', `/caregivers/${enc(caregiverId)}/link`, {}),
   };
 }
 export type PatientApi = ReturnType<typeof patientApi>;
