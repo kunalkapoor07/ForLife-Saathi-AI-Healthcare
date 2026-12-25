@@ -204,6 +204,7 @@ export interface PatientSummary {
   confirmedTasks: number;
   overdueTasks: number;
   nextDueOn: IsoDate | null;
+  portalStatus: 'connected' | 'approval_pending' | 'invite_ready' | 'record_only';
 }
 
 export interface TransitionOption {

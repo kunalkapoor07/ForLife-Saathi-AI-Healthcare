@@ -18,6 +18,7 @@ interface SessionInput {
   patientId?: string;
   caregiverId?: string;
   accountId?: string;
+  expiresAt?: Date;
 }
 
 /** Creates a session and returns its token. This is the only time it can be read. */
@@ -26,8 +27,8 @@ export async function createSession(db: Db, input: SessionInput): Promise<string
   await one(
     db,
     `insert into sessions (token_hash, clinic_id, role, staff_id, patient_id, caregiver_id, account_id, expires_at)
-     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then now()+interval '12 hours' when b.persistent then now()+interval '24 hours' else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
-    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null],
+     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then least(now()+interval '12 hours',$8::timestamptz) when b.persistent then now()+interval '24 hours' else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
+    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null, input.expiresAt ?? null],
   );
   return token;
 }
@@ -99,7 +100,13 @@ export async function findSession(db: Db, token: string): Promise<Session | null
        and s.revoked_at is null
        and b.expires_at > now()
        and (s.expires_at is null or s.expires_at>now())
-       and (s.account_id is null or (a.disabled_at is null and a.sandbox_id=b.id))
+       and (s.account_id is null or (a.disabled_at is null and (
+         (s.role<>'patient' and a.sandbox_id=b.id)
+         or (s.role='patient' and a.role='patient' and exists (
+           select 1 from patient_clinic_links l
+           where l.account_id=a.id and l.patient_id=s.patient_id and l.clinic_id=s.clinic_id and l.revoked_at is null
+         ))
+       )))
        and (s.patient_id is null or not p.archived)
        and (s.role <> 'caregiver' or (g.revoked_at is null and exists (
              select 1 from consents k

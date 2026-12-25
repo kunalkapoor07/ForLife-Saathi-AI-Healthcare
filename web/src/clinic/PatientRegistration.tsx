@@ -6,7 +6,7 @@ import { useAction,useLoad } from '../lib/useLoad.ts';
 import { ErrorNote } from '../ui/common.tsx';
 import { useClinic } from './ctx.tsx';
 import { PatientPhoneField } from './PatientPhoneField.tsx';
-export function PatientRegistration({patient,onSaved,onInvited}:{patient?:PatientSummary;onSaved:()=>void;onInvited?:(id:string,token:string)=>void}){
+export function PatientRegistration({patient,onSaved}:{patient?:PatientSummary;onSaved:()=>void}){
   const {demo,role}=useClinic(), token=demo.sessions[role], base='/api/clinic/operations/patients';
   const [name,setName]=useState(patient?.name??'');
   const [age,setAge]=useState(patient?.age??70);
@@ -27,9 +27,8 @@ export function PatientRegistration({patient,onSaved,onInvited}:{patient?:Patien
 
   const action=useAction();
   return <form className="rounded-xl border border-line bg-white p-4 my-4" onSubmit={e=>{e.preventDefault();void action.run(async()=>{
-    const d=await call<{id?:string;patientLink?:string;invite?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})});
+    const d=await call<{patientLink?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})});
     setLink(d.patientLink??'');
-    if(d.id&&d.invite) onInvited?.(d.id,d.invite);
     onSaved();if(!patient){setName('');setAbout('');setPhone(indiaDialCode);setPermission(false);setBirthDate('');setGender('');setAddress('');setEmergencyName('');setEmergencyPhone('');setAssignedDoctorId('');}
   });}}>
     <h2 className="mt-0">{patient?'Edit fictional patient':'Register fictional patient'}</h2><p>{demo.persistent?'Use fictional care records. Only enter contact details you are authorized to store. Phone verification is completed by the patient after account registration.':'Use made-up information only. No real phone numbers are accepted.'}</p>

@@ -140,7 +140,11 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
         <article key={r.id} className="patient-appointment mb-5 rounded-2xl border-2 border-line bg-white p-4">
           <p className="mt-0 flex items-start gap-2 text-leaf"><Icon name="check" size="1.4em" />{t('reportFromDoctor')}</p>
           <p className="text-[1.15rem] whitespace-pre-line">{r.explanation}</p>
-          {r.note && <><h2 className="mb-0 text-[1rem] text-pen">{t('doctorSays')}</h2><p className="mt-0">{r.note}</p></>}
+          {r.note && <>
+            <h2 className="mb-0 text-[1rem] text-pen">{t('doctorSays')}</h2>
+            <p className="mt-0">{r.note}</p>
+            <p className="mt-2 text-soft small">Source: doctor's note</p>
+          </>}
           <ListenButton key={r.id + lang} text={`${r.explanation} ${r.note ?? ''}`} lang={lang} t={t} />
         </article>
       ))}

@@ -9,6 +9,7 @@ import { clientIpHash, takeToken } from '../rateLimit.ts';
 import { check, idParam, readBody, zTitle, zUuid } from '../validate.ts';
 import { clinicPasswordRules, usernameHint, usernamePattern } from '../../shared/signup.ts';
 import { compactPhone, indiaDialCode, indianPhoneHint, patientPhonePattern } from '../../shared/patientPhone.ts';
+import { clinicInvitePattern, normalizePatientInvite } from '../../shared/patientInvite.ts';
 
 const keyOptions={N:32768,r:8,p:1,maxmem:64*1024*1024};
 async function passwordHash(password:string,salt=randomBytes(16).toString('hex')){
@@ -24,6 +25,12 @@ const user=z.string().trim().toLowerCase().regex(usernamePattern,usernameHint);
 const pass=z.string().min(12,'Use at least 12 characters.').max(128);
 const clinicPassword=clinicPasswordRules.reduce((schema,rule)=>schema.refine(rule.met,rule.label+'.'),z.string());
 const tokenSchema=z.string().regex(/^[\w-]{43}$/);
+const patientCodeSchema=z.string().transform((value,c)=>{
+  const code=normalizePatientInvite(value);
+  if(code) return code;
+  c.issues.push({code:'custom',message:'Enter the clinic invitation code.',input:value});
+  return z.NEVER;
+});
 export const phoneSchema=z.string().transform(compactPhone).transform(v=>/^\d{10}$/.test(v)?indiaDialCode+v:v).refine(v=>/^\+[1-9]\d{7,14}$/.test(v),'Use a valid international phone format, e.g. +91 followed by 10 digits.');
 export const patientPhoneSchema=phoneSchema.refine(v=>patientPhonePattern.test(v),indianPhoneHint);
 export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),address:z.string().trim().max(300),hours:z.string().trim().max(120),registrationNumber:z.string().trim().max(100)});
@@ -32,9 +39,11 @@ const clinicSignup=z.union([
   z.strictObject({username:user,password:clinicPassword}),
   z.strictObject({identity:identityForm.extend({password:clinicPassword}),clinic:clinicForm}),
 ]);
-type Account={id:string;sandbox_id:string;clinic_id:string|null;staff_id:string|null;patient_id:string|null;role:'admin'|'doctor'|'coordinator'|'patient';username:string;password_hash:string;name:string;email:string;phone:string;phone_verified_at:Date|null;disabled_at:Date|null};
+type Account={id:string;sandbox_id:string|null;clinic_id:string|null;staff_id:string|null;role:'admin'|'doctor'|'coordinator'|'patient';username:string;password_hash:string;name:string;email:string;phone:string;phone_verified_at:Date|null;disabled_at:Date|null};
+type PatientInvite={id:string;clinic_id:string;patient_id:string;sandbox_id:string;phone:string;name:string};
+type RequestTarget={id:string|null;clinic_id:string;patient_id:string|null;sandbox_id:string;phone:string|null};
 const bearer=(authorization:string|undefined)=>/^Bearer ([\w-]{43})$/.exec(authorization??'')?.[1];
-export async function identityAudit(db:Db,sandboxId:string,accountId:string|null,action:string){
+export async function identityAudit(db:Db,sandboxId:string|null,accountId:string|null,action:string){
   await db.query('insert into identity_audit(sandbox_id,account_id,action) values($1,$2,$3)',[sandboxId,accountId,action]);
 }
 export async function adminWorkspace(db:Db,authorization:string|undefined){
@@ -54,9 +63,68 @@ async function accountSession(db:Db,authorization:string|undefined){
   const row=await one<Account>(db,`select a.* from accounts a where a.disabled_at is null and (
     exists(select 1 from account_sessions s where s.account_id=a.id and s.token_hash=$1 and s.revoked_at is null and s.expires_at>now())
     or exists(select 1 from sessions s where s.account_id=a.id and s.token_hash=$1 and s.revoked_at is null and s.expires_at>now()
-      and (s.patient_id is null or exists(select 1 from patients p where p.id=s.patient_id and not p.archived))))`,[hashToken(token)]);
+      and (s.patient_id is null or exists(select 1 from patients p join patient_clinic_links l on l.patient_id=p.id and l.clinic_id=p.clinic_id
+        where p.id=s.patient_id and p.clinic_id=s.clinic_id and not p.archived and l.account_id=a.id and l.revoked_at is null))))`,[hashToken(token)]);
   if(!row) throw new AppError('unauthorized','Sign in again.');
   return row;
+}
+async function patientLogin(db:Db,authorization:string|undefined,lock=false){
+  const token=bearer(authorization);
+  if(!token) throw new AppError('unauthorized','Sign in with your patient account.');
+  const login=await one<{account_id:string;username:string;expires_at:Date}>(db,`select a.id as account_id,a.username,s.expires_at
+    from account_sessions s join accounts a on a.id=s.account_id
+    where s.token_hash=$1 and s.revoked_at is null and s.expires_at>now() and a.role='patient' and a.disabled_at is null`,[hashToken(token)]);
+  if(!login) throw new AppError('unauthorized','Sign in with your patient account.');
+  if(lock){
+    await one(db,'select id from accounts where id=$1 for update',[login.account_id]);
+    return patientLogin(db,authorization);
+  }
+  return login;
+}
+
+async function patientInvitation(db:Db,token:string){
+  const hash=hashToken(token);
+  const target=await one<{patient_id:string;clinic_id:string}>(db,
+    'select patient_id,clinic_id from account_invites where token_hash=$1 and patient_id is not null and used_at is null and expires_at>now()',[hash]);
+  if(!target) throw new AppError('unauthorized','This invitation is unavailable. Ask your clinic for a new link.');
+  // Clinic edits, link replacement and archiving all serialize on this patient row.
+  await one(db,'select id from patients where id=$1 and clinic_id=$2 for update',[target.patient_id,target.clinic_id]);
+  const invite=await one<PatientInvite>(db,`select i.id,i.clinic_id,i.patient_id,cl.sandbox_id,p.phone,p.name
+    from account_invites i join patients p on p.id=i.patient_id and p.clinic_id=i.clinic_id
+    join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id
+    where i.token_hash=$1 and i.used_at is null and i.expires_at>now() and b.persistent and not p.archived
+    for update of i`,[hash]);
+  if(!invite) throw new AppError('unauthorized','This invitation is unavailable. Ask your clinic for a new link.');
+  return invite;
+}
+
+async function clinicRequestTarget(db:Db,code:string):Promise<RequestTarget>{
+  if(!clinicInvitePattern.test(code)) return patientInvitation(db,code);
+  const clinic=await one<{id:string;sandbox_id:string}>(db,`select cl.id,cl.sandbox_id
+    from clinic_patient_invite_codes k join clinics cl on cl.id=k.clinic_id join sandboxes b on b.id=cl.sandbox_id
+    where k.code=$1 and b.persistent`,[code]);
+  if(!clinic) throw new AppError('bad_request','This invitation is unavailable. Ask your clinic for a new code.');
+  return {id:null,clinic_id:clinic.id,patient_id:null,sandbox_id:clinic.sandbox_id,phone:null};
+}
+async function requestPatientClinic(db:Db,invite:RequestTarget,accountId:string,phone:string,verified=false){
+  if(await one(db,'select patient_id from patient_clinic_links where account_id=$1 and clinic_id=$2 and revoked_at is null',[accountId,invite.clinic_id])){
+    throw new AppError('conflict','Your account is already connected to this clinic.');
+  }
+  const request=await one(db,`insert into patient_clinic_requests(account_id,clinic_id,patient_id,phone,phone_verified)
+    values($1,$2,$3,$4,$5) on conflict(account_id,clinic_id) where status='pending' do nothing returning id`,
+    [accountId,invite.clinic_id,invite.patient_id,phone,verified]);
+  if(request){
+    if(invite.id) await db.query('update account_invites set used_at=now() where id=$1',[invite.id]);
+    await identityAudit(db,invite.sandbox_id,accountId,'patient.clinic_requested');
+  }
+  return {clinicId:invite.clinic_id,status:'pending' as const};
+}
+async function createPatientAccount(db:Db,details:{username:string;name:string;phone:string;passwordHash:string;recoveryCode:string}){
+  const account=await one<Account>(db,`insert into accounts(role,username,name,phone,password_hash,recovery_hash)
+    values('patient',$1,$2,$3,$4,$5) on conflict(username) do nothing returning *`,
+    [details.username,details.name,details.phone,details.passwordHash,hashToken(details.recoveryCode)]);
+  if(!account) throw new AppError('conflict','That username is unavailable. Sign in if you already have an account.');
+  return account;
 }
 export async function issueInvite(db:Db,clinicId:string,staffId:string|null,patientId:string|null){
   const t=newToken();
@@ -66,13 +134,13 @@ export async function issueInvite(db:Db,clinicId:string,staffId:string|null,pati
 }
 async function loginResult(db:Db,a:Account){
   const expiresAt=new Date(Date.now()+12*3600000).toISOString();
-  if(a.role==='admin'){
+  if(a.role==='admin'||a.role==='patient'){
     const token=newToken();
     await db.query('insert into account_sessions(token_hash,account_id,expires_at) values($1,$2,$3)',[hashToken(token),a.id,expiresAt]);
     return {role:a.role,token,expiresAt};
   }
-  const token=await createSession(db,{clinicId:a.clinic_id!,role:a.role,staffId:a.staff_id??undefined,patientId:a.patient_id??undefined,accountId:a.id});
-  return a.role==='patient'?{role:a.role,token,expiresAt}:{role:a.role,token,expiresAt,staffSession:{sandboxId:a.sandbox_id,expiresAt,sessions:{doctor:a.role==='doctor'?token:'',coordinator:a.role==='coordinator'?token:''},demoPatients:[],role:a.role,authenticated:true,persistent:true}};
+  const token=await createSession(db,{clinicId:a.clinic_id!,role:a.role,staffId:a.staff_id!,accountId:a.id});
+  return {role:a.role,token,expiresAt,staffSession:{sandboxId:a.sandbox_id!,expiresAt,sessions:{doctor:a.role==='doctor'?token:'',coordinator:a.role==='coordinator'?token:''},demoPatients:[],role:a.role,authenticated:true,persistent:true}};
 }
 async function revoke(db:Db,id:string){
   await db.query('update account_sessions set revoked_at=now() where account_id=$1 and revoked_at is null',[id]);
@@ -122,28 +190,128 @@ export function accountRoutes({pool,config}:Services){
     await limit('identity-enroll:'+clientIpHash(c,config.secret),10,3600);
     const hashed=await passwordHash(b.identity.password),recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
-      const i=await one<{id:string;clinic_id:string;staff_id:string|null;patient_id:string|null;sandbox_id:string;staff_role:'doctor'|'coordinator'|null;patient_phone:string|null;archived:boolean|null}>(tx,`select i.*,cl.sandbox_id,s.role as staff_role,p.phone as patient_phone,p.archived
-        from account_invites i join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id left join staff s on s.id=i.staff_id left join patients p on p.id=i.patient_id
+      const target=await one<{patient_id:string|null}>(tx,'select patient_id from account_invites where token_hash=$1',[hashToken(b.invite)]);
+      if(!target) throw new AppError('unauthorized','Invitation is invalid or expired.');
+      if(b.audience&&((b.audience==='patient')!==!!target.patient_id)) throw new AppError('bad_request','This invitation belongs to a different account type.');
+      if(target.patient_id){
+        const invite=await patientInvitation(tx,b.invite);
+        if(check(patientPhoneSchema,b.identity.phone)!==invite.phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
+        const account=await createPatientAccount(tx,{username:b.identity.username,name:invite.name,phone:invite.phone,passwordHash:hashed,recoveryCode});
+        await requestPatientClinic(tx,invite,account.id,invite.phone);
+        return {...await loginResult(tx,account),recoveryCode,status:'pending'};
+      }
+      const i=await one<{id:string;clinic_id:string;staff_id:string;sandbox_id:string;role:'doctor'|'coordinator'}>(tx,`select i.id,i.clinic_id,i.staff_id,cl.sandbox_id,s.role
+        from account_invites i join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id join staff s on s.id=i.staff_id and s.clinic_id=i.clinic_id
         where i.token_hash=$1 and i.used_at is null and i.expires_at>now() and b.persistent for update of i`,[hashToken(b.invite)]);
-      if(!i||i.archived) throw new AppError('unauthorized','Invitation is invalid or expired.');
-      if(i.patient_id&&check(patientPhoneSchema,b.identity.phone)!==i.patient_phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
-      const role=i.patient_id?'patient':i.staff_role;
-      if(b.audience&&((b.audience==='patient')!==(role==='patient'))) throw new AppError('bad_request','This invitation belongs to a different account type.');
-      const a=await one<Account>(tx,`insert into accounts(sandbox_id,clinic_id,staff_id,patient_id,role,username,password_hash,recovery_hash,name,email,phone)
-        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict do nothing returning *`,[i.sandbox_id,i.clinic_id,i.staff_id,i.patient_id,role,b.identity.username,hashed,hashToken(recoveryCode),b.identity.name,b.identity.email,b.identity.phone]);
+      if(!i) throw new AppError('unauthorized','Invitation is invalid or expired.');
+      const a=await one<Account>(tx,`insert into accounts(sandbox_id,clinic_id,staff_id,role,username,password_hash,recovery_hash,name,email,phone)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict do nothing returning *`,[i.sandbox_id,i.clinic_id,i.staff_id,i.role,b.identity.username,hashed,hashToken(recoveryCode),b.identity.name,b.identity.email,b.identity.phone]);
       if(!a) throw new AppError('conflict','Username unavailable or invitation already used.');
       await tx.query('update account_invites set used_at=now() where id=$1',[i.id]);
       await identityAudit(tx,i.sandbox_id,a.id,'account.enrolled');
       return {...await loginResult(tx,a),recoveryCode};
     }),201);
   });
+  app.post('/register-patient',async c=>{
+    const {username,password}=await readBody(c,z.strictObject({username:user,password:clinicPassword}));
+    await limit('identity-patient-signup:'+clientIpHash(c,config.secret),5,3600);
+    await limit('identity-signup:all',100,3600);
+    const hashed=await passwordHash(password), recoveryCode=newToken();
+    return c.json(await withTx(pool,async tx=>{
+      const a=await createPatientAccount(tx,{username,name:username,phone:'',passwordHash:hashed,recoveryCode});
+      await identityAudit(tx,null,a.id,'patient.registered');
+      return {...await loginResult(tx,a),recoveryCode};
+    }),201);
+  });
+  app.get('/patient/clinics',async c=>{
+    const login=await patientLogin(pool,c.req.header('authorization'));
+    const clinics=await many(pool,`select cl.id,cl.name from patient_clinic_links l
+      join clinics cl on cl.id=l.clinic_id join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
+      where l.account_id=$1 and l.revoked_at is null and not p.archived order by l.linked_at,cl.id`,[login.account_id]);
+    const requests=await many(pool,`select latest.id,latest.name,latest.status from (
+      select distinct on (r.clinic_id) r.id,cl.name,r.status,r.created_at from patient_clinic_requests r
+      join clinics cl on cl.id=r.clinic_id where r.account_id=$1
+      order by r.clinic_id,r.created_at desc,r.id desc
+    ) latest where latest.status<>'approved' order by latest.created_at desc limit 50`,[login.account_id]);
+    return c.json({clinics,requests,username:login.username});
+  });
+  app.post('/patient/invite/details',async c=>{
+    const {invite}=await readBody(c,z.strictObject({invite:patientCodeSchema}));
+    await patientLogin(pool,c.req.header('authorization'));
+    const general=clinicInvitePattern.test(invite);
+    const clinic=general?await one<{name:string}>(pool,`select cl.name from clinic_patient_invite_codes k
+      join clinics cl on cl.id=k.clinic_id join sandboxes b on b.id=cl.sandbox_id where k.code=$1 and b.persistent`,[invite])
+      :await one<{name:string}>(pool,`select cl.name from account_invites i
+      join clinics cl on cl.id=i.clinic_id join sandboxes b on b.id=cl.sandbox_id
+      join patients p on p.id=i.patient_id and p.clinic_id=i.clinic_id
+      where i.token_hash=$1 and i.used_at is null and i.expires_at>now() and b.persistent and not p.archived`,[hashToken(invite)]);
+    if(!clinic) throw new AppError('bad_request','This invitation is unavailable. Ask your clinic for a new link.');
+    return c.json({clinicName:clinic.name,inviteOtpAvailable:!general&&!!provider()});
+  });
+  app.post('/patient/clinics/:id/open',async c=>{
+    const clinicId=idParam(c);
+    await readBody(c,z.strictObject({}));
+    return c.json(await withTx(pool,async tx=>{
+      const login=await patientLogin(tx,c.req.header('authorization'),true);
+      const row=await one<{patient_id:string}>(tx,`select l.patient_id from patient_clinic_links l
+        join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
+        where l.account_id=$1 and l.clinic_id=$2 and l.revoked_at is null and not p.archived for update of p`,[login.account_id,clinicId]);
+      if(!row) throw notFound('Linked clinic');
+      const token=await createSession(tx,{clinicId,patientId:row.patient_id,role:'patient',accountId:login.account_id,expiresAt:login.expires_at});
+      return {token};
+    }));
+  });
+  app.post('/patient/invite/otp',async c=>{
+    const {invite}=await readBody(c,z.strictObject({invite:tokenSchema}));
+    const login=await patientLogin(pool,c.req.header('authorization'));
+    const target=await withTx(pool,tx=>patientInvitation(tx,invite));
+    if(!provider()) throw new AppError('feature_off','SMS verification is unavailable. Use your registered mobile number instead.');
+    await limit('invite-otp-account:'+login.account_id,3,3600);
+    await limit('invite-otp-phone:'+hashToken(target.phone),3,3600);
+    await limit('verify-global',30,3600);
+    const response=await verifyRequest('Verifications',{To:target.phone,Channel:'sms'});
+    if(!response.sid||response.status!=='pending') throw new AppError('bad_request','Could not send a verification code.');
+    await pool.query(`insert into patient_invite_challenges(account_id,invite_id,phone,provider_id,expires_at)
+      values($1,$2,$3,$4,now()+interval '10 minutes')
+      on conflict(account_id,invite_id) do update set phone=excluded.phone,provider_id=excluded.provider_id,expires_at=excluded.expires_at`,
+      [login.account_id,target.id,target.phone,response.sid]);
+    return c.json({sent:true});
+  });
+  app.post('/patient/clinics/connect',async c=>{
+    const b=await readBody(c,z.union([
+      z.strictObject({invite:patientCodeSchema,phone:patientPhoneSchema}),
+      z.strictObject({invite:tokenSchema,code:z.string().regex(/^\d{4,10}$/)}),
+    ]));
+    const login=await patientLogin(pool,c.req.header('authorization'));
+    await limit('patient-connect:'+login.account_id,10,3600);
+    let verification:{invite_id:string;phone:string;provider_id:string}|null=null;
+    if('code' in b){
+      verification=await one(pool,`select ch.invite_id,ch.phone,ch.provider_id from patient_invite_challenges ch
+        join account_invites i on i.id=ch.invite_id
+        where i.token_hash=$1 and ch.account_id=$2 and ch.expires_at>now() and i.used_at is null and i.expires_at>now()`,
+        [hashToken(b.invite),login.account_id]);
+      if(!verification) throw new AppError('bad_request','Request a new verification code.');
+      const result=await verifyRequest('VerificationCheck',{VerificationSid:verification.provider_id,Code:b.code});
+      if(result.status!=='approved'||result.to!==verification.phone) throw new AppError('bad_request','Code is incorrect or expired.');
+    }
+    return c.json(await withTx(pool,async tx=>{
+      const active=await patientLogin(tx,c.req.header('authorization'),true);
+      const invite=await clinicRequestTarget(tx,b.invite);
+      if('phone' in b&&invite.phone&&b.phone!==invite.phone) throw new AppError('bad_request','Use the phone number registered with your clinic.');
+      if(verification&&(verification.invite_id!==invite.id||verification.phone!==invite.phone||
+        !await one(tx,`delete from patient_invite_challenges where account_id=$1 and invite_id=$2 and provider_id=$3 and expires_at>now() returning invite_id`,
+          [active.account_id,invite.id,verification.provider_id]))) throw new AppError('conflict','Request a new verification code for the current clinic number.');
+      return requestPatientClinic(tx,invite,active.account_id,'phone' in b?b.phone:verification!.phone,!!verification);
+    }),202);
+  });
   app.post('/login',async c=>{
-    const b=await readBody(c,z.strictObject({username:user,password:z.string().min(1).max(128)}));
+    const b=await readBody(c,z.strictObject({username:user,password:z.string().min(1).max(128),audience:z.literal('patient').optional()}));
     await limit('identity-login-ip:'+clientIpHash(c,config.secret),25,900);
     await limit('identity-login-user:'+createHmac('sha256',config.secret).update(b.username).digest('hex'),10,900);
     const a=await one<Account>(pool,'select * from accounts where username=$1',[b.username]);
     const ok=await matches(b.password,a?.password_hash??'00000000000000000000000000000000:'+('0'.repeat(128)));
     if(!ok||!a||a.disabled_at) throw new AppError('unauthorized','Username or password is incorrect.');
+    if(b.audience&&a.role!==b.audience) throw new AppError('forbidden','Use your patient account to connect this clinic.');
     return c.json(await withTx(pool,async tx=>{
       const current=await one<Account>(tx,'select * from accounts where id=$1 and disabled_at is null for update',[a.id]);
       if(!current||current.password_hash!==a.password_hash) throw new AppError('unauthorized','Username or password is incorrect.');
@@ -183,8 +351,9 @@ export function accountRoutes({pool,config}:Services){
     const a=await accountSession(pool,c.req.header('authorization'));
     const token=bearer(c.req.header('authorization'))!;
     await withTx(pool,async tx=>{
-      const adminLogout=await one(tx,'update account_sessions set revoked_at=now() where account_id=$1 and token_hash=$2 returning account_id',[a.id,hashToken(token)]);
-      if(adminLogout) await tx.query('update sessions set revoked_at=now() where account_id=$1 and revoked_at is null',[a.id]);
+      await one(tx,'select id from accounts where id=$1 for update',[a.id]);
+      const accountLogout=await one(tx,'update account_sessions set revoked_at=now() where account_id=$1 and token_hash=$2 returning account_id',[a.id,hashToken(token)]);
+      if(accountLogout) await tx.query('update sessions set revoked_at=now() where account_id=$1 and revoked_at is null',[a.id]);
       await tx.query('update sessions set revoked_at=now() where account_id=$1 and token_hash=$2',[a.id,hashToken(token)]);
       await identityAudit(tx,a.sandbox_id,a.id,'account.signed_out');
     });
@@ -222,7 +391,7 @@ export function accountRoutes({pool,config}:Services){
       if(!cl) throw notFound('Clinic');
       phone=cl.phone;
     }
-    if(!provider()) throw new AppError('feature_off','SMS verification is not configured. Your number remains unverified.');
+    if(!provider()||!phone) throw new AppError('feature_off','SMS verification is unavailable for this number.');
     await limit('verify-account:'+a.id,3,3600);
     await limit('verify-number:'+hashToken(phone),3,3600);
     await limit('verify-global',30,3600);
@@ -245,7 +414,6 @@ export function accountRoutes({pool,config}:Services){
       if(challenge.clinic_id){if(!await one(tx,'update clinics set phone_verified_at=now() where id=$1 and sandbox_id=$2 and phone=$3 returning id',[challenge.clinic_id,a.sandbox_id,challenge.phone])) throw new AppError('conflict','Phone number changed. Request a new code.');}
       else{
         if(!await one(tx,'update accounts set phone_verified_at=now() where id=$1 and phone=$2 returning id',[a.id,challenge.phone])) throw new AppError('conflict','Phone number changed. Request a new code.');
-        if(a.patient_id) await tx.query('update patients set phone_verified_at=now() where id=$1 and clinic_id=$2 and phone=$3',[a.patient_id,a.clinic_id,challenge.phone]);
         if(a.role==='admin') await tx.query('update clinics set phone_verified_at=now() where sandbox_id=$1 and phone=$2',[a.sandbox_id,challenge.phone]);
       }
       await identityAudit(tx,a.sandbox_id,a.id,'phone.verified');
