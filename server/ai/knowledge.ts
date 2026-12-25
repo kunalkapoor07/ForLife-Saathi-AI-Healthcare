@@ -137,9 +137,11 @@ export function retrieveEvidence(question: string): Retrieval | null {
   const measure = q.match(/^what does (?:the |a |an )?(.+?) measure$/u)
     ?? q.match(/^(.+?) क्या मापता है$/u)
     ?? q.match(KANNADA_MEASURE);
+  // "Is HbA1c a blood test?" asks what the test is, and its card answers that.
+  const testKind = q.match(/^is (?:the |a |an )?(.+?) a (?:(?:kind|type) of )?blood test$/u);
   const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai)$/u);
   const kannadaEnding = KANNADA_MEANING_ENDINGS.find((ending) => q.endsWith(ending));
-  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? measure?.[1] ?? (kannadaEnding ? q.slice(0, -kannadaEnding.length) : undefined);
+  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? measure?.[1] ?? testKind?.[1] ?? (kannadaEnding ? q.slice(0, -kannadaEnding.length) : undefined);
   if (!term) return null;
   const topic = TOPIC_INDEX.get(term.trim());
   return topic ? { topics: [topic], detail: !!measure || asksForEducationDetail(topic, q) } : null;

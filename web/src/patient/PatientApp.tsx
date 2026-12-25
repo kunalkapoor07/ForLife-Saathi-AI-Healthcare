@@ -167,6 +167,8 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
   );
 }
 
+const DOCTOR_NOTE_SOURCE = { en: 'Source: doctor’s note', hi: 'स्रोत: डॉक्टर का नोट', kn: 'ಮೂಲ: ವೈದ್ಯರ ಟಿಪ್ಪಣಿ' };
+
 function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }) {
   const { t, lang } = ctx;
   return (
@@ -181,7 +183,7 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
           {r.note && <>
             <h2 className="mb-0 text-[1rem] text-pen">{t('doctorSays')}</h2>
             <p className="mt-0">{r.note}</p>
-            <p className="mt-2 text-soft small">Source: doctor's note</p>
+            <p className="mt-2 text-soft small">{DOCTOR_NOTE_SOURCE[lang]}</p>
           </>}
           <ListenButton key={r.id + lang} text={`${r.explanation} ${r.note ?? ''}`} lang={lang} t={t} localOnly />
         </article>
