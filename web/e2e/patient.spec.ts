@@ -70,7 +70,7 @@ test('health education shows the source, follows up, and starts a fresh chat on 
   await expectNoAxeViolations(page, true);
   await page.getByRole('button', { name: en('back'), exact: true }).click();
   await page.getByRole('button', { name: en('askSaathi') }).click();
-  await expect(page.getByText('“Tell me more”')).toBeVisible();
+  await expect(page.getByText(`“${detailQuestion}”`)).toBeVisible();
   await page.getByRole('button', { name: 'Start a new chat' }).click();
   await expect(page.getByText('Earlier in this chat')).toHaveCount(0);
   await expect(page.locator('#ask-text')).toBeFocused();
