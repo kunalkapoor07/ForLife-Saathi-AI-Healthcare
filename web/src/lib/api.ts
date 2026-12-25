@@ -1,4 +1,4 @@
-import type { Appointment, AppointmentPurpose } from '../../../shared/types.ts';
+import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus } from '../../../shared/types.ts';
 import type {
   ApproveResult, AskKnowledgeTopic, AskResult, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
@@ -23,8 +23,12 @@ export function clinicApi(token: string) {
     me: () => c<Me>('GET', '/me'),
     worklist: () => c<Worklist>('GET', '/clinic/worklist'),
     appointments: () => c<{appointments:Appointment[]}>('GET','/clinic/operations/appointments'),
-    bookAppointment:(body:{patientId:string;day:string;slot:string;purpose:AppointmentPurpose})=>c<{id:string}>('POST','/clinic/operations/appointments',body),
-    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose}|{status:'completed'|'cancelled'})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
+    doctors: () => c<{doctors:{id:string;name:string}[]}>('GET','/clinic/operations/doctors'),
+    appointmentBlocks: () => c<{blocks:AppointmentBlock[]}>('GET','/clinic/operations/appointment-blocks'),
+    blockAppointmentSlot: (day:string,slot:string) => c<{id:string}>('POST','/clinic/operations/appointment-blocks',{day,slot}),
+    unblockAppointmentSlot: (id:string) => c<{ok:true}>('DELETE','/clinic/operations/appointment-blocks/'+enc(id)),
+    bookAppointment:(body:{patientId:string;day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null})=>c<{id:string}>('POST','/clinic/operations/appointments',body),
+    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null}|{status:Exclude<AppointmentStatus,'booked'>})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
     patients: async () => {
       const r = await c<PatientSummary[] | { patients: PatientSummary[] }>('GET', '/clinic/patients');
       return Array.isArray(r) ? r : r.patients;
@@ -45,7 +49,7 @@ export function clinicApi(token: string) {
     report: (id: string, body: { kind: ReportKind; text: string; taskId?: string; manual?: boolean }) => c<ReportDraft>('POST', `/clinic/patients/${enc(id)}/reports`, body),
     release: (id: string, explanation: Localized, note?: string) => c<ClinicReport>('POST', `/clinic/reports/${enc(id)}/release`, { explanation, ...(note ? { note } : {}) }),
     features: (patch: Partial<Features>) => c<Features>('PATCH', '/clinic/features', patch),
-    metrics: () => c<Metrics>('GET', '/clinic/metrics'),
+    metrics: (range?: Metrics['window']) => c<Metrics>('GET', range ? `/clinic/metrics?${new URLSearchParams(range)}` : '/clinic/metrics'),
     advance: (days: number) => c<{ today: string; offsetDays: number }>('POST', '/clinic/demo/advance', { days }),
   };
 }
@@ -59,10 +63,10 @@ export function patientApi(token: string) {
     prefs: (p: { language?: Lang; textSize?: TextSize }) => c<{ language: Lang; textSize: TextSize }>('PATCH', '/prefs', p),
     move: (taskId: string, to: PatientMove, helpReason?: HelpReason, note?: string) =>
       c<PatientTask>('POST', `/tasks/${enc(taskId)}/transition`, { to, ...(helpReason ? { helpReason } : {}), ...(note ? { note } : {}) }),
-    ask: (text: string, lang: Lang, via: 'voice' | 'text', context?: { taskId?: string; previousTopic?: AskKnowledgeTopic }) =>
+    ask: (text: string, lang: Lang, via: 'voice' | 'text', context?: { taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string }) =>
       c<AskResult>('POST', '/ask', { text, lang, via, ...context }),
     voiceConsent: (granted: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'voice', granted }),
-    share: (caregiverName: string, relation: string, canAct: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct }),
+    share: (caregiverName: string, relation: string, canAct: boolean, scheduleAccess: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct, scheduleAccess }),
     unshare: (caregiverId: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: false, caregiverId }),
   };
 }

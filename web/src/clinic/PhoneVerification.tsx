@@ -7,6 +7,7 @@ export function PhoneVerification({token,clinicId,clinicPhone,clinicVerified,onV
  const info=useLoad(()=>call<Info>('GET','/api/accounts/me',token),[token]), [sent,setSent]=useState(false),[code,setCode]=useState('');
  const action=useAction();
  if(!info.data)return info.error?<ErrorNote error={info.error}/>:null;
+ if(!(clinicPhone??info.data.phone))return null;
  const verified=clinicId?clinicVerified:info.data.phoneVerified;
  return <section className="my-3 rounded-xl border border-line bg-white p-3"><p className="m-0"><strong>{clinicId?'Clinic phone':'Account phone'}:</strong> {clinicPhone??info.data.phone} · {verified?'Verified':'Unverified'}</p>
  {!verified&&(!info.data.verificationAvailable?<p className="mb-0 text-soft">SMS verification is not configured. This number is not verified.</p>:<>

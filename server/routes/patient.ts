@@ -55,6 +55,7 @@ export function patientRoutes(services: Services) {
       text: z.string().trim().min(1, 'cannot be empty').max(1000, 'can be at most 1,000 characters'),
       lang: zLang, via: z.enum(['voice', 'text']).default('text'), taskId: zUuid.optional(),
       previousTopic: z.enum(ASK_KNOWLEDGE_TOPICS).optional(),
+      previousMessageId: zUuid.optional(),
     }));
     return c.json(await ask(services, homeOf(c.get('session')), body));
   });
@@ -68,6 +69,7 @@ export function patientRoutes(services: Services) {
       caregiverName: z.string().trim().min(1, 'cannot be empty').max(80, 'can be at most 80 characters').optional(),
       relation: z.string().trim().min(1, 'cannot be empty').max(40, 'can be at most 40 characters').optional(),
       canAct: z.boolean().default(false),
+      scheduleAccess: z.boolean().default(false),
     }));
     if (body.purpose === 'voice') return c.json(await withTx(pool, (tx) => setVoiceConsent(tx, session, body.granted)));
 
@@ -75,7 +77,7 @@ export function patientRoutes(services: Services) {
     if (!body.granted) return c.json(await withTx(pool, (tx) => revokeCaregivers(tx, session, body.caregiverId)));
     const { caregiverName: name, relation } = body;
     if (!name || !relation) throw new AppError('bad_request', 'caregiverName and relation are needed.');
-    return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct })), 201);
+    return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct, scheduleAccess: body.scheduleAccess })), 201);
   });
 
   return app;

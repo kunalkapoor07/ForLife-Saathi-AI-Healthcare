@@ -4,7 +4,11 @@ import { answerFor } from '../ai/answers.ts';
 import { classifyIntent } from '../ai/intent.ts';
 import { pickIntent } from '../ai/llm/tasks.ts';
 import { askLlm, demoLlm } from '../ai/llm/client.ts';
+<<<<<<< HEAD
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, isEducationFollowup, retrieveEducationTopic } from '../ai/knowledge.ts';
+=======
+import { educationDetail, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence } from '../ai/knowledge.ts';
+>>>>>>> claude/changes
 import { checkRedFlags } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
 import type { HomeSession, Services } from '../context.ts';
@@ -12,6 +16,7 @@ import { one, withTx } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { assertRoom, isFull } from '../rateLimit.ts';
 import { hasVoiceConsent, homeTasks, releasedReports } from './home.ts';
+import { caregiverCallCopy, explainReport, explicitTaskFollowup, recentTask, recordIntent, recordRequest, upcomingAppointment } from './askRecords.ts';
 
 
 // General education is not diagnosis. The model selects a reviewed-by-source
@@ -76,6 +81,7 @@ const EDUCATION_NOTICE = {
   kn: 'ಇದು ಸಾಮಾನ್ಯ ಮಾಹಿತಿ, ರೋಗನಿರ್ಣಯವಲ್ಲ.',
 };
 
+<<<<<<< HEAD
 async function browseEducation(services: Services, clinicId: string, question: string, passages: { overview: string; detail: string }) {
   if (services.config.llm?.provider !== 'anthropic' || !(await demoLlm(services, clinicId))) return null;
   const raw = await askLlm(services, {
@@ -89,6 +95,12 @@ async function browseEducation(services: Services, clinicId: string, question: s
   const selection = (raw as { selection?: unknown } | null)?.selection;
   return selection === 'overview' || selection === 'both' ? selection : null;
 }
+=======
+const PLAN_INTENTS = new Set<Intent>([
+  'task_list', 'task_detail', 'when_due', 'how_prepare', 'feel_fine_question', 'mark_done', 'done_elsewhere',
+  'need_help_transport', 'need_help_cost', 'need_help_general', 'report_status',
+]);
+>>>>>>> claude/changes
 
 function maskQuestion(question: string) {
   return question.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
@@ -98,7 +110,8 @@ function maskQuestion(question: string) {
 /** Answers one question. Never changes a task. */
 export async function ask(
   services: Services, session: HomeSession, input: {
-    text: string; lang: Lang; via: 'voice' | 'text'; taskId?: string | undefined; previousTopic?: AskKnowledgeTopic | undefined;
+    text: string; lang: Lang; via: 'voice' | 'text'; taskId?: string | undefined;
+    previousTopic?: AskKnowledgeTopic | undefined; previousMessageId?: string | undefined;
   },
 ): Promise<AskResult> {
   const { pool } = services;
@@ -118,17 +131,25 @@ export async function ask(
   let { intent, confidence } = result;
   let engine = 'rules';
   const contextualTopic = isEducationFollowup(input.text) ? input.previousTopic : undefined;
+<<<<<<< HEAD
   const browseTopic = educationBrowseTopic(input.text);
   const retrievedEducation = retrieveEducationTopic(input.text) ?? browseTopic ?? contextualTopic;
+=======
+  const retrieved = retrieveEvidence(input.text);
+  const retrievedEducation = retrieved?.topics[0] ?? contextualTopic;
+>>>>>>> claude/changes
   const localTopic = localHealthTopic(input.text);
   // Keep local emergency and safety decisions independent of network availability.
   const secondPass = process.env.LLM_QA_SECOND_PASS === 'true';
   const eligible = result.decidedBy === 'abstained' ||
     (secondPass && result.decidedBy === 'classifier');
   const urgent = intent === 'red_flag' || intent === 'self_harm';
+  const allowRetrieval = !flags.urgent && !urgent && intent !== 'medicine_question' && intent !== 'feel_fine_question';
+  const record = allowRetrieval ? recordRequest(input.text) : null;
+  const taskFollowup = allowRetrieval && input.previousMessageId ? explicitTaskFollowup(input.text) : null;
   // Configuring Claude enables routing assistance in disposable demos. Questions
   // in persistent clinic workspaces stay local because masking is not de-identification.
-  const provider = !urgent && !retrievedEducation && !localTopic &&
+  const provider = !urgent && !retrievedEducation && !localTopic && !record && !taskFollowup &&
     (eligible || (secondPass && intent === 'symptom_or_diagnosis'))
     ? await demoLlm(services, session.clinicId).catch(() => null) : null;
   if (provider && eligible) {
@@ -143,14 +164,31 @@ export async function ask(
     }
   }
 
-  const [tasks, reports] = await Promise.all([homeTasks(pool, session, input.lang), releasedReports(pool, session, input.lang)]);
+  const needsPlan = !record && !retrievedEducation && !localTopic && (taskFollowup || PLAN_INTENTS.has(intent));
+  const [tasks, reports, previousTaskId] = await Promise.all([
+    needsPlan ? homeTasks(pool, session, input.lang) : [],
+    session.role === 'patient' && (record === 'report' || intent === 'report_status') ? releasedReports(pool, session, input.lang) : [],
+    taskFollowup && input.previousMessageId ? recentTask(pool, session, input.previousMessageId) : undefined,
+  ]);
+  if (taskFollowup && previousTaskId && tasks.some((task) => task.id === previousTaskId)) {
+    intent = taskFollowup;
+    confidence = 1;
+  }
   let answer = answerFor(intent, input.text, {
-    lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: input.taskId, abstained: intent === 'out_of_scope' && result.decidedBy === 'abstained',
+    lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: previousTaskId ?? input.taskId,
+    abstained: intent === 'out_of_scope' && result.decidedBy === 'abstained',
   });
   let knowledge: AskResult['knowledge'];
+  let evidence: AskResult['evidence'];
+  if (record || (intent === 'report_status' && session.caregiver)) {
+    const personalized = record === 'appointment' ? await upcomingAppointment(pool, session, input.lang) : explainReport(session, input.lang, reports);
+    ({ evidence, ...answer } = personalized);
+    intent = recordIntent(record ?? 'report');
+    confidence = 1;
+  }
   // Exact source-grounded topics may answer without external AI or clinic handoff.
   // Never override emergency or medication routing. New topics are educational-only.
-  if (!flags.urgent && !urgent && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
+  if (!record && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
       (retrievedEducation || localTopic || (secondPass && provider && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope')))) {
     const modelTopic = secondPass && provider ? await healthTopic(services, maskQuestion(input.text)) : null;
     const modelOrdinary = modelTopic && (modelTopic.topic === 'fever' || modelTopic.topic === 'cold_cough' || modelTopic.topic === 'dehydration') ? modelTopic : null;
@@ -164,6 +202,7 @@ export async function ask(
     } else if (selected && selected.topic !== 'none') {
       const topic: HealthTopic = selected.topic;
       const education = selected.educational && (retrievedEducation === topic || (localTopic?.topic === topic && localTopic.educational));
+<<<<<<< HEAD
       const detail = education && (contextualTopic !== undefined || asksForEducationDetail(topic, input.text));
       const passages = educationPassages(topic, input.lang, HEALTH_INFO[topic][input.lang]);
       const selection = education && browseTopic === topic
@@ -171,16 +210,37 @@ export async function ask(
       const text = [detail ? passages.detail : passages.overview, ...(selection === 'both' ? [passages.detail] : []), EDUCATION_NOTICE[input.lang]].join('\n\n');
       knowledge = { topic, ...HEALTH_SOURCES[topic], detail: detail || selection === 'both' };
       engine = selection ? 'llm:anthropic' : modelOrdinary && provider ? `llm:${provider.provider}` : 'rules';
+=======
+      const detail = education && (contextualTopic !== undefined || retrieved?.detail === true);
+      const topics = retrieved?.topics ?? [topic];
+      const text = [...topics.map((item) => detail ? educationDetail(item, input.lang) : HEALTH_INFO[item][input.lang]), EDUCATION_NOTICE[input.lang]].join('\n\n');
+      if (topics.length === 1) knowledge = { topic, ...HEALTH_SOURCES[topic], detail };
+      evidence = healthReferences(topics).map((source) => ({ kind: 'health_reference', ...source }));
+      engine = modelOrdinary && provider ? `llm:${provider.provider}` : 'rules';
+>>>>>>> claude/changes
       intent = 'symptom_or_diagnosis';
       confidence = 0.6;
       answer = { answer: text, answerSource: { type: 'fixed_template' }, handoff: !education, urgent: false,
         ...(!education ? { suggestedAction: { type: 'call_clinic' as const } } : {}) };
     }
   }
-  const known = tasks.find((t) => t.id === input.taskId)?.id ?? answer.answerSource.taskId ?? null;
+  if (!evidence && answer.answerSource.type === 'approved_plan') {
+    const task = tasks.find((item) => item.id === answer.answerSource.taskId);
+    evidence = task ? [{ kind: 'care', recordId: task.id, label: task.title }] : [{ kind: 'care' }];
+  }
+  if (!evidence && intent === 'report_status' && reports[0] && !answer.handoff) {
+    evidence = [{ kind: 'reports', recordId: reports[0].id, date: reports[0].releasedAt }];
+  }
+  if (session.caregiver && !session.caregiver.canAct && !answer.urgent && answer.handoff) {
+    answer = { answer: caregiverCallCopy(input.lang), answerSource: { type: 'fixed_template' }, handoff: false, urgent: false, suggestedAction: { type: 'call_clinic' } };
+    evidence = undefined;
+    knowledge = undefined;
+  }
+  const known = answer.answerSource.taskId ?? null;
   const messageId = await withTx(pool, (tx) => saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer }));
 
-  return { messageId, intent, confidence: Math.round(confidence * 100) / 100, answerLang: input.lang, engine, ...answer, ...(knowledge ? { knowledge } : {}) };
+  return { messageId, intent, confidence: Math.round(confidence * 100) / 100, answerLang: input.lang, engine, ...answer,
+    ...(knowledge ? { knowledge } : {}), ...(evidence ? { evidence } : {}) };
 }
 
 /** Keeps the words only when a person at the clinic has to answer them. */

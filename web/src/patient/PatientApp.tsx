@@ -12,6 +12,7 @@ import { go } from '../lib/router.tsx';
 import { PATIENT_KEY } from '../lib/account.ts';
 import { ContactPreferences } from './ContactPreferences.tsx';
 import { Ask } from './Ask.tsx';
+import { CareTimeline, PortalGuide, timelineTitle } from './CareTimeline.tsx';
 import { Family } from './Family.tsx';
 import { Home, PatientTools } from './Home.tsx';
 import { LanguageFirst, ListenButton, PatientError, PatientTop, SizeControl } from './parts.tsx';
@@ -19,7 +20,7 @@ import type { Notice } from './TaskActions.tsx';
 import { isDeadLink, usePatient, useToken, type PatientCtx } from './usePatient.ts';
 import './patient-portal.css';
 
-type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 'settings' | 'reminders';
+type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 'settings' | 'reminders' | 'timeline';
 
 export function PatientApp() {
   const token = useToken();
@@ -45,7 +46,7 @@ function PatientInner({ token }: { token: string }) {
   }, [view, pickLang, p.chosen, load.data]);
   useEffect(() => {
     const w = patientWords(lang);
-    const titles: Record<View, string> = { home: '', ask: t('askSaathi'), family: t('familyTitle'), reports: t('reports'), care: w.care, appointments: w.appointments, settings: w.settings, reminders: reminderTitle(lang) };
+    const titles: Record<View, string> = { home: '', ask: t('askSaathi'), family: t('familyTitle'), reports: t('reports'), care: w.care, appointments: w.appointments, settings: w.settings, reminders: reminderTitle(lang), timeline: timelineTitle(lang) };
     document.title = [titles[view], 'ForLife Saathi'].filter(Boolean).join(' | ');
   }, [lang, t, view]);
 
@@ -57,7 +58,7 @@ function PatientInner({ token }: { token: string }) {
     return () => document.removeEventListener('visibilitychange', on);
   }, [reload]);
 
-  if (!token || (isDeadLink(load.error) && !load.data)) {
+  if (!token || isDeadLink(load.error)) {
     return (
       <>
         <PatientTop lang={lang} />
@@ -88,6 +89,7 @@ function PatientInner({ token }: { token: string }) {
   const account=sessionStorage.getItem(PATIENT_KEY)===token;
   const showcase=new URLSearchParams(location.search).get('showcase')==='1';
   const dashboard=account||showcase;
+  const canSeeSchedule = home.role === 'patient' || home.viewer?.scheduleAccess === true;
   const ctx: PatientCtx = { api: p.api, token, home, lang, size: p.size, t, reload, setLang: p.setLang, setSize: p.setSize };
   const toHome = (n?: Notice) => { open(n&&dashboard?'care':'home'); void reload().then(() => setNotice(n ?? null)); };
   const next = home.tasks.filter((x) => x.step === 'to_do' || x.step === 'arranged').sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9'))[0];
@@ -108,14 +110,26 @@ function PatientInner({ token }: { token: string }) {
           <button className="btn btn-xl mt-4 px-4" onClick={() => toHome()}><Icon name="back" />{t('back')}</button>
         )}
         {showcase&&<a className="btn mt-4" href="/clinic"><Icon name="back"/> {patientWords(lang).demo}</a>}
-        {view === 'home' && (dashboard ? <PatientOverview ctx={ctx} open={open} /> : <><Home ctx={ctx} notice={notice} setNotice={setNotice} open={open} /><ContactPreferences ctx={ctx} /></>)}
+        {view === 'home' && <>
+          {dashboard ? <PatientOverview ctx={ctx} open={open} /> : <>
+            <Home ctx={ctx} notice={notice} setNotice={setNotice} open={open} />
+            {home.role === 'patient' && <ContactPreferences ctx={ctx} />}
+            {home.role === 'caregiver' && canSeeSchedule && <div className="my-4 grid grid-cols-2 gap-3">
+              <button className="patient-action" onClick={() => open('appointments')}><Icon name="calendar" />{patientWords(lang).appointments}</button>
+              <button className="patient-action" onClick={() => open('reminders')}><Icon name="bell" />{reminderTitle(lang)}</button>
+            </div>}
+          </>}
+          <button className="btn btn-xl mt-3 w-full justify-start" onClick={() => open('timeline')}><Icon name="calendar" />{timelineTitle(lang)}</button>
+          {dashboard && home.role === 'patient' && <PortalGuide ctx={ctx} />}
+        </>}
         {view === 'care' && <Home ctx={ctx} compact={dashboard} notice={notice} setNotice={setNotice} open={open}/>}
-        {view === 'appointments' && <PatientAppointments ctx={ctx}/>}
-        {view === 'reminders' && <PatientReminders ctx={ctx}/>}
-        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3">{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={token}/><PhoneVerification token={token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{patientWords(lang).signout}</button>}</>}
-        {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} />:<div className="sheet mt-4 p-4"><p>{patientWords(lang).askDisabled}</p><ClinicContact ctx={ctx} className="btn btn-xl" /></div>)}
+        {view === 'appointments' && canSeeSchedule && <PatientAppointments ctx={ctx}/>}
+        {view === 'reminders' && canSeeSchedule && <PatientReminders ctx={ctx}/>}
+        {view === 'timeline' && <CareTimeline ctx={ctx} open={open} canSeeSchedule={canSeeSchedule}/>}
+        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3"><button className="btn btn-xl justify-start" onClick={()=>open('reports')}><Icon name="file"/>{t('reports')}</button>{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={token}/><PhoneVerification token={token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>{void call('POST','/api/accounts/logout',token,{}).catch(()=>{});sessionStorage.removeItem(PATIENT_KEY);go('/login');}}>{patientWords(lang).signout}</button>}</>}
+        {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} onOpenRecord={open} />:<div className="sheet mt-4 p-4"><p>{patientWords(lang).askDisabled}</p><ClinicContact ctx={ctx} className="btn btn-xl" /></div>)}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
-        {view === 'reports' && <Reports reports={home.reports} ctx={ctx} />}
+        {view === 'reports' && home.role === 'patient' && <Reports reports={home.reports} ctx={ctx} />}
       </main>
       {!(dashboard && view==='home') && <footer className={`border-t-2 border-pen bg-white px-3 py-2 ${view === 'ask' ? '' : 'sticky bottom-0'}`}>
         <div className={`mx-auto grid max-w-[576px] gap-2 ${view === 'ask' || !home.qaEnabled ? '' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
@@ -139,9 +153,14 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
       {reports.map((r) => (
         <article key={r.id} className="patient-appointment mb-5 rounded-2xl border-2 border-line bg-white p-4">
           <p className="mt-0 flex items-start gap-2 text-leaf"><Icon name="check" size="1.4em" />{t('reportFromDoctor')}</p>
+          <h2 className="mt-1 text-[1.1rem]"><time dateTime={r.releasedAt}>{new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(r.releasedAt))}</time></h2>
           <p className="text-[1.15rem] whitespace-pre-line">{r.explanation}</p>
-          {r.note && <><h2 className="mb-0 text-[1rem] text-pen">{t('doctorSays')}</h2><p className="mt-0">{r.note}</p></>}
-          <ListenButton key={r.id + lang} text={`${r.explanation} ${r.note ?? ''}`} lang={lang} t={t} />
+          {r.note && <>
+            <h2 className="mb-0 text-[1rem] text-pen">{t('doctorSays')}</h2>
+            <p className="mt-0">{r.note}</p>
+            <p className="mt-2 text-soft small">Source: doctor's note</p>
+          </>}
+          <ListenButton key={r.id + lang} text={`${r.explanation} ${r.note ?? ''}`} lang={lang} t={t} localOnly />
         </article>
       ))}
     </>
@@ -155,11 +174,11 @@ const WORDS = {
  kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',appointments:'ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳು',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು ವರದಿಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇತರ ಸಾಧನಗಳು ಮತ್ತು ಫೋನ್ ಪರಿಶೀಲನೆ',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
 };
 const DETAILS = {
-  en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo' },
-  hi: { skip: 'मुख्य सामग्री पर जाएँ', upcoming: 'आगामी', history: 'पिछली और रद्द अपॉइंटमेंट', noContact: 'क्लिनिक का फ़ोन नंबर उपलब्ध नहीं है', demo: 'क्लिनिक डेमो' },
-  kn: { skip: 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ', upcoming: 'ಮುಂಬರುವ ಭೇಟಿಗಳು', history: 'ಹಿಂದಿನ ಮತ್ತು ರದ್ದಾದ ಭೇಟಿಗಳು', noContact: 'ಕ್ಲಿನಿಕ್‌ನ ಫೋನ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ', demo: 'ಕ್ಲಿನಿಕ್ ಡೆಮೊ' },
+  en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed' },
+  hi: { skip: 'मुख्य सामग्री पर जाएँ', upcoming: 'आगामी', history: 'पिछली और रद्द अपॉइंटमेंट', noContact: 'क्लिनिक का फ़ोन नंबर उपलब्ध नहीं है', demo: 'क्लिनिक डेमो', noShow: 'छूट गई' },
+  kn: { skip: 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ', upcoming: 'ಮುಂಬರುವ ಭೇಟಿಗಳು', history: 'ಹಿಂದಿನ ಮತ್ತು ರದ್ದಾದ ಭೇಟಿಗಳು', noContact: 'ಕ್ಲಿನಿಕ್‌ನ ಫೋನ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ', demo: 'ಕ್ಲಿನಿಕ್ ಡೆಮೊ', noShow: 'ತಪ್ಪಿದ ಭೇಟಿ' },
 };
-const patientWords=(lang:PatientCtx['lang'])=>({...WORDS[lang], ...DETAILS[lang]});
+const patientWords=(lang:PatientCtx['lang'])=>({...WORDS[lang], ...DETAILS[lang], statuses: {...WORDS[lang].statuses, no_show: DETAILS[lang].noShow}});
 
 function ClinicContact({ ctx, className, size }: { ctx: PatientCtx; className: string; size?: number }) {
   const { home, lang, t } = ctx;
