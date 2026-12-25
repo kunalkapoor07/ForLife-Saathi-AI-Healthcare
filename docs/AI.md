@@ -68,6 +68,7 @@ v2 was scored after its author had read the v1 failures, so it says little about
 ## Limits
 
 - Reading rules have a time test: no text the API accepts may take longer than 200 ms (`tests/speed.test.ts`).
+- Text recognition often reads "HbA1c" as "HbAlc". Such misread names count as HbA1c, never as haemoglobin, and the doctor is asked to check the value (`server/ai/report.ts`).
 - The software misses emergencies that people describe in new ways. Self-harm and Kannada were weakest. Never rely on it.
 - Hindi and Kannada wording needs a review by native-speaking clinicians.
 - Notes were typed text. Handwriting, photos and real lab PDFs were not tested. Speech was not tested.

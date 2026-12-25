@@ -9,12 +9,22 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 /** Anything that can run a query: the pool, or a client inside a transaction. */
 export type Db = Pick<pg.Pool, 'query'> | Pick<pg.PoolClient, 'query'>;
 
-export function createPool(connectionString: string): pg.Pool {
+/**
+ * How long one query may take. The browser gives up after 20 seconds, so a stuck
+ * query has to end before that for the person to get an answer they can act on.
+ */
+const QUERY_TIMEOUT_MS = 15_000;
+/** The schema runs once per version and may have to wait for another instance. */
+const MIGRATION_TIMEOUT_MS = 55_000;
+
+export function createPool(connectionString: string, queryTimeoutMs = QUERY_TIMEOUT_MS): pg.Pool {
   const pool = new pg.Pool({
     connectionString,
     max: 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
+    // Kept in this process: a pooled connection may refuse a server-side setting.
+    query_timeout: queryTimeoutMs,
     allowExitOnIdle: true,
   });
   // Without this handler, a dropped idle connection would crash the process.
@@ -62,6 +72,10 @@ async function hasSchemaVersion(db: Db): Promise<boolean> {
   return Boolean(known?.ready && await one(db, 'select 1 from schema_version where version = $1', [SCHEMA_VERSION]));
 }
 
+/** node-postgres reads query_timeout per query; its types leave that out. */
+const slow = (text: string, values?: unknown[]): pg.QueryConfig =>
+  ({ text, ...(values ? { values } : {}), query_timeout: MIGRATION_TIMEOUT_MS }) as pg.QueryConfig;
+
 /**
  * Creates the tables when this version of schema.sql has not run yet.
  * The lock lives in the transaction, so it also works behind a pooler.
@@ -71,13 +85,13 @@ async function hasSchemaVersion(db: Db): Promise<boolean> {
 export async function migrate(pool: pg.Pool, upgrade = true): Promise<void> {
   if (await hasSchemaVersion(pool)) return;
   if (!upgrade && (await one<{ used: boolean }>(pool, `select to_regclass('schema_version') is not null as used`))?.used) {
-    throw new Error('This preview may share its database with production, so it did not upgrade it.');
+    throw Object.assign(new Error('This preview may share its database with production, so it did not upgrade it.'), { code: 'preview_upgrade_off' });
   }
 
   await withTx(pool, async (tx) => {
-    await tx.query('select pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
+    await tx.query(slow('select pg_advisory_xact_lock($1)', [MIGRATION_LOCK]));
     if (await hasSchemaVersion(tx)) return;
-    await tx.query(schemaSql);
+    await tx.query(slow(schemaSql));
     await tx.query('insert into schema_version (version) values ($1) on conflict do nothing', [SCHEMA_VERSION]);
   });
 }

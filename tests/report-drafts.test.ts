@@ -7,12 +7,14 @@ afterAll(stop);
 
 const explanation = { en: 'Synthetic.', hi: 'काल्पनिक।', kn: 'ಕಾಲ್ಪನಿಕ.' };
 const GOOD = 'HbA1c 7.2 % Reference range 4.0 - 5.6';
+/** Too damaged to read. "HbAlc" alone would be read as HbA1c. */
+const TYPO = 'H8Aic 7.2 % Reference range 4.0 - 5.6';
 
 async function draftWithTypo() {
   const box = await demo();
   await call(box.doctor, 'PATCH', '/api/clinic/features', { report_explainer: true });
   const { id, patientToken } = box.patient('Lakshmi');
-  const draft = await call<ReportDraft>(box.doctor, 'POST', `/api/clinic/patients/${id}/reports`, { kind: 'other', text: 'HbAlc 7.2 % Reference range 4.0 - 5.6' });
+  const draft = await call<ReportDraft>(box.doctor, 'POST', `/api/clinic/patients/${id}/reports`, { kind: 'other', text: TYPO });
   expect(draft.body).toMatchObject({ values: [], warnings: ['no_values_found'] });
   const reports = async () => (await call<PatientDetail>(box.doctor, 'GET', `/api/clinic/patients/${id}`)).body.reports;
   return { box, patientToken, url: `/api/clinic/reports/${draft.body.reportId}`, reportId: draft.body.reportId, reports };
@@ -33,7 +35,7 @@ it('reads corrected text into the same draft, and the patient still sees nothing
 it('stops a doctor releasing text that was corrected after they opened it', async () => {
   const { box, url } = await draftWithTypo();
   await call(box.coordinator, 'PUT', url, { kind: 'hba1c', text: GOOD });
-  const stale = await call(box.doctor, 'POST', `${url}/release`, { explanation, checked: true, reviewedText: 'HbAlc 7.2 % Reference range 4.0 - 5.6' });
+  const stale = await call(box.doctor, 'POST', `${url}/release`, { explanation, checked: true, reviewedText: TYPO });
   expect(stale.status).toBe(409);
   expect((await call(box.doctor, 'POST', `${url}/release`, { explanation, checked: true, reviewedText: GOOD })).status).toBe(200);
 });
@@ -45,7 +47,7 @@ it('discards a draft but never changes a released report', async () => {
   expect((await call(first.box.doctor, 'DELETE', first.url)).status).toBe(404);
 
   const second = await draftWithTypo();
-  await call(second.box.doctor, 'POST', `${second.url}/release`, { explanation, checked: true, reviewedText: 'HbAlc 7.2 % Reference range 4.0 - 5.6' });
+  await call(second.box.doctor, 'POST', `${second.url}/release`, { explanation, checked: true, reviewedText: TYPO });
   expect((await call(second.box.doctor, 'PUT', second.url, { kind: 'hba1c', text: GOOD })).status).toBe(409);
   expect((await call(second.box.doctor, 'DELETE', second.url)).status).toBe(409);
   expect((await second.reports()).find((r) => r.id === second.reportId)).toMatchObject({ status: 'released' });
@@ -53,7 +55,7 @@ it('discards a draft but never changes a released report', async () => {
 
 it('releases only when the doctor confirms the check against the saved text', async () => {
   const { box, url, reportId, reports } = await draftWithTypo();
-  const text = 'HbAlc 7.2 % Reference range 4.0 - 5.6';
+  const text = TYPO;
   for (const body of [{ explanation }, { explanation, reviewedText: text }, { explanation, checked: false, reviewedText: text }, { explanation, checked: true }]) {
     expect((await call(box.doctor, 'POST', `${url}/release`, body)).status, JSON.stringify(body)).toBe(400);
   }

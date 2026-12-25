@@ -62,7 +62,7 @@ A patient login (`accounts`), a clinic's record (`patients`) and the link betwee
 **The older release cannot sign patients in once this has run.** So:
 
 1. Take a database backup.
-2. Give preview deployments their own database. A preview refuses to upgrade a database that another release already uses. Set `PREVIEW_DATABASE_IS_SEPARATE=true` for previews only when their database is separate.
+2. Give preview deployments their own database. A preview refuses to upgrade a database that another release already uses. Set `PREVIEW_DATABASE_IS_SEPARATE=true` for previews only when their database is separate. Without it, a preview of a newer schema answers `/healthz` with 503 and logs `db_not_ready` with the code `preview_upgrade_off`.
 3. Prefer to fix forward. To go back, follow these steps in order:
    1. Take another backup.
    2. Put the older release in front of users.
