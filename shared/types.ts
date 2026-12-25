@@ -122,16 +122,22 @@ export type WorklistReason =
   | 'close_after_review' // P4 report reviewed; tell the patient and close
   | 'due_soon' // P4 due within 3 days and not arranged
   | 'not_opened' // P4 approved 2+ days ago, patient has not said it is clear
+  | 'callback_requested' // P2 patient asked the clinic to call
+  | 'reminder_unanswered' // P3 reminder tries ended without reaching them
   | 'recently_contacted' // P5 late or due soon, but someone reached them today
   | 'no_date'; // P5 approved without a due date
 
-export type WorklistType = 'task' | 'message' | 'plan';
+export type WorklistType = 'task' | 'message' | 'plan' | 'callback';
+/** Why a callback is open. The last three come from a simulated reminder call. */
+export type CallbackReason = 'requested' | 'needs_help' | 'no_answer' | 'wrong_number';
+export interface OpenCallback { id: string; reason: CallbackReason; reasonText: string; at: IsoTime }
 export type Priority = 1 | 2 | 3 | 4 | 5;
 
 /** The one thing that moves a worklist item forward. */
 export type NextAction =
   | 'call_now' // urgent message
   | 'call' // speak to the patient
+  | 'return_call' // answer a callback, then mark it handled
   | 'try_other_time' // no answer so far: another time of day, or the family contact
   | 'arrange' // organise transport, a slot or a home visit
   | 'answer' // reply to a question, then close it
@@ -143,13 +149,15 @@ export type NextAction =
   | 'set_date';
 
 export interface WorklistItem {
-  /** Stable key for lists: "task:<id>", "message:<id>" or "plan:<id>". */
+  /** Stable key for lists: "task:<id>", "message:<id>", "plan:<id>" or "callback:<id>". */
   key: string;
   type: WorklistType;
   /** Set for type 'task', and for messages that are about one task. */
   taskId: string | null;
   messageId?: string;
   planId?: string;
+  /** The patient's open callback. It sits on the call staff already have to make, or is an item of its own. */
+  callback?: OpenCallback;
   patientId: string;
   patientName: string;
   /** Synthetic number that can never be dialled. */
@@ -179,7 +187,7 @@ export interface WorklistItem {
 export interface Worklist {
   today: IsoDate;
   items: WorklistItem[];
-  counts: { urgent: number; help: number; overdue: number; review: number; dueSoon: number };
+  counts: { urgent: number; help: number; overdue: number; review: number; dueSoon: number; callbacks: number };
 }
 
 export interface PatientSummary {
@@ -667,4 +675,6 @@ export interface Appointment {
   status: AppointmentStatus;
   doctorId?: string | null;
   doctorName?: string | null;
+  /** Staff only. Goes up when the visit moves. Send it back with a change so a stale screen cannot overwrite a newer one. */
+  revision?: number;
 }

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { adminWorkspace, clinicForm, identityAudit, issueInvite, patientPhoneSchema, phoneSchema } from './accounts.ts';
 import { audit } from '../audit.ts';
+import type { CallbackReason } from '../../shared/types.ts';
 import { timingSafeEqual } from 'node:crypto';
 import * as z from 'zod';
 import { guessIntent, THRESHOLD } from '../ai/classifier.ts';
@@ -10,13 +11,17 @@ import { many, one, withTx, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clientIpHash, takeToken } from '../rateLimit.ts';
 import { idParam, readBody, zDate, zLang, zTitle, zUuid } from '../validate.ts';
+import { closeCallback, openCallback } from '../services/callbacks.ts';
+import { SLOT_PROBLEM, slotProblem, type BookedSlot } from '../../shared/appointments.ts';
 const code = z.string().regex(/^[\w-]{43}$/);
 const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge']),phone:patientPhoneSchema.optional(),contactPermission:z.boolean().optional(),birthDate:zDate.nullable().optional(),gender:z.enum(['','female','male','other','prefer_not_to_say']).optional(),address:z.string().trim().max(300).optional(),emergencyName:z.string().trim().max(120).optional(),emergencyPhone:z.union([phoneSchema,z.literal('')]).optional(),assignedDoctorId:zUuid.nullable().optional()});
 const appointmentPurpose=z.enum(['follow_up','consultation','report_review','other']);
 const appointmentTime=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/,'Use a valid HH:MM time.');
 const appointmentSchedule = {day:zDate,slot:appointmentTime,purpose:appointmentPurpose,doctorId:zUuid.nullable().optional()};
 const appointmentCreate=z.strictObject({patientId:zUuid,...appointmentSchedule});
-const appointmentUpdate=z.union([z.strictObject(appointmentSchedule),z.strictObject({status:z.enum(['completed','cancelled','no_show'])})]);
+// `revision` is optional so that a page opened before this field existed keeps working.
+const revision=z.number().int().min(1).optional();
+const appointmentUpdate=z.union([z.strictObject({...appointmentSchedule,revision}),z.strictObject({status:z.enum(['completed','cancelled','no_show']),revision})]);
 const appointmentBlock = z.strictObject({day:zDate,slot:appointmentTime});
 const appointmentFields=`a.id,a.patient_id as "patientId",a.day::text as day,to_char(a.slot,'HH24:MI') as slot,a.purpose,a.status`;
 const preferences = z.strictObject({consent:z.boolean(), window:z.enum(['morning','afternoon','evening'])});
@@ -42,15 +47,15 @@ async function requireAvailable(
     and not exists(select 1 from accounts ac where ac.staff_id=st.id and ac.disabled_at is not null)`, [doctorId,clinicId])) {
     throw notFound('Doctor');
   }
-  if (await one(db,'select id from clinic_appointment_blocks where clinic_id=$1 and day=$2 and slot=$3',[clinicId,date.day,date.slot])) {
-    throw new AppError('conflict', 'This time is blocked by the clinic.');
-  }
-  const busy = await one<{same_patient:boolean}>(db, `select patient_id=$1 as same_patient from appointments
-    where clinic_id=$2 and day=$3 and slot=$4 and status='booked' and id is distinct from $6::uuid
-      and (patient_id=$1 or doctor_id is not distinct from $5::uuid) order by same_patient desc limit 1`,
-  [patientId,clinicId,date.day,date.slot,doctorId,exclude]);
-  if (busy) throw new AppError('conflict', busy.same_patient ? 'This patient already has an appointment at that time.' :
-    doctorId ? 'This doctor already has an appointment at that time.' : 'The unassigned schedule already has an appointment at that time.');
+  const slot = await one<{ blocked: boolean; doctors: number; booked: BookedSlot[] }>(db, `select
+      exists(select 1 from clinic_appointment_blocks where clinic_id=$1 and day=$2 and slot=$3) as blocked,
+      (select count(*)::int from staff st where st.clinic_id=$1 and st.role='doctor'
+        and not exists(select 1 from accounts ac where ac.staff_id=st.id and ac.disabled_at is not null)) as doctors,
+      coalesce((select jsonb_agg(jsonb_build_object('patientId',a.patient_id,'doctorId',a.doctor_id)) from appointments a
+        where a.clinic_id=$1 and a.day=$2 and a.slot=$3 and a.status='booked' and a.id is distinct from $4::uuid),'[]') as booked`,
+  [clinicId,date.day,date.slot,exclude]);
+  const problem = slotProblem({ patientId, doctorId }, slot!);
+  if (problem) throw new AppError('conflict', SLOT_PROBLEM[problem]);
 }
 
 export function workspaceRoutes({pool,config}:Services) {
@@ -196,7 +201,7 @@ export function operationsRoutes({pool}:Services) {
   const app=new Hono<AppEnv>();
   app.get('/appointments',async c=>{
     const s=staffOf(c.get('session'));
-    return c.json({appointments:await many(pool,`select ${appointmentFields},p.name as "patientName",a.doctor_id as "doctorId",st.name as "doctorName"
+    return c.json({appointments:await many(pool,`select ${appointmentFields},p.name as "patientName",a.doctor_id as "doctorId",st.name as "doctorName",a.reminder_revision as revision
       from appointments a join patients p on p.id=a.patient_id and p.clinic_id=a.clinic_id
       left join staff st on st.id=a.doctor_id and st.clinic_id=a.clinic_id
       where a.clinic_id=$1 and not p.archived order by a.day,a.slot,a.id`,[s.clinicId])});
@@ -249,14 +254,17 @@ export function operationsRoutes({pool}:Services) {
     const s=staffOf(c.get('session')),id=idParam(c),b=await readBody(c,appointmentUpdate);
     await withTx(pool,async tx=>{
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
-      const a=await one<{patient_id:string;status:string;doctor_id:string|null;day:string;slot:string;has_started:boolean}>(tx,`select a.patient_id,a.status,a.doctor_id,a.day,
+      const a=await one<{patient_id:string;status:string;doctor_id:string|null;day:string;slot:string;revision:number;has_started:boolean}>(tx,`select a.patient_id,a.status,a.doctor_id,a.day::text as day,a.reminder_revision as revision,
         to_char(a.slot,'HH24:MI') as slot, a.day+a.slot<=($3::timestamptz at time zone 'Asia/Kolkata') as has_started
         from appointments a join patients p on p.id=a.patient_id and p.clinic_id=a.clinic_id
         where a.id=$1 and a.clinic_id=$2 and not p.archived for update of a`,[id,s.clinicId,s.now]);
       if(!a) throw notFound('Appointment');
       if(a.status!=='booked') throw new AppError('conflict','Only booked appointments can be changed.');
+      if(b.revision!==undefined&&b.revision!==a.revision) throw new AppError('conflict','Someone else moved this appointment. Close this, check the new time, then try again.');
+      let change:Record<string,string>={};
       if('status' in b) {
         if(b.status==='no_show'&&!a.has_started) throw new AppError('conflict','Mark a no-show after the scheduled visit time.');
+        if(b.status==='completed'&&a.day>s.today) throw new AppError('conflict','Mark a visit completed on or after its day.');
         await tx.query('update appointments set status=$3,updated_at=now() where id=$1 and clinic_id=$2',[id,s.clinicId,b.status]);
       }
       else{
@@ -267,8 +275,9 @@ export function operationsRoutes({pool}:Services) {
         await tx.query(`update appointments set day=$3,slot=$4,purpose=$5,doctor_id=$6,
           reminder_revision=reminder_revision+case when $7::boolean then 1 else 0 end,updated_at=now() where id=$1 and clinic_id=$2`,
         [id,s.clinicId,b.day,b.slot,b.purpose,doctorId,moved]);
+        if(moved) change={from:`${a.day} ${a.slot}`,to:`${b.day} ${b.slot}`};
       }
-      await audit(tx,s,'appointment.'+('status' in b?b.status:'rescheduled'),{patientId:a.patient_id});
+      await audit(tx,s,'appointment.'+('status' in b?b.status:'rescheduled'),{patientId:a.patient_id},change);
       await schedule(tx,s.clinicId,s.today,s.now);
     });
     return c.json({ok:true});
@@ -342,7 +351,7 @@ export function operationsRoutes({pool}:Services) {
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
       await schedule(tx,s.clinicId,s.today,s.now);
       const jobs=await many(tx,`select j.*,p.name,p.language,p.reminder_window,t.template_key,t.custom_title,
-        a.day::text as appointment_day,to_char(a.slot,'HH24:MI') as appointment_slot
+        a.day::text as appointment_day,to_char(a.slot,'HH24:MI') as appointment_slot,a.status as appointment_status
         from reminder_jobs j join patients p on p.id=j.patient_id and p.clinic_id=j.clinic_id
         left join tasks t on t.id=j.task_id and t.clinic_id=j.clinic_id
         left join appointments a on a.id=j.appointment_id and a.reminder_revision=j.appointment_revision
@@ -379,16 +388,14 @@ export function operationsRoutes({pool}:Services) {
       await tx.query('insert into reminder_attempts(job_id,attempt,outcome,classification,status) values($1,$2,$3,$4,$5)',[id,j.attempts+1,b.outcome,classification,status]);
       await audit(tx,s,'reminder.simulated',{patientId:j.patient_id},{outcome:b.outcome,status});
       if(b.outcome==='stop'){ await tx.query('update patients set reminder_consent=false where id=$1 and clinic_id=$2',[j.patient_id,s.clinicId]); await schedule(tx,s.clinicId,s.today,s.now); }
-      if(status==='handoff') await tx.query('insert into callback_requests(clinic_id,patient_id,reason) values($1,$2,$3) on conflict do nothing',[s.clinicId,j.patient_id,b.outcome]);
+      if(status==='handoff') await openCallback(tx,s.clinicId,j.patient_id,b.outcome as CallbackReason);
       return {status,mode:'simulation',classification};
     }));
   });
   app.post('/callbacks/:id/resolve',async c=>{
     const s=staffOf(c.get('session')); await readBody(c,z.strictObject({}));
     await withTx(pool,async tx=>{
-      const callback=await one<{patient_id:string}>(tx,'update callback_requests set resolved_at=now() where id=$1 and clinic_id=$2 and resolved_at is null returning patient_id',[idParam(c),s.clinicId]);
-      if(!callback) throw notFound('Callback');
-      await audit(tx,s,'callback.resolved',{patientId:callback.patient_id});
+      if(!await closeCallback(tx,s,{callbackId:idParam(c)},'worklist')) throw notFound('Callback');
     });
     return c.json({ok:true});
   });
@@ -408,7 +415,7 @@ export function patientOperationsRoutes({pool}:Services) {
       await tx.query('select id from clinics where id=$1 for update',[s.clinicId]);
       await schedule(tx,s.clinicId,s.today,s.now);
       const jobs=await many(tx,`select j.id,j.scheduled_on::text,j.next_attempt_on::text,j.status,j.attempts,j.outcome,
-        t.template_key,t.custom_title,j.appointment_id,a.day::text as appointment_day,to_char(a.slot,'HH24:MI') as appointment_slot,p.reminder_window
+        t.template_key,t.custom_title,j.appointment_id,a.day::text as appointment_day,to_char(a.slot,'HH24:MI') as appointment_slot,a.status as appointment_status,p.reminder_window
         from reminder_jobs j join patients p on p.id=j.patient_id and p.clinic_id=j.clinic_id
         left join tasks t on t.id=j.task_id and t.clinic_id=j.clinic_id
         left join appointments a on a.id=j.appointment_id and a.reminder_revision=j.appointment_revision
@@ -436,7 +443,7 @@ export function patientOperationsRoutes({pool}:Services) {
   app.post('/callback',async c=>{
     const s=homeOf(c.get('session')); await readBody(c,z.strictObject({}));
     if(s.role==='caregiver'&&!s.caregiver?.canAct) throw new AppError('forbidden','The patient has not granted permission to request callbacks.');
-    await pool.query('insert into callback_requests(clinic_id,patient_id) values($1,$2) on conflict do nothing',[s.clinicId,s.patientId]);
+    await openCallback(pool,s.clinicId,s.patientId,'requested');
     return c.json({ok:true});
   });
   return app;
