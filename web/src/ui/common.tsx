@@ -25,9 +25,9 @@ export function Mark({ size = 30 }: { size?: number }) {
   );
 }
 
-export function Wordmark({ to = '/' }: { to?: string }) {
+export function Wordmark() {
   return (
-    <Link to={to} className="inline-flex min-h-10 items-center gap-2 text-ink no-underline">
+    <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-ink no-underline hover:underline">
       <Mark />
       <span className="text-lg leading-none font-semibold whitespace-nowrap">ForLife Saathi</span>
     </Link>

@@ -30,4 +30,9 @@ test('clinic staff can take an urgent alert to the mobile worklist and filter it
   await page.getByRole('button', { name: 'Book appointment', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Book appointment' })).toBeVisible();
   await expectNoOverflow(page);
+  await page.keyboard.press('Escape');
+  const homepage = page.getByRole('link', { name: 'ForLife Saathi', exact: true });
+  await expect(homepage).toHaveAttribute('href', '/');
+  await homepage.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Care that stays with you.' })).toBeVisible();
 });
