@@ -114,6 +114,7 @@ export function createApp(services: Services) {
       ...(s.features.patient_qa ? { patientQaTrial: true as const } : {}),
       mode: {
         llm: config.llm !== null,
+        freeText: config.llm?.freeText === true,
         ...(config.llm ? { provider: config.llm.provider } : {}),
         engine: config.llm ? `llm:${config.llm.provider}` : `rules (classifier ${MODEL_VERSION})`,
       },
