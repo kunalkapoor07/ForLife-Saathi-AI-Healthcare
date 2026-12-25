@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {call} from '../lib/http.ts';
 import type { ContactOutcome, NextAction, StaffRole, TaskState, WorklistItem } from '../../../shared/types.ts';
 import { longDate, relDays, stamp, weekday } from '../lib/dates.ts';
-import { go, Link } from '../lib/router.tsx';
+import { go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, Leaf, Sheet } from '../ui/common.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -15,11 +15,13 @@ type Open =
   | { kind: 'message'; item: WorklistItem }
   | { kind: 'move'; item: WorklistItem; to: TaskState; noteRequired?: boolean; heading?: string; hint?: string }
   | { kind: 'answer'; item: WorklistItem }
+  | { kind: 'callback'; item: WorklistItem }
   | { kind: 'date'; item: WorklistItem };
 
 const NEXT: Record<NextAction, string> = {
   call_now: 'Call now',
   call: 'Call',
+  return_call: 'Call back',
   arrange: 'Call and arrange',
   try_other_time: 'Try calling again',
   answer: 'Call and answer',
@@ -31,7 +33,7 @@ const NEXT: Record<NextAction, string> = {
   set_date: 'Set a date',
 };
 const DOCTOR_ONLY: NextAction[] = ['review', 'approve_plan', 'set_date'];
-type FollowUpFilter = 'all' | 'assistance' | Group;
+type FollowUpFilter = 'all' | 'assistance' | 'callbacks' | Group;
 
 function Metric({ icon, label, value, detail }: { icon: IconName; label: string; value: number | string; detail: string }) {
   return <><span className="clinic-metric-icon"><Icon name={icon} size={21} /></span><span className="clinic-metric-label">{label}</span><strong className="clinic-metric-value">{value}</strong><span className="clinic-metric-detail">{detail}</span></>;
@@ -45,13 +47,20 @@ export function Today() {
   const [open, setOpen] = useState<Open | null>(null);
   const people=useLoad(()=>api.patients(),[api,tick]);
   const appointments=useLoad(()=>api.appointments(),[api,tick]);
-  const reminder=useLoad(()=>call<{jobs:{status:string}[];callbacks:unknown[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick]);
+  const reminder=useLoad(()=>call<{jobs:{status:string}[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick]);
 
-  const linkedFilter = new URLSearchParams(window.location.search).get('followup') === 'urgent' ? 'urgent' : 'all';
+  const query = new URLSearchParams(useSearch());
+  const requested = query.get('followup');
+  const linkedFilter: FollowUpFilter = requested === 'urgent' || requested === 'callbacks' ? requested : 'all';
+  const linkedItem = query.get('item');
   const [filter, setFilter] = useState<FollowUpFilter>(linkedFilter);
   const [whose, setWhose] = useState<'all' | StaffRole>('all');
   const [search, setSearch] = useState('');
   useEffect(() => setFilter(linkedFilter), [linkedFilter]);
+  // A notification opens the one work item it is about.
+  const linkedRow = useRef<HTMLLIElement>(null);
+  const loaded = data !== null;
+  useEffect(() => { linkedRow.current?.focus(); }, [linkedItem, loaded]);
   const act = useAction();
 
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <p role="status">Loading today’s list…</p>;
@@ -61,7 +70,8 @@ export function Today() {
   const items = data.items
     .filter((item) => {
       const group = groupOf(item);
-      const matchesFilter = filter === 'all' || group === filter || (filter === 'assistance' && (group === 'urgent' || group === 'help'));
+      const matchesFilter = filter === 'all' || group === filter || (filter === 'callbacks' && item.callback !== undefined) || (filter === 'assistance' && (group === 'urgent' || group === 'help'));
+      if (linkedItem) return item.key === linkedItem;
       const searchable = `${item.patientName} ${item.title}`.toLocaleLowerCase();
       return matchesFilter && (whose === 'all' || item.assignee === whose) && searchWords.every((word) => searchable.includes(word));
     })
@@ -80,9 +90,11 @@ export function Today() {
     });
   const urgent = data.items.filter((item) => groupOf(item) === 'urgent').length;
   const assistance = urgent + data.items.filter((item) => groupOf(item) === 'help').length;
-  const isFiltered = filter !== 'all' || whose !== 'all' || searchWords.length > 0;
-  const clearFilters = () => { setFilter('all'); setWhose('all'); setSearch(''); };
-  const showUrgent = () => { clearFilters(); setFilter('urgent'); document.getElementById('clinic-followups')?.focus(); };
+  const isFiltered = linkedItem !== null || filter !== 'all' || whose !== 'all' || searchWords.length > 0;
+  // Searching or filtering means they want the list again, not the one item a link opened.
+  const leaveItem = () => { if (linkedItem) go('/clinic', true); };
+  const clearFilters = () => { setFilter('all'); setWhose('all'); setSearch(''); if (query.toString()) go('/clinic', true); };
+  const showUrgent = () => { clearFilters(); go('/clinic?followup=urgent', true); setFilter('urgent'); document.getElementById('clinic-followups')?.focus(); };
 
   // The doctor may accept a test done elsewhere without a report. The coordinator has to add the report.
   const outsideTest = (i: WorklistItem) => i.kind === 'test' && i.state === 'done_elsewhere' && i.nextAction === 'confirm';
@@ -98,6 +110,7 @@ export function Today() {
       case 'close': return setOpen({ kind: 'move', item: i, to: 'confirmed', heading: 'Close the task?', hint: 'The doctor has read the report. Closing it counts it as finished.' });
       case 'set_date': return setOpen({ kind: 'date', item: i });
       case 'arrange': return setOpen({ kind: 'call', item: i, prefer: 'arranged' });
+      case 'return_call': return setOpen({ kind: 'callback', item: i });
       case 'answer': case 'call_now': return i.messageId ? setOpen({ kind: 'answer', item: i }) : setOpen({ kind: 'call', item: i });
       default:
         // The script page records the patient's own answer, which is what moves the task on.
@@ -121,17 +134,17 @@ export function Today() {
       <div className="clinic-metrics">
         <Link to="/clinic/patients" className="clinic-stat clinic-metric"><Metric icon="people" label="Total patients" value={people.data?.length ?? '—'} detail="Open patient directory" /></Link>
         <Link to="/clinic/appointments" className="clinic-stat clinic-metric"><Metric icon="calendar" label="Appointments today" value={appointments.data ? appointments.data.appointments.filter((a) => a.day === data.today && a.status === 'booked').length : '—'} detail="Open appointment schedule" /></Link>
-        <div className="clinic-stat clinic-metric"><Metric icon="list" label="Pending follow-ups" value={data.items.length} detail={`${data.counts.overdue} overdue`} /></div>
+        <div className="clinic-stat clinic-metric"><Metric icon="list" label="Pending follow-ups" value={data.items.length} detail={`${data.counts.overdue} overdue · ${data.counts.callbacks} ${data.counts.callbacks === 1 ? 'callback' : 'callbacks'}`} /></div>
         <button className="clinic-stat clinic-metric" aria-pressed={filter === 'assistance'} onClick={() => setFilter(filter === 'assistance' ? 'all' : 'assistance')}><Metric icon="help" label="Needs assistance" value={assistance} detail={`${urgent} urgent`} /></button>
       </div>
       {urgent > 0 && <section className="clinic-banner clinic-urgent"><Icon name="alert" size={23} /><div><h2>{urgent} urgent {urgent === 1 ? 'follow-up' : 'follow-ups'}</h2><p>Review these first.</p></div><button className="btn btn-urgent" onClick={showUrgent}>View urgent</button></section>}
-      <section className="sheet clinic-banner"><span className="clinic-metric-icon"><Icon name="phone" size={20} /></span><div><h2>Simulated reminder activity</h2><p>{reminder.data ? `${reminder.data.jobs.filter((job) => job.status === 'ready').length} ready · ${reminder.data.jobs.filter((job) => job.status === 'answered').length} answered · ${reminder.data.callbacks.length} callbacks` : reminder.error ? 'Activity unavailable' : 'Loading reminder activity…'}</p></div><Link to="/clinic/reminders" className="btn">Open reminders <Icon name="next" size={17} /></Link></section>
+      <section className="sheet clinic-banner"><span className="clinic-metric-icon"><Icon name="phone" size={20} /></span><div><h2>Reminder schedule</h2><p>{reminder.data ? `${reminder.data.jobs.filter((job) => job.status === 'ready').length} due now · ${reminder.data.jobs.filter((job) => job.status === 'answered').length} simulated answers` : reminder.error ? 'Activity unavailable' : 'Loading reminder activity…'}</p></div><Link to="/clinic/reminders" className="btn">Open reminders <Icon name="next" size={17} /></Link></section>
       <section className="sheet clinic-queue-tools" aria-labelledby="clinic-followups">
         <div><h2 id="clinic-followups" tabIndex={-1}>Follow-ups</h2><p>Sorted by clinical priority.</p></div>
         <div className="clinic-filter-form">
-          <label className="clinic-search"><span>Search follow-ups</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient name or task" onChange={(event) => setSearch(event.target.value)} /></span></label>
-          <label>Filter<select className="field" value={filter} onChange={(event) => setFilter(event.target.value as FollowUpFilter)}><option value="all">All priorities</option><option value="assistance">All assistance</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.id === 'late' ? 'Overdue' : group.title}</option>)}</select></label>
-          <label>Show<select className="field" value={whose} onChange={(event) => setWhose(event.target.value as 'all' | StaffRole)}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option></select></label>
+          <label className="clinic-search"><span>Search follow-ups</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient name or task" onChange={(event) => { leaveItem(); setSearch(event.target.value); }} /></span></label>
+          <label>Filter<select className="field" value={filter} onChange={(event) => { leaveItem(); setFilter(event.target.value as FollowUpFilter); }}><option value="all">All priorities</option><option value="assistance">All assistance</option><option value="callbacks">Callbacks</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.id === 'late' ? 'Overdue' : group.title}</option>)}</select></label>
+          <label>Show<select className="field" value={whose} onChange={(event) => { leaveItem(); setWhose(event.target.value as 'all' | StaffRole); }}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option></select></label>
         </div>
         <div className="clinic-filter-status"><p role="status">{items.length} of {data.items.length} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}</div>
       </section>
@@ -140,8 +153,8 @@ export function Today() {
 
       {items.length === 0 && (
         <div className="sheet mt-8 max-w-[640px] p-6">
-          <h2 className="mt-0 text-xl">{isFiltered ? 'No matching follow-ups' : 'You’re caught up'}</h2>
-          <p>{isFiltered ? 'Try a different search or clear the filters.' : 'New follow-ups appear here as patients respond or tasks come due.'}</p>
+          <h2 className="mt-0 text-xl">{linkedItem ? 'This follow-up is closed' : isFiltered ? 'No matching follow-ups' : 'You’re caught up'}</h2>
+          <p>{linkedItem ? 'Someone has already handled it, or it no longer needs action.' : isFiltered ? 'Try a different search or clear the filters.' : 'New follow-ups appear here as patients respond or tasks come due.'}</p>
           {isFiltered ? <button className="btn" onClick={clearFilters}>Show all follow-ups</button> : <Link to="/clinic/patients" className="btn">See all patients</Link>}
         </div>
       )}
@@ -158,8 +171,8 @@ export function Today() {
               </div>
               <ul className="m-0 list-none bg-white p-0">
                 {rows.map((i) => (
-                  <li key={i.key} data-testid="work-row" className="clinic-work-row grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-4 md:grid-cols-[58px_minmax(0,1fr)_minmax(200px,31%)] md:px-4">
-                    {i.type !== 'task' ? <span className={`grid h-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${g.id === 'urgent' ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={g.id === 'urgent' ? 'alert' : i.type === 'plan' ? 'list' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={i.daysOverdue > 0 ? 'late' : 'plain'} />}
+                  <li key={i.key} data-testid="work-row" {...(i.key === linkedItem ? { ref: linkedRow, tabIndex: -1 } : {})} className="clinic-work-row grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-4 md:grid-cols-[58px_minmax(0,1fr)_minmax(200px,31%)] md:px-4">
+                    {i.type !== 'task' ? <span className={`grid h-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${g.id === 'urgent' ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={g.id === 'urgent' ? 'alert' : i.type === 'plan' ? 'list' : i.type === 'callback' ? 'phone' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={i.daysOverdue > 0 ? 'late' : 'plain'} />}
                     <div className="min-w-0">
                       <p className="m-0 flex flex-wrap items-baseline gap-x-3">
                         <Link to={`/clinic/patients/${i.patientId}`} className="text-lg font-bold">{i.patientName}</Link>
@@ -167,6 +180,7 @@ export function Today() {
                       </p>
                       <p className="m-0 font-semibold">{i.title}{i.dueOn && i.type === 'task' && g.id !== 'late' && <span className="font-normal"> ({relDays(i.dueOn, data.today)})</span>}</p>
                       <p className="mt-1 mb-0">{i.reasonText}</p>
+                      {i.callback && <p className="m-0">{i.type !== 'callback' && <><strong>Call back wanted.</strong> {i.callback.reasonText} </>}<span className="text-[0.95rem] text-soft">{stamp(i.callback.at)}</span></p>}
                       {i.helpNote && <p className="m-0">“{i.helpNote}”</p>}
                       {i.lastContactAt && <p className="m-0 text-[0.95rem] text-soft">Last contact {stamp(i.lastContactAt)}{i.lastContactOutcome ? `: ${OUTCOME[i.lastContactOutcome].toLowerCase()}` : ''}.</p>}
                     </div>
@@ -175,9 +189,10 @@ export function Today() {
                         <p className="m-0 rounded-lg bg-wash px-3 py-2 text-center font-semibold">Waiting for the doctor</p>
                       ) : (
                         <button className={`btn min-h-11 w-full ${actionOf(i) === 'confirm' || actionOf(i) === 'close' ? 'btn-done' : i.nextAction === 'call_now' ? 'btn-urgent' : 'btn-pen'}`} onClick={() => next(i)}>
-                          {['call', 'call_now', 'arrange', 'answer', 'try_other_time'].includes(i.nextAction) && <Icon name="phone" size={18} />}{NEXT[actionOf(i)]}
+                          {['call', 'call_now', 'return_call', 'arrange', 'answer', 'try_other_time'].includes(i.nextAction) && <Icon name="phone" size={18} />}{NEXT[actionOf(i)]}
                         </button>
                       )}
+                      {i.callback && i.type !== 'callback' && <button className="btn min-h-11 w-full" onClick={() => setOpen({ kind: 'callback', item: i })}>Callback only</button>}
                       {i.taskId && i.type === 'task' && (
                         <div className="flex flex-wrap justify-center">
                           {i.nextAction !== 'arrange' && <button className="btn btn-plain px-1.5 text-[0.9rem]" onClick={() => setOpen({ kind: 'call', item: i })}>Log contact</button>}
@@ -198,8 +213,28 @@ export function Today() {
       {open?.kind === 'message' && <MessageSheet task={ref(open.item)} onClose={() => setOpen(null)} />}
       {open?.kind === 'move' && <MoveSheet taskId={open.item.taskId!} title={`${open.item.title}, ${open.item.patientName}`} to={open.to} noteRequired={open.noteRequired ?? false} {...(open.heading ? { heading: open.heading } : {})} {...(open.hint ? { hint: open.hint } : {})} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'date' && <EditTaskSheet task={{ id: open.item.taskId!, title: open.item.title, dueOn: open.item.dueOn, doctorNote: null }} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'callback' && <CallbackSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'answer' && <AnswerSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
     </>
+  );
+}
+
+function CallbackSheet({ item, onClose, onDone }: { item: WorklistItem; onClose: () => void; onDone: (m: string) => void }) {
+  const { api, demo } = useClinic();
+  const act = useAction();
+  return (
+    <Sheet title={`Call back ${item.patientName}`} onClose={onClose}>
+      <p className="mt-0">{item.callback!.reasonText}</p>
+      <a className="btn btn-pen min-h-12 w-full text-lg" href={`tel:${item.phone}`}><Icon name="phone" />{item.phone}</a>
+      {!demo.persistent && <p className="mt-1 text-sm text-soft">Fictional demo number.</p>}
+      {item.familyContact && <p>The patient shared their plan with {item.familyContact.name} ({item.familyContact.relation}).</p>}
+      {item.type !== 'callback' && <p>“{item.title}” stays on the list until it is handled too.</p>}
+      {act.error && <ErrorNote error={act.error} />}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button className="btn btn-done min-h-11 px-5" disabled={act.busy} onClick={() => void act.run(async () => { await api.resolveCallback(item.callback!.id); onDone('Callback marked handled.'); })}>Mark handled</button>
+        <button className="btn min-h-11" onClick={onClose}>Not yet</button>
+      </div>
+    </Sheet>
   );
 }
 

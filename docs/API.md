@@ -42,7 +42,9 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 
 | Route | What it does |
 |---|---|
-| `GET /api/clinic/worklist` | Items in order, each with a reason, a sentence and one next action |
+| `GET /api/clinic/worklist` | Items in order, each with a reason, a sentence and one next action. An open callback sits on the call staff already have to make for that patient (`callback`), or is an item of type `callback` |
+| `POST /api/clinic/operations/callbacks/:id/resolve` | Marks a callback handled. Logging a call or visit that reached the patient, or closing their question, does it too |
+| `PATCH /api/clinic/operations/appointments/:id` | Moves a visit, or records `completed`, `cancelled` or `no_show`. With `revision`, a visit that someone else moved gives 409. `no_show` needs the visit time to have passed, `completed` needs its day to have come |
 | `GET /api/clinic/patients` | All patients with task counts |
 | `GET /api/clinic/patients/:id` | One patient: plans, tasks, reports, questions, consents, family, history |
 | `POST /api/clinic/patients/:id/plan/draft` `{noteText}` | Drafts tasks from a note. 403 `feature_off` when `plan_drafter` is off |

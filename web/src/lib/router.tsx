@@ -13,6 +13,11 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname.replace(/\/+$/, '') || '/');
 }
 
+/** The query string, for pages that a link can open on one filter or item. */
+export function useSearch(): string {
+  return useSyncExternalStore(subscribe, () => window.location.search);
+}
+
 export function go(to: string, replace = false) {
   window.history[replace ? 'replaceState' : 'pushState']({}, '', to);
   window.scrollTo(0, 0);

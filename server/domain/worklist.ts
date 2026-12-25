@@ -1,5 +1,5 @@
 import type {
-  Contact, HelpReason, IsoDate, IsoTime, LivesWith, NextAction, Priority, TaskKind, TaskState, WorklistReason,
+  CallbackReason, Contact, HelpReason, IsoDate, IsoTime, LivesWith, NextAction, Priority, TaskKind, TaskState, WorklistReason,
 } from '../../shared/types.ts';
 import { daysBetween, spokenDate, toIsoDate } from './dates.ts';
 
@@ -9,10 +9,10 @@ import { daysBetween, spokenDate, toIsoDate } from './dates.ts';
  * No model takes part in this.
  *
  *   P1  an emergency sign in a message
- *   P2  help asked; medicine or symptom question; report to review;
+ *   P2  help or a call back asked; medicine or symptom question; report to review;
  *       more than 7 days late, or late at all when the person lives alone
  *   P3  1 to 7 days late; cannot be reached; declined; done but not confirmed;
- *       other question; draft plan to approve
+ *       other question; draft plan to approve; reminder tries ended
  *   P4  due within 3 days and not arranged; reviewed but not closed;
  *       sent 2 or more days ago, not marked clear and nobody has spoken to them
  *   P5  late or due soon but someone spoke to them today; no due date
@@ -155,6 +155,20 @@ export function judgeMessage(message: { urgent: boolean; intent: string }): Judg
       feel_fine_question: 'Feels fine and asks if it is still needed. Saathi did not answer.',
     }[message.intent] ?? 'Asked something the approved plan does not answer.',
   };
+}
+
+/** Reminder calls are simulated, so the text must not read as if a real call was placed. */
+export function judgeCallback(reason: CallbackReason): Judgement {
+  switch (reason) {
+    case 'needs_help':
+      return { priority: 2, reason: 'callback_requested', nextAction: 'return_call', reasonText: 'Asked for help in a simulated reminder call.' };
+    case 'no_answer':
+      return { priority: 3, reason: 'reminder_unanswered', nextAction: 'return_call', reasonText: 'Simulated reminder calls ended without an answer.' };
+    case 'wrong_number':
+      return { priority: 3, reason: 'reminder_unanswered', nextAction: 'return_call', reasonText: 'A simulated reminder call reached a wrong number. Check the phone number.' };
+    case 'requested':
+      return { priority: 2, reason: 'callback_requested', nextAction: 'return_call', reasonText: 'The patient or their caregiver asked the clinic to call.' };
+  }
 }
 
 export function judgePlan(tasks: number, ageDays: number): Judgement {
