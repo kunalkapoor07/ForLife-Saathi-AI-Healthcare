@@ -26,6 +26,8 @@ export function ReportPage({ id }: { id: string }) {
   const [words, setWords] = useState<Localized>({ en: '', hi: '', kn: '' });
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [importProgress, setImportProgress] = useState('');
   const [importStatus, setImportStatus] = useState('');
@@ -45,6 +47,7 @@ export function ReportPage({ id }: { id: string }) {
       setDraft({ reportId: r.id, values: r.values, draftExplanation: r.draftExplanation, warnings: r.warnings });
       setWords(r.draftExplanation);
       setSource(r.text);
+      setKind(r.kind);
     }
   }, [detail.data, fromReport, fromTask]);
 
@@ -80,18 +83,36 @@ export function ReportPage({ id }: { id: string }) {
     }
   };
   const read = (manual: boolean) => void act.run(async () => {
-    const r = await api.report(id, { kind, text, ...(taskId ? { taskId } : {}), ...(manual ? { manual: true } : {}) });
+    const body = { kind, text, ...(manual ? { manual: true } : {}) };
+    const r = draft ? await api.correctReport(draft.reportId, body) : await api.report(id, { ...body, ...(taskId ? { taskId } : {}) });
     setDraft(r);
     setWords(r.draftExplanation);
-    setSource(text);
+    setSource(text.trim());
     setChecked(false);
+    setEditing(false);
     window.scrollTo(0, 0);
   });
   const release = () => void act.run(async () => {
     if (!draft) return;
-    await api.release(draft.reportId, words, note.trim() || undefined);
+    await api.release(draft.reportId, words, source, note.trim() || undefined);
     go(`/clinic/patients/${id}`);
     setTimeout(() => say('Released. The patient can read it now.'), 0);
+  });
+  const edit = () => {
+    setText(source);
+    setImportStatus('');
+    setImportError('');
+    setDocumentFile(null);
+    setDiscarding(false);
+    act.clear();
+    setEditing(true);
+    window.scrollTo(0, 0);
+  };
+  const discard = () => void act.run(async () => {
+    if (!draft) return;
+    await api.discardReport(draft.reportId);
+    go(`/clinic/patients/${id}`);
+    setTimeout(() => say('Draft discarded.'), 0);
   });
   const langs = [patient.language, ...(['en', 'hi', 'kn'] as Lang[]).filter((l) => l !== patient.language)];
   const ready = words.en.trim() && words.hi.trim() && words.kn.trim();
@@ -99,16 +120,17 @@ export function ReportPage({ id }: { id: string }) {
   return (
     <>
       <Link to={`/clinic/patients/${id}`} className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />{patient.name}</Link>
-      <h1 className="mt-1 mb-2 text-3xl">{draft ? 'Check the explanation' : `Add a report for ${patient.name}`}</h1>
+      <h1 className="mt-1 mb-2 text-3xl">{editing ? 'Correct the report text' : draft ? 'Check the explanation' : `Add a report for ${patient.name}`}</h1>
 
-      {!draft && (
+      {(!draft || editing) && (
         <>
+          {editing && <p className="rounded-lg bg-marigold-wash px-4 py-3 text-marigold-ink">Reading the corrected text replaces the values and the explanation in this draft.</p>}
           {!on && <p className="rounded-lg bg-wash px-4 py-3"><strong>The report explainer is switched off.</strong> The doctor can write the explanation by hand. {role === 'doctor' ? <Link to="/clinic/switches">Change AI switches</Link> : 'Only the doctor can switch it on.'}</p>}
           <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
             <div className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="font-semibold">Kind of report<select className="field mt-1 font-normal" value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>{REPORT_KINDS.map((k) => <option key={k} value={k}>{KINDS[k]}</option>)}</select></label>
-                <label className="font-semibold">For which task<select className="field mt-1 font-normal" value={taskId} onChange={(e) => setTaskId(e.target.value)}><option value="">No task</option>{tests.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
+                {!editing && <label className="font-semibold">For which task<select className="field mt-1 font-normal" value={taskId} onChange={(e) => setTaskId(e.target.value)}><option value="">No task</option>{tests.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
               </div>
               <section className="sheet space-y-3 p-4" aria-labelledby="document-import-title">
                 <h2 id="document-import-title" className="m-0 flex items-center gap-2 text-lg"><Icon name="file" size={20} />Import a report file</h2>
@@ -128,22 +150,37 @@ export function ReportPage({ id }: { id: string }) {
               <div className="flex flex-wrap gap-3">
                 {on && <button className="btn btn-pen min-h-12 px-5" disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(false)}>{act.busy ? 'Reading…' : 'Read values and draft'}</button>}
                 <button className={`btn min-h-12 px-5 ${on ? '' : 'btn-pen'}`} disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(true)}>Write the explanation by hand</button>
+                {editing && <button className="btn btn-plain min-h-12" disabled={act.busy || !!importProgress} onClick={() => { act.clear(); setEditing(false); }}>Back to the draft</button>}
               </div>
             </div>
-            <section>
+            {!editing && <section>
               <h2 className="mt-0 mb-2 text-lg">Use a sample report</h2>
               <div className="grid gap-2">{SAMPLE_REPORTS.map((s) => <button key={s.id} className="btn justify-start text-left" disabled={!!importProgress || act.busy} onClick={() => { setText(s.text); setKind(s.kind); setImportStatus(''); }}>{s.label}</button>)}</div>
-            </section>
+            </section>}
           </div>
         </>
       )}
 
-      {draft && (
+      {draft && !editing && (
         <>
           <p className="mt-0 max-w-[80ch]">The draft says only whether each value is inside the range printed on this report. It does not say what that means for the patient. That part is for the doctor to add.</p>
           {draft.warnings.map((w) => <p key={w} className="my-2 flex items-center gap-2 rounded-lg bg-marigold-wash px-4 py-2 text-marigold-ink"><Icon name="alert" />{REPORT_WARNING[w]}</p>)}
           {draft.values.length > 0 && <ValuesTable values={draft.values} />}
           {source && <details className="mt-3"><summary className="min-h-11 font-semibold text-pen">Show the report text</summary><pre className="sheet whitespace-pre-wrap break-words p-4">{source}</pre></details>}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className="btn min-h-11" disabled={act.busy} onClick={edit}>Edit report text</button>
+            {!discarding && <button className="btn min-h-11" disabled={act.busy} onClick={() => setDiscarding(true)}>Discard draft</button>}
+          </div>
+          {discarding && (
+            <div role="group" aria-label="Discard draft" className="mt-3 rounded-lg bg-marigold-wash px-4 py-3 text-marigold-ink">
+              <p className="mt-0">This deletes the report text, values and explanation. You cannot undo it.</p>
+              <div className="flex flex-wrap gap-3">
+                <button className="btn min-h-11" disabled={act.busy} onClick={discard}>Yes, discard it</button>
+                <button className="btn min-h-11" disabled={act.busy} onClick={() => setDiscarding(false)}>Keep the draft</button>
+              </div>
+            </div>
+          )}
+          {act.error && role !== 'doctor' && <ErrorNote error={act.error} title="The draft was not changed" />}
 
           <h2 className="mt-7 mb-1 text-xl">What the patient will read and hear</h2>
           <p className="mt-0">{patient.name} reads the {LANG_EN[patient.language]} version. If you change one language, change the others too.</p>
@@ -158,7 +195,7 @@ export function ReportPage({ id }: { id: string }) {
             <>
               <label className="mt-4 block font-semibold">Your own note (optional, shown as written)<textarea className="field mt-1 font-normal" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
               <label className="mt-4 flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 flex-none accent-pen" checked={checked} onChange={(e) => setChecked(e.target.checked)} />I have checked the values and the words against the report.</label>
-              {act.error && <ErrorNote error={act.error} title="The report was not released" />}
+              {act.error && <ErrorNote error={act.error} title="This did not work" />}
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button className="btn btn-done min-h-12 px-6 text-lg" disabled={!checked || act.busy || !ready} onClick={release}>Release to patient</button>
                 <Link to={`/clinic/patients/${id}`} className="btn min-h-12">Leave as draft</Link>

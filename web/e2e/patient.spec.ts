@@ -87,7 +87,7 @@ test('a booked appointment answer opens the authorized appointment page', async 
   expect(appointment.ok(), await appointment.text()).toBeTruthy();
   await page.getByRole('button', { name: en('askSaathi') }).click();
   await page.getByRole('button', { name: 'When is my next appointment?', exact: true }).click();
-  await page.getByRole('button', { name: 'Booked appointment', exact: true }).click();
+  await page.getByRole('button', { name: /^Booked appointment · / }).click();
   await expect(page.getByRole('heading', { name: 'My appointments', exact: true })).toBeVisible();
   await expect(page.getByText('Consultation · Booked')).toBeVisible();
 });

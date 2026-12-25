@@ -116,3 +116,32 @@ test('clinic imports an image and two PDF variants locally before doctor release
   await expect(page.getByText('Released. The patient can read it now.')).toBeVisible();
   expect(await reportCount()).toBe(before + 1);
 });
+
+test('staff correct a misread report in the same draft, then discard it', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((item) => item.language === 'en')!;
+  const doctor = { Authorization: `Bearer ${demo.sessions.doctor}` };
+  expect((await page.request.patch('/api/clinic/features', { headers: doctor, data: { report_explainer: true } })).ok()).toBeTruthy();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/clinic/patients/${patient.id}/report`);
+  const text = page.getByRole('textbox', { name: 'Text of the report' });
+  await text.fill(labLine.replace('A1c', 'Alc'));
+  await page.getByRole('button', { name: 'Read values and draft' }).click();
+  await expect(page.getByText('No values could be read.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit report text' }).click();
+  await expect(text).toHaveValue(labLine.replace('A1c', 'Alc'));
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page);
+  await text.fill(labLine);
+  await page.getByRole('button', { name: 'Read values and draft' }).click();
+  await expect(page.getByRole('row', { name: /HbA1c/ })).toContainText('7.2');
+
+  await page.getByRole('button', { name: 'Discard draft' }).click();
+  await expect(page.getByText('You cannot undo it.')).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Yes, discard it' }).click();
+  await expect(page.getByText('Draft discarded.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open draft' })).toHaveCount(0);
+});

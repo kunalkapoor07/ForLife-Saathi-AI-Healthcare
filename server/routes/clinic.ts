@@ -14,7 +14,7 @@ import { buildMetrics } from '../services/metrics.ts';
 import { addDays, daysBetween } from '../domain/dates.ts';
 import { schedule } from './operations.ts';
 import { addManualTask, approvePlan, assertPatient, discardDraft, saveDraft } from '../services/plans.ts';
-import { addReport, patientReports, releaseReport } from '../services/reports.ts';
+import { addReport, correctReport, discardReport, patientReports, releaseReport } from '../services/reports.ts';
 import { addContact, clinicTask, clinicTasks, lockTask, moveTask } from '../services/tasks.ts';
 import { buildWorklist } from '../services/worklist.ts';
 import { check, idParam, readBody, zDate, zHelpReason, zLang, zNote, zTemplateKey, zTitle, zUuid } from '../validate.ts';
@@ -215,24 +215,43 @@ export function clinicRoutes(services: Services) {
 
   // Reports ------------------------------------------------------------------
 
+  const zReport = z.strictObject({
+    kind: z.enum(['hba1c', 'sugar', 'lipid', 'kidney', 'cbc', 'thyroid', 'urine_acr', 'other']),
+    text: z.string().trim().min(1, 'cannot be empty').max(10000, 'can be at most 10,000 characters'),
+    manual: z.boolean().default(false),
+  });
+  const assertExplainer = (manual: boolean, on: boolean) => {
+    if (!manual && !on) throw new AppError('feature_off', 'Report drafts are switched off. You can add the report and write the text by hand.');
+  };
+
   app.post('/patients/:id/reports', async (c) => {
     const session = staffOf(c.get('session'));
     const patientId = idParam(c);
-    const { manual, ...body } = await readBody(c, z.strictObject({
-      kind: z.enum(['hba1c', 'sugar', 'lipid', 'kidney', 'cbc', 'thyroid', 'urine_acr', 'other']),
-      text: z.string().trim().min(1, 'cannot be empty').max(10000, 'can be at most 10,000 characters'),
-      taskId: zUuid.optional(), manual: z.boolean().default(false),
-    }));
-    if (!manual && !session.features.report_explainer) {
-      throw new AppError('feature_off', 'Report drafts are switched off. You can add the report and write the text by hand.');
-    }
+    const { manual, ...body } = await readBody(c, zReport.extend({ taskId: zUuid.optional() }));
+    assertExplainer(manual, session.features.report_explainer);
     return c.json(await withTx(pool, (tx) => addReport(tx, session, patientId, { ...body, manual })), 201);
+  });
+
+  app.put('/reports/:id', async (c) => {
+    const session = staffOf(c.get('session'));
+    const id = idParam(c);
+    const body = await readBody(c, zReport);
+    assertExplainer(body.manual, session.features.report_explainer);
+    return c.json(await withTx(pool, (tx) => correctReport(tx, session, id, body)));
+  });
+
+  app.delete('/reports/:id', async (c) => {
+    const session = staffOf(c.get('session'));
+    const id = idParam(c);
+    await withTx(pool, (tx) => discardReport(tx, session, id));
+    return c.json({ ok: true });
   });
 
   app.post('/reports/:id/release', async (c) => {
     const session = doctorOf(c.get('session'));
     const body = await readBody(c, z.strictObject({
       explanation: z.strictObject({ en: zExplanation, hi: zExplanation, kn: zExplanation }), note: zNote.optional(),
+      reviewedText: z.string().max(20000).optional(),
     }));
     return c.json(await withTx(pool, (tx) => releaseReport(tx, session, idParam(c), body)));
   });
