@@ -65,9 +65,14 @@ async function hasSchemaVersion(db: Db): Promise<boolean> {
 /**
  * Creates the tables when this version of schema.sql has not run yet.
  * The lock lives in the transaction, so it also works behind a pooler.
+ * With `upgrade` off, an empty database is still set up, but one that another
+ * release already uses is left alone and the caller gets an error.
  */
-export async function migrate(pool: pg.Pool): Promise<void> {
+export async function migrate(pool: pg.Pool, upgrade = true): Promise<void> {
   if (await hasSchemaVersion(pool)) return;
+  if (!upgrade && (await one<{ used: boolean }>(pool, `select to_regclass('schema_version') is not null as used`))?.used) {
+    throw new Error('This preview may share its database with production, so it did not upgrade it.');
+  }
 
   await withTx(pool, async (tx) => {
     await tx.query('select pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
