@@ -20,9 +20,14 @@ export function PatientPhoneField({ label, value, onChange }: {
       aria-describedby={id + '-hint'}
       value={value}
       onFocus={event => {
-        if (value === indiaDialCode) event.currentTarget.setSelectionRange(value.length, value.length);
+        const input=event.currentTarget;
+        if (value === indiaDialCode && input.selectionStart === input.selectionEnd) input.setSelectionRange(value.length, value.length);
       }}
-      onChange={event => onChange(compactPhone(event.target.value))}
+      onChange={event => {
+        const number=compactPhone(event.target.value);
+        // Some browsers append autofilled international numbers to the default prefix.
+        onChange(number.startsWith(indiaDialCode+'+')?number.slice(indiaDialCode.length):number);
+      }}
       onPaste={event => {
         const pasted = compactPhone(event.clipboardData.getData('text'));
         if (pasted.startsWith('+')) {

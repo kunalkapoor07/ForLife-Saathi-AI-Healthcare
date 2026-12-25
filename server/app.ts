@@ -14,6 +14,7 @@ import { accountRoutes } from './routes/accounts.ts';
 import { workspaceRoutes, operationsRoutes, patientOperationsRoutes } from './routes/operations.ts';
 import { clinicRoutes } from './routes/clinic.ts';
 import { patientRoutes } from './routes/patient.ts';
+import { patientAccessRoutes } from './routes/patientAccess.ts';
 import { createSandbox } from './seed.ts';
 import { serveStatic } from './static.ts';
 import { MAX_BODY_BYTES, readBody } from './validate.ts';
@@ -120,6 +121,7 @@ export function createApp(services: Services) {
   });
 
   app.route('/api/clinic/operations', operationsRoutes(services));
+  app.route('/api/clinic/access', patientAccessRoutes(services));
   app.route('/api/p/operations', patientOperationsRoutes(services));
   app.route('/api/clinic', clinicRoutes(services));
   app.route('/api/p', patientRoutes(services));

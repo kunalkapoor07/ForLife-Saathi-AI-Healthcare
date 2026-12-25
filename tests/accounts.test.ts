@@ -4,6 +4,7 @@ import { startApp } from './helpers.ts';
 const {call,pool,stop}=startApp();
 afterAll(stop);
 const auth='/api/accounts',ws='/api/workspace',ops='/api/clinic/operations';
+const access='/api/clinic/access';
 const master='A strong unique test password 42!';
 const profile=(name:string,phone='+910000000001')=>({username:name,password:master,name:'Fictional test user',email:'',phone,contactPermission:true});
 const clinic={name:'Fictional persistent clinic',phone:'+910000000002',email:'',address:'Test address',hours:'9–5',registrationNumber:'TEST'};
@@ -65,18 +66,20 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  const p=await call(coordinator,'POST',ops+'/patients',{...patient,phone:patient.phone.slice(3),birthDate:'1952-01-01',gender:'female',address:'Fictional address',emergencyName:'Fictional caregiver',emergencyPhone:'+910000000004'});
  expect(p.status,JSON.stringify(p.body)).toBe(201);
  expect(p.body.patientLink).toBeUndefined();
+ expect(p.body.invite).toBeUndefined();
+ const invite=(await call(coordinator,'POST',ops+'/patients/'+p.body.id+'/invite',{})).body.invite;
  const patientName='patient_'+randomUUID().slice(0,8);
- expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,'+910000000099')},headers())).status).toBe(400);
- expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone),audience:'clinic'},headers())).status).toBe(400);
- expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,'+91000000001'),audience:'patient'},headers())).status).toBe(400);
- const enrol=await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile(patientName,patient.phone.slice(3)),audience:'patient'},headers());
+ expect((await call(null,'POST',auth+'/register-invite',{invite,identity:profile(patientName,'+910000000099')},headers())).status).toBe(400);
+ expect((await call(null,'POST',auth+'/register-invite',{invite,identity:profile(patientName,patient.phone),audience:'clinic'},headers())).status).toBe(400);
+ expect((await call(null,'POST',auth+'/register-invite',{invite,identity:profile(patientName,'+91000000001'),audience:'patient'},headers())).status).toBe(400);
+ const enrol=await call(null,'POST',auth+'/register-invite',{invite,identity:profile(patientName,patient.phone.slice(3)),audience:'patient'},headers());
  expect(enrol.status,JSON.stringify(enrol.body)).toBe(201);
  expect(enrol.body.role).toBe('patient');
  expect((await call(enrol.body.token,'GET',auth+'/me')).body.phone).toBe(patient.phone);
- expect((await call(null,'POST',auth+'/register-invite',{invite:p.body.invite,identity:profile('unused_'+randomUUID().slice(0,8),patient.phone)},headers())).status).toBe(401);
- expect((await call(enrol.body.token,'GET','/api/p/home')).status).toBe(200);
+ expect((await call(null,'POST',auth+'/register-invite',{invite,identity:profile('unused_'+randomUUID().slice(0,8),patient.phone)},headers())).status).toBe(401);
+ expect((await call(enrol.body.token,'GET','/api/p/home')).status).toBe(401);
  expect((await call(enrol.body.token,'GET',ws+'/clinics')).status).toBe(401);
- expect((await call(enrol.body.token,'GET','/api/clinic/patients')).status).toBe(403);
+ expect((await call(enrol.body.token,'GET','/api/clinic/patients')).status).toBe(401);
  const returned=(await call(coordinator,'GET','/api/clinic/patients')).body.patients[0];
  expect(returned.phone).toBe(patient.phone);expect(returned.birthDate).toBe('1952-01-01');expect(returned.emergencyName).toBe('Fictional caregiver');
  expect((await call(enrol.body.token,'POST',auth+'/phone/start',{})).status).toBe(403);
@@ -88,6 +91,13 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  expect(doc.status,JSON.stringify(doc.body)).toBe(201);
  expect(doc.body.staffSession.sessions.coordinator).toBe('');
  expect((await call(doc.body.token,'GET','/api/me')).body.role).toBe('doctor');
+ const pending=(await call(doc.body.token,'GET',access+'/requests')).body.requests[0];
+ expect(pending.candidates).toEqual([{id:p.body.id,name:patient.name}]);
+ expect((await call(coordinator,'POST',access+'/requests/'+pending.id+'/review',{decision:'approve',patientId:p.body.id})).status).toBe(403);
+ expect((await call(doc.body.token,'POST',access+'/requests/'+pending.id+'/review',{decision:'approve',patientId:p.body.id})).body.status).toBe('approved');
+ const patientScope=(await call(enrol.body.token,'POST',auth+'/patient/clinics/'+id+'/open',{})).body.token;
+ expect((await call(patientScope,'GET','/api/p/home')).status).toBe(200);
+ expect((await call(patientScope,'GET','/api/clinic/patients')).status).toBe(403);
  expect((await call(coordinator,'GET',ops+'/doctors')).body.doctors[0].id).toBe(staff.body.id);
  expect((await call(coordinator,'PUT',ops+'/patients/'+p.body.id,{...patient,assignedDoctorId:staff.body.id})).status).toBe(200);
  expect((await call(coordinator,'PUT',ops+'/patients/'+p.body.id,{...patient,assignedDoctorId:randomUUID()})).status).toBe(404);
@@ -108,8 +118,101 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  const clinicSession=await call(again.body.token,'POST',auth+'/admin/clinic/'+id+'/open',{});
  expect((await call(clinicSession.body.sessions.coordinator,'GET','/api/clinic/patients')).body.patients).toHaveLength(1);
  expect((await call(clinicSession.body.sessions.coordinator,'POST',ops+'/patients/'+p.body.id+'/archive',{})).status).toBe(200);
- expect((await call(enrol.body.token,'GET','/api/p/home')).status).toBe(401);
- expect((await call(null,'POST',auth+'/login',{username:patientName,password:master},headers())).status).toBe(401);
+ expect((await call(patientScope,'GET','/api/p/home')).status).toBe(401);
+ const archivedPatient=await call(null,'POST',auth+'/login',{username:patientName,password:master},headers());
+ expect(archivedPatient.status).toBe(200);
+ expect((await call(archivedPatient.body.token,'GET',auth+'/patient/clinics')).body.clinics).toEqual([]);
+});
+
+it('links an independent login to multiple clinic records and revokes only the archived clinic',async()=>{
+ const username='multi_'+randomUUID().slice(0,8);
+ const created=await call(null,'POST',auth+'/register-patient',{username,password:master},headers());
+ expect(created.status,JSON.stringify(created.body)).toBe(201);
+ const login=created.body.token;
+ const linked=()=>call(login,'GET',auth+'/patient/clinics');
+ expect((await linked()).body.clinics).toEqual([]);
+ expect((await call(login,'GET','/api/p/home')).status).toBe(401);
+ const locations=[];
+ for(const name of ['Sunrise clinic','River clinic','Garden clinic']){
+   const registered=await call(null,'POST',auth+'/register-clinic',{
+     identity:profile('admin_'+randomUUID().slice(0,8)),clinic:{...clinic,name},
+   },headers());
+   expect(registered.status).toBe(201);
+   const listing=await call(registered.body.token,'GET',ws+'/clinics');
+   const id=listing.body.clinics[0].id;
+   const opened=await call(registered.body.token,'POST',auth+'/admin/clinic/'+id+'/open',{});
+   const staff=opened.body.sessions.coordinator;
+   const invitedDoctor=await call(registered.body.token,'POST',ws+'/clinics/'+id+'/staff',{name:'Fictional doctor',role:'doctor'});
+   const doctor=await call(null,'POST',auth+'/register-invite',{invite:invitedDoctor.body.code,identity:profile('doctor_'+randomUUID().slice(0,8)),audience:'clinic'},headers());
+   expect(doctor.status).toBe(201);
+   const code=(await call(staff,'POST',access+'/invite-code',{})).body.code;
+   expect(code).toMatch(/^[0-9A-F]{12}$/);
+   expect((await call(staff,'POST',access+'/invite-code',{})).body.code).toBe(code);
+   const record=await call(staff,'POST',ops+'/patients',{...patient,name:'Patient at '+name});
+   expect(record.status).toBe(201);
+   expect(record.body.invite).toBeUndefined();
+   expect((await call(staff,'GET','/api/clinic/patients')).body.patients[0].portalStatus).toBe('record_only');
+   const issued=await call(staff,'POST',ops+'/patients/'+record.body.id+'/invite',{});
+   expect((await call(staff,'GET','/api/clinic/patients')).body.patients[0].portalStatus).toBe('invite_ready');
+   locations.push({id,name,staff,doctor:doctor.body.token,code,patientId:record.body.id,invite:issued.body.invite});
+ }
+ const open=(id:string)=>call(login,'POST',auth+'/patient/clinics/'+id+'/open',{});
+ const connect=(invite:string,phone:string)=>call(login,'POST',auth+'/patient/clinics/connect',{invite,phone});
+ const [first,second,third]=locations;
+ expect((await open(second!.id)).status).toBe(404);
+ expect((await connect(first!.invite,'+910000000099')).status).toBe(400);
+ const submitted=await connect(first!.invite,patient.phone.slice(3));
+ expect(submitted.status,JSON.stringify(submitted.body)).toBe(202);
+ expect((await open(first!.id)).status).toBe(404);
+ expect((await call(first!.staff,'GET','/api/clinic/patients')).body.patients[0].portalStatus).toBe('approval_pending');
+ expect((await connect(second!.code.toLowerCase(),patient.phone.slice(3))).status).toBe(202);
+ expect((await call(login,'POST',auth+'/patient/invite/details',{invite:second!.code})).body.clinicName).toBe(second!.name);
+ expect((await linked()).body.clinics).toEqual([]);
+ const secondRequest=(await call(second!.doctor,'GET',access+'/requests')).body.requests[0];
+ expect((await call(first!.doctor,'POST',access+'/requests/'+secondRequest.id+'/review',{decision:'approve',patientId:second!.patientId})).status).toBe(404);
+ expect((await connect(third!.code,patient.phone)).status).toBe(202);
+ const declined=(await call(third!.doctor,'GET',access+'/requests')).body.requests[0];
+ expect((await call(third!.doctor,'POST',access+'/requests/'+declined.id+'/review',{decision:'decline'})).body.status).toBe('declined');
+ expect((await linked()).body.requests).toContainEqual({id:declined.id,name:third!.name,status:'declined'});
+ vi.stubEnv('TWILIO_ACCOUNT_SID','ACtest');vi.stubEnv('TWILIO_AUTH_TOKEN','test');vi.stubEnv('TWILIO_VERIFY_SERVICE_SID','VAtest');
+ const sms=vi.spyOn(globalThis,'fetch').mockImplementation(async (url,init)=>{
+   const params=new URLSearchParams(String(init?.body));
+   if(String(url).endsWith('/Verifications')){
+     expect(params.get('To')).toBe(patient.phone);
+     return Response.json({sid:'VEinvite',status:'pending'});
+   }
+   expect(params.get('VerificationSid')).toBe('VEinvite');
+   return Response.json({status:params.get('Code')==='123456'?'approved':'pending',to:patient.phone});
+ });
+ try{
+   expect((await call(login,'POST',auth+'/patient/invite/otp',{invite:third!.invite})).status).toBe(200);
+   expect((await call(login,'POST',auth+'/patient/clinics/connect',{invite:third!.invite,code:'111111'})).status).toBe(400);
+   expect((await call(login,'POST',auth+'/patient/clinics/connect',{invite:third!.invite,code:'123456'})).status).toBe(202);
+   expect((await open(third!.id)).status).toBe(404);
+ }finally{sms.mockRestore();vi.unstubAllEnvs();}
+ for(const location of locations){
+   const review=(await call(location.doctor,'GET',access+'/requests')).body.requests[0];
+   expect(review.candidates).toEqual([{id:location.patientId,name:'Patient at '+location.name}]);
+   expect((await call(location.doctor,'POST',access+'/requests/'+review.id+'/review',{decision:'approve',patientId:location.patientId})).body.status).toBe('approved');
+   expect((await call(location.staff,'GET','/api/clinic/patients')).body.patients[0].portalStatus).toBe('connected');
+ }
+ expect((await call(third!.staff,'GET','/api/clinic/patients')).body.patients[0].phoneVerified).toBe(true);
+ expect((await linked()).body.clinics.map((entry:{id:string})=>entry.id)).toEqual(locations.map(entry=>entry.id));
+ expect((await connect(first!.invite,patient.phone)).status).toBe(401);
+ const a=await open(first!.id),b=await open(second!.id);
+ expect(a.status).toBe(200);
+ expect(b.status).toBe(200);
+ expect((await call(a.body.token,'GET','/api/p/home')).body).toMatchObject({patient:{name:'Patient at '+first!.name},clinic:{name:first!.name}});
+ expect((await call(b.body.token,'GET','/api/p/home')).body).toMatchObject({patient:{name:'Patient at '+second!.name},clinic:{name:second!.name}});
+ expect((await call(first!.staff,'GET','/api/clinic/patients/'+second!.patientId)).status).toBe(404);
+ expect((await call(a.body.token,'POST',auth+'/patient/clinics/'+third!.id+'/open',{})).status).toBe(401);
+ expect((await call(first!.staff,'POST',ops+'/patients/'+first!.patientId+'/archive',{})).status).toBe(200);
+ expect((await call(a.body.token,'GET','/api/p/home')).status).toBe(401);
+ expect((await call(b.body.token,'GET','/api/p/home')).status).toBe(200);
+ expect((await linked()).body.clinics.map((entry:{id:string})=>entry.id)).toEqual([second!.id,third!.id]);
+ expect((await call(login,'POST',auth+'/logout',{})).status).toBe(200);
+ expect((await linked()).status).toBe(401);
+ expect((await call(b.body.token,'GET','/api/p/home')).status).toBe(401);
 });
 it('marks a number verified only after an approved provider check (mock provider)',async()=>{
  const v=await call(null,'POST',auth+'/register-clinic',{identity:profile('verify_'+randomUUID().slice(0,8)),clinic},headers());

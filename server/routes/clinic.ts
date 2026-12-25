@@ -289,9 +289,16 @@ async function patientList(db: Db, session: StaffSession, patientId?: string): P
   const rows = await many<{
     id: string; name: string; phone: string; phone_verified_at: Date|null; birth_date:string|null; gender:PatientSummary['gender']; address:string; emergency_name:string; emergency_phone:string; assigned_doctor_id:string|null; age: number; language: PatientSummary['language']; text_size: PatientSummary['textSize'];
     lives_with: PatientSummary['livesWith']; about: string; open: number; confirmed: number; overdue: number; next_due: string | null;
+    portal_status: NonNullable<PatientSummary['portalStatus']>;
   }>(
     db,
     `select p.*,
+            case
+              when exists(select 1 from patient_clinic_links l where l.patient_id=p.id and l.clinic_id=p.clinic_id and l.revoked_at is null) then 'connected'
+              when exists(select 1 from patient_clinic_requests r where r.patient_id=p.id and r.clinic_id=p.clinic_id and r.status='pending') then 'approval_pending'
+              when exists(select 1 from account_invites i where i.patient_id=p.id and i.clinic_id=p.clinic_id and i.used_at is null and i.expires_at>now()) then 'invite_ready'
+              else 'record_only'
+            end as portal_status,
             count(t.id) filter (where t.state not in ('suggested', 'confirmed', 'cancelled', 'declined'))::int as open,
             count(t.id) filter (where t.state = 'confirmed')::int as confirmed,
             count(t.id) filter (where t.state in ('approved', 'understood', 'arranged', 'needs_help') and t.due_on < $2)::int as overdue,
@@ -303,7 +310,7 @@ async function patientList(db: Db, session: StaffSession, patientId?: string): P
   );
   return rows.map((r) => ({
     id: r.id, name: r.name, phone: r.phone, phoneVerified:!!r.phone_verified_at,birthDate:r.birth_date,gender:r.gender,address:r.address,emergencyName:r.emergency_name,emergencyPhone:r.emergency_phone,assignedDoctorId:r.assigned_doctor_id, age: r.age, language: r.language, textSize: r.text_size, livesWith: r.lives_with, about: r.about,
-    synthetic: true, openTasks: r.open, confirmedTasks: r.confirmed, overdueTasks: r.overdue, nextDueOn: r.next_due,
+    synthetic: true, portalStatus:r.portal_status, openTasks: r.open, confirmedTasks: r.confirmed, overdueTasks: r.overdue, nextDueOn: r.next_due,
   }));
 }
 
