@@ -87,6 +87,7 @@ The login token opens these. Only `open` returns a token for clinic data.
 | `POST /api/accounts/patient/clinics/:id/open` | A session for one approved clinic |
 | `GET /api/clinic/access/requests` | Doctor only: waiting requests and the clinic's open records |
 | `POST /api/clinic/access/requests/:id/review` | Doctor only: approve for a chosen record, or decline |
+| `POST /api/clinic/access/patients/:id/disconnect` | Doctor only: end the connected account's access. The record stays and can be connected again |
 
 ## Who may move a task
 
