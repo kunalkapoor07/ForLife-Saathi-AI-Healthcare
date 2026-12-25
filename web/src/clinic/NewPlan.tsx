@@ -137,7 +137,7 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
   const removed = items.filter((s) => choice[s.taskId] === 'remove');
   const undecided = items.length - kept.length - removed.length;
   const number = useMemo(() => new Map(items.map((s, i) => [s.taskId, i + 1])), [items]);
-  const engine = draft.engine === 'manual' ? 'Written by hand.' : draft.engine === 'rules' ? 'Drafted by fixed rules. No outside AI model is connected in this demo.' : `Drafted by an AI model (${draft.engine.replace('llm:', '')}).`;
+  const engine = draft.engine === 'manual' ? 'Written by hand.' : draft.engine === 'rules' ? 'Drafted by fixed rules.' : `Drafted by an AI model (${draft.engine.replace('llm:', '')}).`;
 
   function focusCard(taskId: string) {
     setActive(taskId);

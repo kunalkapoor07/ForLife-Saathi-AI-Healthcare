@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import type { ClinicReport, Localized, ReportDraft, ReportKind, ReportValue, ReportWarning } from '../../shared/types.ts';
+import type { ClinicReport, ImportWarning, Localized, ReportDraft, ReportKind, ReportValue, ReportWarning } from '../../shared/types.ts';
 import { explainReport, parseReport } from '../ai/report.ts';
 import { audit } from '../audit.ts';
 import type { StaffSession } from '../context.ts';
@@ -47,10 +47,13 @@ export async function patientReports(db: Db, session: StaffSession, patientId: s
   return rows.map(toReport);
 }
 
-function readText(input: { text: string; manual: boolean }) {
-  if (input.manual) return { values: [], warnings: [], draftExplanation: { en: '', hi: '', kn: '' } };
+type ReportInput = { kind: ReportKind; text: string; manual: boolean; importWarnings: ImportWarning[] };
+
+function readText(input: ReportInput) {
+  const imported: ReportWarning[] = [...new Set(input.importWarnings)];
+  if (input.manual) return { values: [], warnings: imported, draftExplanation: { en: '', hi: '', kn: '' } };
   const { values, warnings } = parseReport(input.text);
-  return { values, warnings, draftExplanation: explainReport(values) };
+  return { values, warnings: [...imported, ...warnings], draftExplanation: explainReport(values) };
 }
 
 /** A released report is what the patient read, so it never changes. */
@@ -64,7 +67,7 @@ async function lockDraft(tx: pg.PoolClient, session: StaffSession, reportId: str
 /** Stores a report as a draft. With `manual`, nothing is parsed and the doctor writes the text. */
 export async function addReport(
   tx: pg.PoolClient, session: StaffSession, patientId: string,
-  input: { kind: ReportKind; text: string; taskId?: string | undefined; manual: boolean },
+  input: ReportInput & { taskId?: string | undefined },
 ): Promise<ReportDraft> {
   await assertPatient(tx, session, patientId);
   await assertRoom(tx, 'reports', session.clinicId);
@@ -90,7 +93,7 @@ export async function addReport(
 
 /** Reads corrected text into the same draft. The old values and explanation are replaced. */
 export async function correctReport(
-  tx: pg.PoolClient, session: StaffSession, reportId: string, input: { kind: ReportKind; text: string; manual: boolean },
+  tx: pg.PoolClient, session: StaffSession, reportId: string, input: ReportInput,
 ): Promise<ReportDraft> {
   const report = await lockDraft(tx, session, reportId);
   const { values, warnings, draftExplanation } = readText(input);
@@ -113,10 +116,10 @@ export async function discardReport(tx: pg.PoolClient, session: StaffSession, re
 /** Only now can the patient read it. Reading it is also the doctor's review of the test. */
 export async function releaseReport(
   tx: pg.PoolClient, session: StaffSession, reportId: string,
-  input: { explanation: Localized; note?: string | undefined; reviewedText?: string | undefined },
+  input: { explanation: Localized; note?: string | undefined; reviewedText: string },
 ): Promise<ClinicReport> {
   const report = await lockDraft(tx, session, reportId);
-  if (input.reviewedText !== undefined && input.reviewedText !== report.raw_text) {
+  if (input.reviewedText !== report.raw_text) {
     throw new AppError('conflict', 'The report text was corrected after you opened it. Open the draft again and check the new values.');
   }
   const row = await one<ReportRow>(

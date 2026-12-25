@@ -98,7 +98,8 @@ export interface Me {
    * should stay off in a pilot until a clinician has tested it.
    */
   patientQaTrial?: true;
-  mode: { llm: boolean; provider?: string; engine: string };
+  /** freeText: demos may send typed questions and notes to the provider. */
+  mode: { llm: boolean; freeText: boolean; provider?: string; engine: string };
   /** Today's date on the demo clock. */
   today: IsoDate;
   expiresAt: IsoTime;
@@ -381,7 +382,12 @@ export interface ReportValue {
   confidence: number;
 }
 
+/** How the text got here, as told by the browser that read the file. */
+export const IMPORT_WARNINGS = ['read_from_scan', 'scan_unclear', 'text_cut_off'] as const;
+export type ImportWarning = (typeof IMPORT_WARNINGS)[number];
+
 export type ReportWarning =
+  | ImportWarning
   | 'no_values_found'
   | 'range_missing'
   | 'unit_missing'
