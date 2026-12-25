@@ -607,7 +607,7 @@ export type SuggestedAction =
   | { type: 'repeat_louder' };
 
 export const ASK_KNOWLEDGE_TOPICS = [
-  'fever', 'cold_cough', 'dehydration', 'blood_pressure', 'diabetes', 'hba1c', 'blood_test', 'vaccination', 'headache', 'diarrhea',
+  'fever', 'cold_cough', 'cough', 'dehydration', 'blood_pressure', 'diabetes', 'hba1c', 'blood_test', 'vaccination', 'headache', 'diarrhea',
 ] as const;
 export type AskKnowledgeTopic = typeof ASK_KNOWLEDGE_TOPICS[number];
 

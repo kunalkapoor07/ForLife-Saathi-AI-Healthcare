@@ -56,8 +56,13 @@ test('health education shows the source, follows up, and starts a fresh chat on 
   await page.getByRole('button', { name: 'What is HbA1c?' }).click();
   await expect(page.getByRole('link', { name: 'Diabetes UK – HbA1c' })).toHaveAttribute('href', 'https://www.diabetes.org.uk/about-diabetes/looking-after-diabetes/hba1c');
   await expect(page.getByText(en('askHandoff'))).toHaveCount(0);
-  await page.getByRole('button', { name: 'Tell me more' }).click();
-  await expect(page.getByText('“Tell me more”')).toBeVisible();
+  const detailQuestion = 'How is HbA1c different from a finger-prick test?';
+  await page.getByRole('button', { name: detailQuestion }).click();
+  await expect(page.getByText(`“${detailQuestion}”`)).toBeVisible();
+  await expect(page.getByText(/haemoglobin in red blood cells/)).toBeVisible();
+  await page.locator('#ask-text').fill('Tell me more');
+  await page.getByRole('button', { name: en('askSend'), exact: true }).click();
+  await expect(page.getByText('Open the source for more on this topic, or ask a different question.')).toBeVisible();
   await page.getByText('Earlier in this chat').click();
   await expect(page.getByText('“What is HbA1c?”')).toBeVisible();
   await expectNoOverflow(page);
