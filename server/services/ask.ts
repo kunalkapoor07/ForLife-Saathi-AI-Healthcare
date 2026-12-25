@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { AskKnowledgeTopic, AskResult, Intent, Lang } from '../../shared/types.ts';
 import { answerFor } from '../ai/answers.ts';
-import { classifyIntent } from '../ai/intent.ts';
+import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
 import { pickIntent } from '../ai/llm/tasks.ts';
 import { askLlm, demoLlm } from '../ai/llm/client.ts';
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence } from '../ai/knowledge.ts';
@@ -96,6 +96,9 @@ const PLAN_INTENTS = new Set<Intent>([
   'need_help_transport', 'need_help_cost', 'need_help_general', 'report_status',
 ]);
 
+// These answer from a task. They need a question about one, not about any other subject.
+const TASK_INTENTS = new Set<Intent>(['task_list', 'task_detail', 'when_due', 'how_prepare']);
+
 function maskQuestion(question: string) {
   return question.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
     .replace(/(?:\+?\d[\d ()-]{8,18}\d)/g, '[number]');
@@ -154,7 +157,7 @@ export async function ask(
     }
   }
 
-  const needsPlan = !record && !retrievedEducation && !localTopic && (taskFollowup || PLAN_INTENTS.has(intent));
+  const needsPlan = record === 'appointment' || (!record && !retrievedEducation && !localTopic && (taskFollowup || PLAN_INTENTS.has(intent)));
   const [tasks, reports, previousTaskId] = await Promise.all([
     needsPlan ? homeTasks(pool, session, input.lang) : [],
     session.role === 'patient' && (record === 'report' || intent === 'report_status') ? releasedReports(pool, session, input.lang) : [],
@@ -163,6 +166,9 @@ export async function ask(
   if (taskFollowup && previousTaskId && tasks.some((task) => task.id === previousTaskId)) {
     intent = taskFollowup;
     confidence = 1;
+  } else if (!record && !retrievedEducation && !localTopic && TASK_INTENTS.has(intent) && asksAboutSomethingElse(input.text, tasks)) {
+    // No reviewed source and no task about it: the clinic answers.
+    intent = 'out_of_scope';
   }
   let answer = answerFor(intent, input.text, {
     lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: previousTaskId ?? input.taskId,
@@ -171,7 +177,7 @@ export async function ask(
   let knowledge: AskResult['knowledge'];
   let evidence: AskResult['evidence'];
   if (record || (intent === 'report_status' && session.caregiver)) {
-    const personalized = record === 'appointment' ? await upcomingAppointment(pool, session, input.lang) : explainReport(session, input.lang, reports);
+    const personalized = record === 'appointment' ? await upcomingAppointment(pool, session, input.lang, tasks) : explainReport(session, input.lang, reports);
     ({ evidence, ...answer } = personalized);
     intent = recordIntent(record ?? 'report');
     confidence = 1;

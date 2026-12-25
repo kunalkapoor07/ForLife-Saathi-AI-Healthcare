@@ -160,7 +160,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         if (source.kind === 'health_reference') {
           return <li key={source.url}><strong>{healthCopy.source}{' '}</strong><a className="inline-block min-h-11 py-2 underline text-pen" href={source.url} hrefLang="en" target="_blank" rel="noreferrer" lang="en">{source.name}</a></li>;
         }
-        const label = <><span>{source.kind === 'care' ? t('askFromPlan') : recordCopy[source.kind]}</span>{source.label ? ` · ${source.label}` : ''}</>;
+        const label = <><span>{source.kind === 'care' ? t('askFromPlan') : recordCopy[source.kind]}</span>{source.label ? ` · ${source.label}` : ''}{source.date ? <> · <time dateTime={source.date}>{new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(source.date))}</time></> : ''}</>;
         return <li key={source.recordId ?? source.kind}><strong>{healthCopy.source}{' '}</strong>{onOpenRecord ?
           <button className="min-h-11 text-left text-pen underline" onClick={() => onOpenRecord(source.kind)}>{label}</button> : label}</li>;
       })}
