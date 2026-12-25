@@ -98,7 +98,8 @@ export interface Me {
    * should stay off in a pilot until a clinician has tested it.
    */
   patientQaTrial?: true;
-  mode: { llm: boolean; provider?: string; engine: string };
+  /** freeText: demos may send typed questions and notes to the provider. */
+  mode: { llm: boolean; freeText: boolean; provider?: string; engine: string };
   /** Today's date on the demo clock. */
   today: IsoDate;
   expiresAt: IsoTime;
