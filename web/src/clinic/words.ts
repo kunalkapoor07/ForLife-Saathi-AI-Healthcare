@@ -86,6 +86,9 @@ export const DRAFT_WARNING: Record<DraftWarning, string> = {
   duplicate_of_open_task: 'One or more of these is already open for this patient.',
 };
 export const REPORT_WARNING: Record<ReportWarning, string> = {
+  read_from_scan: 'This text was read from a scan or photo. Compare it with the original report.',
+  scan_unclear: 'The scan was hard to read. Compare every word, value and unit with the original report.',
+  text_cut_off: 'The file was too long, so the end is missing here. Compare it with the original report.',
   no_values_found: 'No values could be read. Write the explanation by hand.',
   range_missing: 'At least one value has no range printed on the report, so it is not marked high or low.',
   unit_missing: 'At least one value has no unit.',

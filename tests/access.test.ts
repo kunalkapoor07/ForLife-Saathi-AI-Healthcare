@@ -36,7 +36,7 @@ async function targets(of: Sandbox) {
     ['POST', `/api/clinic/tasks/${task}/contact`, { channel: 'call', outcome: 'reached' }],
     ['POST', `/api/clinic/tasks/${task}/phone-answer`, { answer: 'understood' }],
     ['GET', `/api/clinic/tasks/${task}/message-draft`],
-    ['POST', `/api/clinic/reports/${report}/release`, { explanation: EXPLANATION }],
+    ['POST', `/api/clinic/reports/${report}/release`, { explanation: EXPLANATION, checked: true, reviewedText: 'x' }],
     ['POST', `/api/clinic/messages/${message}/resolve`, {}],
   ] as Array<[string, string, unknown?]>;
 }
@@ -106,7 +106,7 @@ describe('roles', () => {
     const report = (await mine.detail('Venkatesh')).reports[0]!;
     for (const [method, path, body] of [
       ['POST', `/api/clinic/plans/${ramesh.plans[0]!.id}/approve`, { taskIds: ids, removedTaskIds: [] }],
-      ['POST', `/api/clinic/reports/${report.id}/release`, { explanation: EXPLANATION }],
+      ['POST', `/api/clinic/reports/${report.id}/release`, { explanation: EXPLANATION, checked: true, reviewedText: 'x' }],
       ['PATCH', '/api/clinic/features', { report_explainer: true }],
       ['PATCH', `/api/clinic/tasks/${ids[0]}`, { title: 'Other title' }],
       ['PATCH', `/api/clinic/tasks/${ids[0]}`, { dueOn: '2027-02-01' }],
