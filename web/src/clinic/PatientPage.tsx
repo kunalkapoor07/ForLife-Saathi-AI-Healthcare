@@ -87,7 +87,7 @@ export function PatientPage({ id }: { id: string }) {
           <section className="sheet p-4">
             <h2 className="mt-0 mb-2 text-lg">Consent</h2>
             {active.length === 0 && <p className="mt-0">Not shared with family. Only the patient can share, from their own link.</p>}
-            {active.map((c) => <p key={c.id} className="mt-0">Shared with <strong>{c.name}</strong> ({c.relation}) since {stamp(c.since)}. {c.canAct ? 'Can arrange and ask for help.' : 'Can only look.'}</p>)}
+            {active.map((c) => <p key={c.id} className="mt-0">Shared with <strong>{c.name}</strong> ({c.relation}) since {stamp(c.since)}. {c.canAct ? 'Can arrange and ask for help.' : 'Can only look.'}{c.scheduleAccess ? ' Sees appointments and reminders.' : ''}</p>)}
             {data.caregivers.filter((c) => c.revokedAt).map((c) => <p key={c.id} className="mt-0 text-soft">{c.name}: stopped {stamp(c.revokedAt!)}</p>)}
             <p className="mb-0">Voice questions: {data.consents.some((c) => c.purpose === 'voice' && c.granted && !c.revokedAt) ? 'agreed' : 'not agreed yet'}.</p>
           </section>

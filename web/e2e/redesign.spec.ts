@@ -157,7 +157,7 @@ test.describe('mobile patient enrollment',()=>{
    await expect(patient.getByRole('heading',{name:'Hello, '+name})).toBeVisible();
    expect(new URL(patient.url()).hash).toBe('');
    await expect(patient.getByRole('combobox',{name:'My clinics'})).toHaveCount(0);
-   await patient.getByRole('button',{name:'Settings and reports',exact:true}).tap();
+   await patient.getByRole('button',{name:'Settings',exact:true}).tap();
    await patient.getByRole('button',{name:'Sign out',exact:true}).tap();
    await expect(patient).toHaveURL(/\/login$/);
 

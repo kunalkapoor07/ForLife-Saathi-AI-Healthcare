@@ -459,6 +459,8 @@ export interface Caregiver {
   canAct: boolean;
   scheduleAccess: boolean;
   since: IsoTime;
+  /** When their newest link stops working. Null when no link works now. */
+  linkExpiresAt: IsoTime | null;
   /** Null while access is active. */
   revokedAt: IsoTime | null;
 }
@@ -499,9 +501,14 @@ export interface Metrics {
   window: { from: IsoDate; to: IsoDate };
   operations: {
     completion: Array<{ date: IsoDate; due: number; confirmed: number }>;
-    appointments: { booked: number; completed: number; cancelled: number; noShow: number };
-    reminders: { attempts: number; responses: number; escalated: number };
-    engagement: { patients: number; actions: number; caregiverActions: number };
+    completionDefinition: string;
+    /** `unrecorded`: the visit time has passed and staff have not said what happened. */
+    appointments: { booked: number; completed: number; cancelled: number; noShow: number; unrecorded: number; attendance: Ratio };
+    reminders: {
+      attempts: number; responses: number; escalated: number; response: Ratio;
+      outcomes: { understood: number; needsHelp: number; stop: number; noAnswer: number; wrongNumber: number };
+    };
+    engagement: { patients: number; actions: number; caregiverActions: number; engaged: Ratio };
   };
   /** Confirmed (here or elsewhere), out of approved tasks whose due date has passed. */
   northStar: Ratio & { confirmedHere: number; confirmedElsewhere: number };
@@ -658,7 +665,7 @@ export interface ConsentResult {
   purpose: ConsentPurpose;
   granted: boolean;
   /** Only when a caregiver was just added. The link is shown once. */
-  caregiver?: { id: string; token: string; link: string };
+  caregiver?: { id: string; token: string; link: string; expiresAt: IsoTime };
 }
 
 export interface Health {

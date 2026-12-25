@@ -51,7 +51,7 @@ const isSelfHarm = (r: AskResult) => r.intent === 'self_harm' || r.answer.includ
 const playLocally = (r: AskResult) => !r.evidence?.every((source) => source.kind === 'health_reference');
 
 export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
-  ctx: PatientCtx; focusTask?: PatientTask; onSent: (n: Notice) => void; onOpenRecord?: (destination: Destination) => void;
+  ctx: PatientCtx; focusTask?: PatientTask; onSent: (n: Notice) => void; onOpenRecord?: (destination: Destination, recordId?: string) => void;
 }) {
   const { api, t, lang, home, reload } = ctx;
   const scope = `${home.role}:${ctx.token}`;
@@ -162,7 +162,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         }
         const label = <><span>{source.kind === 'care' ? t('askFromPlan') : recordCopy[source.kind]}</span>{source.label ? ` · ${source.label}` : ''}{source.date ? <> · <time dateTime={source.date}>{new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(source.date))}</time></> : ''}</>;
         return <li key={source.recordId ?? source.kind}><strong>{healthCopy.source}{' '}</strong>{onOpenRecord ?
-          <button className="min-h-11 text-left text-pen underline" onClick={() => onOpenRecord(source.kind)}>{label}</button> : label}</li>;
+          <button className="min-h-11 text-left text-pen underline" onClick={() => onOpenRecord(source.kind, source.recordId)}>{label}</button> : label}</li>;
       })}
     </ul>;
   };

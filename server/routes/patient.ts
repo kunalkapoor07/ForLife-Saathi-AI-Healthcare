@@ -2,13 +2,19 @@ import { Hono } from 'hono';
 import * as z from 'zod';
 import { ASK_KNOWLEDGE_TOPICS } from '../../shared/types.ts';
 import { homeOf, requireRole } from '../auth.ts';
-import type { AppEnv, Services } from '../context.ts';
+import type { AppEnv, HomeSession, Services, Session } from '../context.ts';
 import { one, withTx } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { ask } from '../services/ask.ts';
-import { addCaregiver, buildHome, homeTasks, revokeCaregivers, setVoiceConsent } from '../services/home.ts';
+import { addCaregiver, buildHome, changeCaregiver, homeTasks, renewCaregiverLink, revokeCaregivers, setVoiceConsent } from '../services/home.ts';
 import { moveFromHome } from '../services/tasks.ts';
 import { check, idParam, readBody, zHelpReason, zLang, zNote, zUuid } from '../validate.ts';
+
+function patientOf(session: Session): HomeSession {
+  const home = homeOf(session);
+  if (home.caregiver) throw new AppError('forbidden', 'Only the patient can decide who sees this plan.');
+  return home;
+}
 
 /** What a patient or caregiver can do from their link. */
 export function patientRoutes(services: Services) {
@@ -73,11 +79,26 @@ export function patientRoutes(services: Services) {
     }));
     if (body.purpose === 'voice') return c.json(await withTx(pool, (tx) => setVoiceConsent(tx, session, body.granted)));
 
-    if (session.caregiver) throw new AppError('forbidden', 'Only the patient can decide who sees this plan.');
+    patientOf(session);
     if (!body.granted) return c.json(await withTx(pool, (tx) => revokeCaregivers(tx, session, body.caregiverId)));
     const { caregiverName: name, relation } = body;
     if (!name || !relation) throw new AppError('bad_request', 'caregiverName and relation are needed.');
     return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct, scheduleAccess: body.scheduleAccess })), 201);
+  });
+
+  app.patch('/caregivers/:id', async (c) => {
+    const session = patientOf(c.get('session'));
+    const id = idParam(c);
+    const rights = await readBody(c, z.strictObject({ canAct: z.boolean().optional(), scheduleAccess: z.boolean().optional() })
+      .refine((b) => b.canAct !== undefined || b.scheduleAccess !== undefined, 'Say what to change.'));
+    return c.json(await withTx(pool, (tx) => changeCaregiver(tx, session, id, rights)));
+  });
+
+  app.post('/caregivers/:id/link', async (c) => {
+    const session = patientOf(c.get('session'));
+    const id = idParam(c);
+    await readBody(c, z.strictObject({}));
+    return c.json(await withTx(pool, (tx) => renewCaregiverLink(tx, session, id)), 201);
   });
 
   return app;
