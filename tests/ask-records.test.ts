@@ -40,7 +40,7 @@ describe('Ask Saathi evidence', () => {
     const reportId = draft.body.reportId;
     expect((await ask(patientToken, 'Read my latest report')).body.evidence).toBeUndefined();
     const release = await call(box.doctor, 'POST', `/api/clinic/reports/${reportId}/release`, {
-      explanation: { en: 'A private synthetic doctor explanation.', hi: 'डॉक्टर की समीक्षा।', kn: 'ವೈದ್ಯರ ವಿವರಣೆ.' },
+      checked: true, reviewedText: 'Fictional laboratory report.', explanation: { en: 'A private synthetic doctor explanation.', hi: 'डॉक्टर की समीक्षा।', kn: 'ವೈದ್ಯರ ವಿವರಣೆ.' },
     });
     expect(release.status).toBe(200);
     const own = await ask(patientToken, 'Read my latest report');
@@ -125,7 +125,7 @@ describe('Ask Saathi evidence', () => {
     const { id, patientToken } = box.patient('Lakshmi');
     const draft = await call(box.doctor, 'POST', `/api/clinic/patients/${id}/reports`, { kind: 'other', text: 'Fictional laboratory report.', manual: true });
     const explanation = { en: 'Synthetic explanation.', hi: 'काल्पनिक जानकारी।', kn: 'ಕಾಲ್ಪನಿಕ ವಿವರಣೆ.' };
-    expect((await call(box.doctor, 'POST', `/api/clinic/reports/${draft.body.reportId}/release`, { explanation })).status).toBe(200);
+    expect((await call(box.doctor, 'POST', `/api/clinic/reports/${draft.body.reportId}/release`, { explanation, checked: true, reviewedText: 'Fictional laboratory report.' })).status).toBe(200);
     for (const [lang, question] of [['en', 'What did my report say?'], ['en', 'What’s in my latest report?'], ['hi', 'मेरी रिपोर्ट में क्या है?'], ['hi', 'meri report mein kya likha hai'], ['kn', 'ನನ್ನ ವರದಿಯಲ್ಲಿ ಏನಿದೆ?']] as const) {
       const { body } = await ask(patientToken, question, { lang });
       expect(body.answer, question).toContain(explanation[lang]);

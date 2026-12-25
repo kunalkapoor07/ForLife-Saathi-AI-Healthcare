@@ -60,7 +60,7 @@ describe('from note to confirmed', () => {
     expect((await box.home(token)).reports).toEqual([]); // still a draft
 
     const explanation = { ...report.body.draftExplanation, en: 'Please come and see me.' };
-    expect((await call(box.doctor, 'POST', `/api/clinic/reports/${report.body.reportId}/release`, { explanation })).status).toBe(200);
+    expect((await call(box.doctor, 'POST', `/api/clinic/reports/${report.body.reportId}/release`, { explanation, checked: true, reviewedText: text })).status).toBe(200);
     expect((await call(token, 'GET', '/api/p/home?lang=en')).body.reports[0].explanation).toBe('Please come and see me.');
     const task = (await staffMove(box.coordinator, id, 'confirmed')).body as ClinicTask;
     expect(task.state).toBe('confirmed');
