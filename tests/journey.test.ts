@@ -149,6 +149,28 @@ describe('caregiver consent', () => {
 });
 
 describe('questions', () => {
+  it.each([
+    ['en', 'What is blood pressure?', 'How is blood pressure measured?'],
+    ['hi', 'रक्तचाप क्या है?', 'रक्तचाप कैसे मापा जाता है?'],
+    ['kn', 'ರಕ್ತದೊತ್ತಡ ಎಂದರೇನು?', 'ರಕ್ತದೊತ್ತಡವನ್ನು ಹೇಗೆ ಅಳೆಯುತ್ತಾರೆ?'],
+  ])('answers the measurement question without repeating the definition in %s', async (lang, overview, detail) => {
+    const token = (await demo()).patient('Farida').patientToken;
+    const first = await ask(token, overview, { lang });
+    const next = await ask(token, detail, { lang });
+    expect(first.body).toMatchObject({ handoff: false, knowledge: { topic: 'blood_pressure', detail: false } });
+    expect(next.body).toMatchObject({ handoff: false, answerLang: lang, knowledge: { topic: 'blood_pressure', detail: true } });
+    expect(next.body.answer).not.toContain(first.body.answer.split('\n\n')[0]);
+  });
+
+  it('uses different reviewed answers for cold and cough', async () => {
+    const token = (await demo()).patient('Farida').patientToken;
+    const cold = await ask(token, 'What is a cold?');
+    const cough = await ask(token, 'What is a cough?');
+    expect(cold.body.knowledge?.topic).toBe('cold_cough');
+    expect(cough.body.knowledge).toMatchObject({ topic: 'cough', url: 'https://www.nhs.uk/symptoms/cough/' });
+    expect(cough.body.answer).not.toBe(cold.body.answer);
+  });
+
   it('answers sourced education and resolves only precise follow-ups without creating a clinic referral', async () => {
     const fixture = await demo();
     const token = fixture.patient('Lakshmi').patientToken;

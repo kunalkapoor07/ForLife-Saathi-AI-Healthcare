@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UiKey } from '../../../shared/i18n.ts';
+import { EDUCATION_QUESTIONS, isEducationFollowup } from '../../../server/ai/knowledge.ts';
 import type { AskKnowledgeTopic, AskResult, PatientTask } from '../../../shared/types.ts';
 import type { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
@@ -16,6 +17,11 @@ const HEALTH_PROMPTS = {
 } as const;
 
 const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare', 'q_why', 'q_transport', 'q_report'];
+const MORE_IN_SOURCE = {
+  en: 'Open the source for more on this topic, or ask a different question.',
+  hi: 'इस विषय पर और जानने के लिए स्रोत खोलें या कोई दूसरा सवाल पूछें।',
+  kn: 'ಈ ವಿಷಯದ ಬಗ್ಗೆ ಇನ್ನಷ್ಟು ತಿಳಿಯಲು ಮೂಲವನ್ನು ತೆರೆಯಿರಿ ಅಥವಾ ಬೇರೆ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
+};
 type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic };
 type Turn = { question: Question; result: AskResult };
 
@@ -30,6 +36,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState<ApiFailure | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sourceHint, setSourceHint] = useState(false);
   const [urgent, setUrgent] = useState<AskResult | null>(null);
   const [voiceNotice, setVoiceNotice] = useState(false);
   const [voiceOk, setVoiceOk] = useState(home.consents.voice);
@@ -47,6 +54,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   useEffect(() => setVoiceOk(home.consents.voice), [ctx.token, home.consents.voice]);
   useEffect(() => {
     setTurns([]);
+    setSourceHint(false);
     setAsked(null);
     setBusy(false);
     setError(null);
@@ -60,6 +68,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
 
   async function send(question: Question) {
     if (request.current) return;
+    setSourceHint(false);
     const current = new AbortController();
     request.current = current;
     const { q, via, ...context } = question;
@@ -84,6 +93,12 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
   }
 
   function ask(q: string, via: 'voice' | 'text') {
+    if (!request.current && previousTopic && result?.knowledge?.detail && isEducationFollowup(q)) {
+      setSourceHint(true);
+      setHeard(null);
+      if (via === 'text') setText('');
+      return;
+    }
     const taskFollowup = [t('q_when'), t('q_prepare'), t('q_why')].includes(q) ||
       /^(?:when is it due|how (?:do|should) i prepare|why is it (?:needed|important))[?.!]?$/i.test(q);
     const taskId = focusTask?.id ?? (taskFollowup && result?.answerSource.type === 'approved_plan' && !result.handoff ? result.answerSource.taskId : undefined);
@@ -92,6 +107,7 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
 
   function newChat() {
     setTurns([]);
+    setSourceHint(false);
     setAsked(null);
     setError(null);
     setHeard(null);
@@ -162,7 +178,8 @@ export function Ask({ ctx, focusTask, onSent }: { ctx: PatientCtx; focusTask?: P
             {(result.handoff || action?.type === 'call_clinic') && (
               <a className="btn btn-xl btn-pen" href={`tel:${home.clinic.phone}`}><Icon name="phone" />{t('callClinic')}</a>
             )}
-            {previousTopic && !result.knowledge?.detail && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(healthCopy.more, 'text')}>{healthCopy.more}</button>}
+            {previousTopic && !result.knowledge?.detail && <button className="btn btn-xl" disabled={busy} onClick={() => void ask(EDUCATION_QUESTIONS[previousTopic][lang], 'text')}>{EDUCATION_QUESTIONS[previousTopic][lang]}</button>}
+            {sourceHint && <p role="status">{MORE_IN_SOURCE[lang]}</p>}
             <ListenButton key={result.messageId} text={result.answer} lang={result.answerLang} t={t} quiet />
             <button className="btn btn-xl btn-plain" type="button" disabled={busy} onClick={newChat}>{healthCopy.newChat}</button>
           </div>

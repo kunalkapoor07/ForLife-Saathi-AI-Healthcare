@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildCall } from '../server/ai/llm/client.ts';
 import { maskNote } from '../server/ai/llm/tasks.ts';
-import type { LlmConfig, LlmProvider } from '../server/config.ts';
+import { readConfig, type LlmConfig, type LlmProvider } from '../server/config.ts';
 import { startApp } from './helpers.ts';
 
 /** A stand-in for the provider. Tests set `reply`; every request is kept. */
@@ -43,6 +43,38 @@ async function draft(noteText = NOTE) {
 }
 
 describe('language model adapter', () => {
+  it('accepts the documented Anthropic key name for Anthropic only', () => {
+    const env = { DATABASE_URL: 'postgres://localhost/test', LLM_PROVIDER: 'anthropic', LLM_MODEL: 'test-model', ANTHROPIC_API_KEY: 'test-key' };
+    expect(readConfig(env).llm?.apiKey).toBe('test-key');
+    expect(readConfig({ ...env, LLM_PROVIDER: 'openai' }).llm).toBeNull();
+  });
+
+  it('uses Claude to select reviewed passages and falls back if Claude fails', async () => {
+    const claude = startApp({ ...config, provider: 'anthropic' });
+    try {
+      const box = await claude.demo();
+      const ask = async (text: string, lang = 'en') => (await claude.call(box.patient('Farida').patientToken,
+        'POST', '/api/p/ask', { text, lang })).body;
+      reply = () => ({ body: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'answer', input: { selection: 'both' } }] } });
+      const answer = await ask('Walk me through blood pressure');
+      expect(answer).toMatchObject({ engine: 'llm:anthropic', handoff: false, knowledge: {
+        topic: 'blood_pressure', detail: true, url: 'https://www.nhs.uk/tests-and-treatments/blood-pressure-test/',
+      } });
+      expect(answer.answer).toContain('cuff inflates');
+      expect(seen.map((request) => request.url)).toEqual(['/messages']);
+      expect(await ask('ರಕ್ತದೊತ್ತಡ ಬಗ್ಗೆ ವಿವರಿಸಿ', 'kn')).toMatchObject({ engine: 'llm:anthropic', answerLang: 'kn' });
+      reply = () => ({ status: 401, body: {} });
+      const fallback = await ask('Walk me through blood pressure');
+      expect(fallback).toMatchObject({ engine: 'rules', handoff: false, knowledge: { detail: false } });
+      expect(fallback.answer).not.toContain('cuff inflates');
+      const calls = seen.length;
+      expect((await ask('Walk me through blood pressure, I have crushing chest pain')).urgent).toBe(true);
+      expect(seen).toHaveLength(calls);
+    } finally {
+      await claude.stop();
+    }
+  });
+
   it('validates Claude tool replies and keeps known education, urgent requests and persistent clinics on local rules', async () => {
     const claude = startApp({ ...config, provider: 'anthropic' });
     try {

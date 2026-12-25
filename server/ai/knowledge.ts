@@ -1,8 +1,11 @@
-import type { AskKnowledgeTopic, Lang } from '../../shared/types.ts';
-
 // Small curated retrieval corpus: concise general education only, not diagnosis.
 // Sources are provider-authored public health pages; no unvalidated generated advice.
 export const EXTRA_HEALTH_INFO = {
+  cough: {
+    en: 'A cough helps clear or protect the airways. It can happen with a cold, and it can also have other causes such as allergies or acid reflux.',
+    hi: 'खाँसी साँस की नलियों को साफ़ रखने या उनकी रक्षा करने में मदद करती है। यह सर्दी के साथ हो सकती है। एलर्जी या एसिड रिफ्लक्स भी इसके कारण हो सकते हैं।',
+    kn: 'ಕೆಮ್ಮು ಉಸಿರಿನ ಮಾರ್ಗಗಳನ್ನು ಸ್ವಚ್ಛಗೊಳಿಸಲು ಅಥವಾ ರಕ್ಷಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ. ನೆಗಡಿಯ ಜೊತೆಗೆ ಕೆಮ್ಮು ಬರಬಹುದು. ಅಲರ್ಜಿ ಅಥವಾ ಆಮ್ಲ ಹಿಮ್ಮುಖ ಹರಿವಿನಿಂದಲೂ ಕೆಮ್ಮು ಬರಬಹುದು.',
+  },
   blood_pressure: {
     en: 'Blood pressure measures the force of blood against blood vessel walls. The first number is pressure when the heart pumps, and the second when it relaxes. High blood pressure often has no symptoms; a clinician can interpret your readings.',
     hi: 'रक्तचाप खून का रक्त वाहिकाओं की दीवारों पर पड़ने वाला दबाव है। पहला अंक दिल के पंप करने के समय का और दूसरा आराम की स्थिति का दबाव बताता है। बढ़े हुए रक्तचाप के अक्सर कोई लक्षण नहीं होते; अपने नतीजे डॉक्टर से समझें।',
@@ -42,7 +45,8 @@ export const EXTRA_HEALTH_INFO = {
 
 export const HEALTH_SOURCES = {
   fever: { name: 'NHS – Fever in adults', url: 'https://www.nhs.uk/symptoms/fever-in-adults/' },
-  cold_cough: { name: 'NHS – Common cold and cough', url: 'https://www.nhs.uk/conditions/common-cold/' },
+  cold_cough: { name: 'NHS – Common cold', url: 'https://www.nhs.uk/conditions/common-cold/' },
+  cough: { name: 'NHS – Cough', url: 'https://www.nhs.uk/symptoms/cough/' },
   dehydration: { name: 'NHS – Dehydration', url: 'https://www.nhs.uk/conditions/dehydration/' },
   blood_pressure: { name: 'NHS – Blood pressure test', url: 'https://www.nhs.uk/tests-and-treatments/blood-pressure-test/' },
   diabetes: { name: 'NHS – Type 2 diabetes', url: 'https://www.nhs.uk/conditions/type-2-diabetes/what-is-type-2-diabetes/' },
@@ -51,11 +55,14 @@ export const HEALTH_SOURCES = {
   vaccination: { name: 'NHS – Vaccination', url: 'https://www.nhs.uk/vaccinations/why-vaccination-is-important-and-the-safest-way-to-protect-yourself/' },
   headache: { name: 'NHS – Headaches', url: 'https://www.nhs.uk/symptoms/headaches/' },
   diarrhea: { name: 'NHS – Diarrhoea and vomiting', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
-} as const satisfies Record<AskKnowledgeTopic, { name: string; url: string }>;
-type KnowledgeTopic = AskKnowledgeTopic;
+} as const;
+
+export type KnowledgeTopic = keyof typeof HEALTH_SOURCES;
+export type KnowledgeLanguage = 'en' | 'hi' | 'kn';
 const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
   fever: ['fever','high temperature','बुखार','bukhar','bukhaar','ಜ್ವರ'],
-  cold_cough: ['cold','a cold','common cold','cough','a cough','सर्दी','जुकाम','ज़ुकाम','खांसी','खाँसी','sardi','khansi','zukam','ನೆಗಡಿ','ಕೆಮ್ಮು'],
+  cold_cough: ['cold','a cold','common cold','सर्दी','जुकाम','ज़ुकाम','sardi','zukam','ನೆಗಡಿ'],
+  cough: ['cough','a cough','खांसी','खाँसी','khansi','ಕೆಮ್ಮು'],
   dehydration: ['dehydration','निर्जलीकरण','पानी की कमी','pani ki kami','dehydration ka matlab','ನಿರ್ಜಲೀಕರಣ'],
   blood_pressure: ['blood pressure','high blood pressure','hypertension','bp','रक्तचाप','ब्लड प्रेशर','बीपी','रक्त चाप','ರಕ್ತದೊತ್ತಡ','ರಕ್ತದ ಒತ್ತಡ','ಅಧಿಕ ರಕ್ತದೊತ್ತಡ'],
   diabetes: ['type 2 diabetes','type ii diabetes','diabetes','मधुमेह','टाइप 2 मधुमेह','डायबिटीज','डायबिटीज़','sugar','madhumeh','ಮಧುಮೇಹ','ಟೈಪ್ 2 ಮಧುಮೇಹ'],
@@ -67,18 +74,44 @@ const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
 };
 
 function normalize(value: string): string {
-  return value.normalize('NFKC').toLowerCase().trim().replace(/[?.!।]+$/u,'').replace(/\s+/g,' ')
+  return value.normalize('NFKC').toLowerCase().trim().replace(/[?.!।]+$/u,'').trim().replace(/\s+/g,' ')
     .replace(/^please\s+/u, '').replace(/,?\s+please$/u, '');
 }
+
+// Each prompt maps to the specific detail covered by its source card.
+export const EDUCATION_QUESTIONS = {
+  fever: { en: 'Can you feel feverish below 38°C?', hi: 'क्या 38°C से कम पर भी बुखार जैसा लग सकता है?', kn: '38°C ಗಿಂತ ಕಡಿಮೆ ಇದ್ದರೂ ಜ್ವರದ ಅನುಭವವಾಗಬಹುದೇ?' },
+  cold_cough: { en: 'How does a cold spread?', hi: 'सर्दी कैसे फैलती है?', kn: 'ನೆಗಡಿ ಹೇಗೆ ಹರಡುತ್ತದೆ?' },
+  cough: { en: 'How is a cough usually checked?', hi: 'खाँसी की जाँच आम तौर पर कैसे होती है?', kn: 'ಕೆಮ್ಮನ್ನು ಸಾಮಾನ್ಯವಾಗಿ ಹೇಗೆ ಪರೀಕ್ಷಿಸಲಾಗುತ್ತದೆ?' },
+  dehydration: { en: 'What are the signs of dehydration?', hi: 'निर्जलीकरण के संकेत क्या हैं?', kn: 'ನಿರ್ಜಲೀಕರಣದ ಲಕ್ಷಣಗಳು ಯಾವುವು?' },
+  blood_pressure: { en: 'How is blood pressure measured?', hi: 'रक्तचाप कैसे मापा जाता है?', kn: 'ರಕ್ತದೊತ್ತಡವನ್ನು ಹೇಗೆ ಅಳೆಯುತ್ತಾರೆ?' },
+  diabetes: { en: 'Why is managing type 2 diabetes important?', hi: 'टाइप 2 मधुमेह का प्रबंधन क्यों ज़रूरी है?', kn: 'ಟೈಪ್ 2 ಮಧುಮೇಹವನ್ನು ನಿರ್ವಹಿಸುವುದು ಏಕೆ ಮುಖ್ಯ?' },
+  hba1c: { en: 'How is HbA1c different from a finger-prick test?', hi: 'HbA1c उंगली से ली गई शर्करा जाँच से कैसे अलग है?', kn: 'HbA1c ಬೆರಳಿನಿಂದ ಮಾಡುವ ಸಕ್ಕರೆ ಪರೀಕ್ಷೆಗಿಂತ ಹೇಗೆ ಭಿನ್ನವಾಗಿದೆ?' },
+  blood_test: { en: 'What happens during a blood test?', hi: 'खून की जाँच कैसे होती है?', kn: 'ರಕ್ತ ಪರೀಕ್ಷೆ ಹೇಗೆ ನಡೆಯುತ್ತದೆ?' },
+  vaccination: { en: 'How is vaccine safety checked?', hi: 'टीके की सुरक्षा कैसे जाँची जाती है?', kn: 'ಲಸಿಕೆಯ ಸುರಕ್ಷತೆಯನ್ನು ಹೇಗೆ ಪರಿಶೀಲಿಸುತ್ತಾರೆ?' },
+  headache: { en: 'What goes in a headache diary?', hi: 'सिरदर्द की डायरी में क्या लिखें?', kn: 'ತಲೆನೋವಿನ ದಿನಚರಿಯಲ್ಲಿ ಏನು ಬರೆಯಬೇಕು?' },
+  diarrhea: { en: 'Why does fluid loss matter in diarrhoea?', hi: 'दस्त में शरीर से तरल कम होना क्यों मायने रखता है?', kn: 'ಅತಿಸಾರದಲ್ಲಿ ದ್ರವದ ಕೊರತೆ ಏಕೆ ಮುಖ್ಯ?' },
+} satisfies Record<KnowledgeTopic, Record<KnowledgeLanguage, string>>;
+
+const DETAIL_TOPICS = new Map(
+  (Object.keys(EDUCATION_QUESTIONS) as KnowledgeTopic[]).flatMap((topic) =>
+    Object.values(EDUCATION_QUESTIONS[topic]).map((question) => [normalize(question), topic] as const)),
+);
+
+const KANNADA_MEANING_ENDINGS = [' ಎಂದರೇನು', ' ಅಂದರೆ ಏನು', ' ಎಂದರೆ ಏನು', 'ವೆಂದರೇನು']
+  .map((ending) => ending.normalize('NFKC'));
 
 // Require the full remaining text to be an approved alias. Never use fuzzy keyword
 // matches for no-handoff responses: mixed, personal, and injection prompts must abstain.
 export function retrieveEducationTopic(question: string): KnowledgeTopic | null {
   const q = normalize(question);
+  const detailTopic = DETAIL_TOPICS.get(q) ?? DETAIL_TOPICS.get(stripEducationPrefix(q));
+  if (detailTopic) return detailTopic;
   const english = q.match(/^(?:(?:can (?:you|saathi)|could you) )?(?:what (?:is|are)|define|explain|tell me (?:more )?about) (.+)$/u);
   const meaning = q.match(/^what does (.+) mean$/u);
-  const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai|ಎಂದರೇನು|ಅಂದರೆ ಏನು|ಎಂದರೆ ಏನು)$/u);
-  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1];
+  const indian = q.match(/^(.+?)\s+(?:क्या है|क्या होता है|क्या होती है|का मतलब क्या है|kya hai|kya hota hai|ka matlab kya hai)$/u);
+  const kannadaEnding = KANNADA_MEANING_ENDINGS.find((ending) => q.endsWith(ending));
+  const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? (kannadaEnding ? q.slice(0, -kannadaEnding.length) : undefined);
   if (!term) return null;
   for (const topic of Object.keys(ALIASES) as KnowledgeTopic[]) {
     if (ALIASES[topic].some((alias) => normalize(alias) === term.trim())) return topic;
@@ -86,15 +119,27 @@ export function retrieveEducationTopic(question: string): KnowledgeTopic | null 
   return null;
 }
 
-// Context is just the previous public topic. Accept only complete phrases so
-// the new turn cannot introduce personal or urgent details through this path.
+function stripEducationPrefix(question: string): string {
+  return question.replace(/^(?:can|could|would) you (?:explain|tell me) (?:to me )?/u, '');
+}
+
+export function knowledgeCitation(topic: KnowledgeTopic): string {
+  const source = HEALTH_SOURCES[topic];
+  return source.name + ' — ' + source.url;
+}
+
 export function isEducationFollowup(question: string): boolean {
   return /^(?:tell me more|explain more|what does that mean|can you explain more|और बताइए|और बताएं|और समझाइए|इसका क्या मतलब है|aur bataiye|aur batao|ಇನ್ನಷ್ಟು ಹೇಳಿ|ಇನ್ನಷ್ಟು ವಿವರಿಸಿ|ಅದಕ್ಕೆ ಅರ್ಥವೇನು)$/u.test(normalize(question));
 }
 
 // Second, still source-bound information paragraph for explicit topic follow-ups.
 // It is emitted only after an educational query has resolved to a specific card.
-const DETAILS: Record<KnowledgeTopic, Record<Lang, string>> = {
+const DETAILS: Record<KnowledgeTopic, Record<KnowledgeLanguage,string>> = {
+  cough: {
+    en: 'A clinician may ask how long you have been coughing and listen to your chest. Depending on what they find, they may arrange tests such as a chest X-ray or a sample of mucus.',
+    hi: 'डॉक्टर पूछ सकते हैं कि खाँसी कब से है और छाती सुन सकते हैं। ज़रूरत के अनुसार वे छाती का एक्स-रे या बलगम की जाँच करा सकते हैं।',
+    kn: 'ವೈದ್ಯರು ಕೆಮ್ಮು ಎಷ್ಟು ದಿನಗಳಿಂದ ಇದೆ ಎಂದು ಕೇಳಬಹುದು ಮತ್ತು ಎದೆಯ ಉಸಿರಾಟದ ಶಬ್ದವನ್ನು ಕೇಳಬಹುದು. ಅಗತ್ಯವಿದ್ದರೆ ಎದೆಯ ಎಕ್ಸ್‌ರೇ ಅಥವಾ ಕಫದ ಪರೀಕ್ಷೆ ಮಾಡಿಸಬಹುದು.',
+  },
   fever:{
     en:'Temperature varies between people and throughout the day. Follow the instructions for your thermometer. A person can feel feverish even if the reading is below 38°C.',
     hi:'शरीर का तापमान व्यक्ति और दिन के समय के अनुसार बदलता है। थर्मामीटर के निर्देश मानें। 38°C से कम तापमान होने पर भी किसी को बुखार जैसा लग सकता है।',
@@ -146,10 +191,25 @@ const DETAILS: Record<KnowledgeTopic, Record<Lang, string>> = {
     kn:'ದ್ರವ ನಷ್ಟವನ್ನು ಗಮನಿಸುವುದು ಮುಖ್ಯ. ಕುಡಿಯಲು ಕಷ್ಟವಾದರೆ ವೈದ್ಯಕೀಯ ಸಲಹೆ ಪಡೆಯಿರಿ; ಔಷಧಗಾರ ಸೂಕ್ತ ಮೌಖಿಕ ಪುನರ್ಜಲೀಕರಣ ಉತ್ಪನ್ನ ಸೂಚಿಸಬಹುದು.',
   },
 };
-export function educationDetail(topic: KnowledgeTopic, language: Lang): string {
-  return DETAILS[topic][language];
+export function asksForEducationDetail(topic: KnowledgeTopic, question: string): boolean {
+  const normalized = normalize(question);
+  const wording = [
+    normalized,
+    stripEducationPrefix(normalized),
+  ];
+  return wording.some((variant) => DETAIL_TOPICS.get(variant) === topic ||
+    /^tell me more about\s/u.test(variant));
 }
 
-export function asksForEducationDetail(question: string): boolean {
-  return /^(?:can you |could you )?tell me more about\s/u.test(normalize(question));
+/** Only complete, general topic requests qualify for provider-assisted retrieval. */
+export function educationBrowseTopic(question: string): KnowledgeTopic | null {
+  const normalized = normalize(question);
+  const term = normalized.match(/^(?:help me understand|what should i know about|give me an overview of|walk me through) (.+)$/u)?.[1]
+    ?? normalized.match(/^(.+?) के बारे में (?:समझाइए|बताइए)$/u)?.[1]
+    ?? normalized.match(/^(.+?) (?:ಬಗ್ಗೆ ವಿವರಿಸಿ|ಬಗ್ಗೆ ತಿಳಿಸಿ)$/u)?.[1];
+  return term ? retrieveEducationTopic(`What is ${term}`) : null;
+}
+
+export function educationPassages(topic: KnowledgeTopic, language: KnowledgeLanguage, overview: string) {
+  return { overview, detail: DETAILS[topic][language] };
 }

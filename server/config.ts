@@ -40,12 +40,13 @@ function readLlm(env: NodeJS.ProcessEnv): LlmConfig | null {
   const provider = PROVIDERS.find((p) => p === env.LLM_PROVIDER);
   // No default model: a wrong guess would fail or cost money.
   const model = env.LLM_MODEL;
-  if (!provider || !env.LLM_API_KEY || !model) return null;
+  const apiKey = env.LLM_API_KEY || (provider === 'anthropic' ? env.ANTHROPIC_API_KEY : undefined);
+  if (!provider || !apiKey || !model) return null;
   const cap = Number(env.LLM_DAILY_CAP);
   return {
     provider,
     model,
-    apiKey: env.LLM_API_KEY,
+    apiKey,
     dailyCap: env.LLM_DAILY_CAP && Number.isInteger(cap) && cap >= 0 ? cap : 200,
     timeoutMs: 8000,
     ...(env.LLM_BASE_URL ? { baseUrl: env.LLM_BASE_URL } : {}),
