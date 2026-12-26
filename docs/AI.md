@@ -37,6 +37,7 @@ In this order:
 2. Medicine and symptom words. These always go to the clinic.
 3. A classifier picks one of 20 intents: multinomial logistic regression on words, shared concepts and character pieces. About 210 KB, trained on 1,235 sentences we wrote with an AI assistant. `npm run train` rebuilds the same file every time.
 4. Not sure: the clinic gets the question, and the answer includes the 112 line.
+5. After a symptom question or "not sure", the screen asks "Is any of this happening right now?" with six signs and "none of these". A sign gives the same reply and urgent item as rule 1. No AI takes part, and the emergency screen opens before the network answers. In the second blind set, 15 of the 17 missed emergencies reach this question. So do 16 of 80 calm messages.
 
 Asking never changes a task. The answer may offer a button, and the person has to press it.
 
