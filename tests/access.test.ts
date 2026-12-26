@@ -197,8 +197,13 @@ describe('expiry and limits', () => {
     const path = `/api/clinic/patients/${mine.patient('Kamala').id}/plan/draft`;
     expect((await call(mine.doctor, 'POST', path, { noteText: 'x'.repeat(70_000) })).body.error.code).toBe('too_large');
     expect((await call(mine.doctor, 'POST', path, '{oops')).body.error.code).toBe('bad_request');
-    const typo = await call(mine.doctor, 'POST', path, { notetext: 'CBC' });
+    const typo = await call(mine.doctor, 'POST', path, { noteText: 'CBC', confidential_unknown_field: 'private' });
     expect(typo.status).toBe(400);
+    expect(typo.body.error.message).not.toContain('confidential_unknown_field');
+    // Deep but below the 64 KB body limit: reject instead of exhausting the stack.
+    const nested = '{"noteText":' + '['.repeat(10_000) + 'null' + ']'.repeat(10_000) + '}';
+    expect((await call(mine.doctor, 'POST', path, nested)).body.error.code).toBe('bad_request');
+    expect((await call(mine.doctor, 'POST', path, '{"\\u0000":"CBC"}')).body.error.code).toBe('bad_request');
     expect((await call(mine.doctor, 'GET', '/api/clinic/patients/1%27%20or%201=1')).status).toBe(404);
   });
 

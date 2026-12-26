@@ -60,6 +60,12 @@
 
 Note on `config.ts`: if `APP_SECRET` is not set, the key for IP hashes is derived from the database address. Set a separate secret in any real deployment.
 
+### Input boundaries and test database safety
+
+The JSON body size is limited to 64 KiB. The parser rejects input deeper than 32 levels before schema validation and rejects unpaired Unicode surrogates and NULs in property names and values. Strict-object validation does not reflect the caller's unknown property names. These are defensive limits, not a substitute for an independent security review.
+
+Integration tests reset the public schema; they require an explicit database name ending in `_test` and verify the connected database name before destructive setup. Use a dedicated disposable test database, never a database with useful data. Offline regression checks are run before dependency installation in CI. The original held-out fixture hashes are also verified in CI; dataset integrity is not clinical validation.
+
 ## 3. Roles
 
 | Action | Doctor | Coordinator | Patient | Family |
