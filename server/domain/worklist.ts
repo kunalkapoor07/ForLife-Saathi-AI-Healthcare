@@ -139,6 +139,8 @@ const SIGN_TEXT: Record<SafetySign, string> = {
   stroke: 'signs of a stroke',
   bleeding: 'heavy bleeding or a head injury',
   fainted: 'fainting',
+  wrong_dose: 'too much or the wrong medicine',
+  reading: 'a dangerous sugar, blood pressure or oxygen reading',
   self_harm: 'thoughts of self-harm',
 };
 
@@ -148,6 +150,13 @@ export function judgeMessage(message: { urgent: boolean; intent: string; safetyS
     return {
       priority: 1, reason: 'red_flag_message', nextAction: 'call_now',
       reasonText: 'The message speaks of self-harm. They were given 14416 and 112. Call back now and do not leave them alone on the line.',
+    };
+  }
+  // Only a very high blood pressure is urgent under this intent: every other alarm is a red flag.
+  if (message.urgent && message.intent === 'symptom_or_diagnosis') {
+    return {
+      priority: 1, reason: 'red_flag_message', nextAction: 'call_now',
+      reasonText: `The message has a very high blood pressure reading. They were told to rest and measure again, and to call 112 if unwell. ${sign === 'none' ? 'They said none of the emergency signs apply. ' : ''}Call them now.`,
     };
   }
   if (message.urgent) {
