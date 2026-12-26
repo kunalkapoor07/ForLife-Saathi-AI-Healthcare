@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import type { AskKnowledgeTopic, AskResult, Intent, Lang } from '../../shared/types.ts';
+import type { AskKnowledgeTopic, AskResult, Intent, Lang, SafetyAnswer } from '../../shared/types.ts';
 import { answerFor } from '../ai/answers.ts';
 import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
 import { pickIntent } from '../ai/llm/tasks.ts';
@@ -9,7 +9,7 @@ import { checkRedFlags } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
 import type { HomeSession, Services } from '../context.ts';
 import { one, withTx } from '../db.ts';
-import { AppError } from '../errors.ts';
+import { AppError, notFound } from '../errors.ts';
 import { assertRoom, isFull } from '../rateLimit.ts';
 import { hasVoiceConsent, homeTasks, releasedReports } from './home.ts';
 import { caregiverCallCopy, clinicInfo, clinicQuestion, companionAnswer, explainReport, explicitTaskFollowup, recentTask, recordIntent, recordRequest, upcomingAppointment } from './askRecords.ts';
@@ -231,6 +231,8 @@ export async function ask(
   if (!evidence && intent === 'report_status' && reports[0] && !answer.handoff) {
     evidence = [{ kind: 'reports', recordId: reports[0].id, date: reports[0].releasedAt }];
   }
+  // The blind tests show that most missed emergencies end up here, so these messages get a check by buttons.
+  const safetyCheck = !answer.urgent && answer.handoff && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope');
   if (session.caregiver && !session.caregiver.canAct && !answer.urgent && answer.handoff) {
     answer = { answer: caregiverCallCopy(input.lang), answerSource: { type: 'fixed_template' }, handoff: false, urgent: false, suggestedAction: { type: 'call_clinic' } };
     evidence = undefined;
@@ -240,7 +242,40 @@ export async function ask(
   const messageId = await withTx(pool, (tx) => saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer }));
 
   return { messageId, intent, confidence: Math.round(confidence * 100) / 100, answerLang: input.lang, engine, ...answer,
-    ...(knowledge ? { knowledge } : {}), ...(evidence ? { evidence } : {}) };
+    ...(knowledge ? { knowledge } : {}), ...(evidence ? { evidence } : {}), ...(safetyCheck ? { safetyCheck } : {}) };
+}
+
+/**
+ * The buttons shown after an unclear message. A sign makes the message urgent, as if
+ * the rules had caught it. "None" is noted for staff and never lowers an urgent message.
+ */
+export async function answerSafetyCheck(
+  services: Services, session: HomeSession, messageId: string, sign: SafetyAnswer, lang: Lang,
+): Promise<AskResult | null> {
+  const intent = sign === 'none' ? null : sign === 'self_harm' ? 'self_harm' as const : 'red_flag' as const;
+  await withTx(services.pool, async (tx) => {
+    const mine = await one<{ urgent: boolean }>(
+      tx,
+      `select urgent from messages
+       where id = $1 and clinic_id = $2 and patient_id = $3 and caregiver_id is not distinct from $4::uuid for update`,
+      [messageId, session.clinicId, session.patientId, session.caregiver?.id ?? null],
+    );
+    if (!mine) throw notFound('This question');
+    if (!intent) {
+      await tx.query('update messages set safety_sign = $2 where id = $1 and not urgent', [messageId, sign]);
+      return;
+    }
+    // Opened again if staff had already closed it: this is new, and it cannot wait.
+    await tx.query(
+      `update messages set safety_sign = $2, intent = $3, urgent = true, handoff = true, resolved_at = null, resolved_by = null
+       where id = $1`,
+      [messageId, sign, intent],
+    );
+    await audit(tx, session, 'question.urgent', { patientId: session.patientId }, { intent, sign });
+  });
+  if (!intent) return null;
+  const answer = answerFor(intent, '', { lang, phone: session.clinicPhone, tasks: [], reports: [], currentTaskId: undefined, abstained: false });
+  return { messageId, intent, confidence: 1, answerLang: lang, engine: 'rules', ...answer };
 }
 
 /** Keeps the words only when a person at the clinic has to answer them. */
