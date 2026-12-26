@@ -8,7 +8,7 @@ JSON over HTTPS. The exact shapes are in [`shared/types.ts`](../shared/types.ts)
 - Patient and family links carry the token after `#` (`/p#t=...`), so it does not reach any server or log with the page request.
 - Errors look like `{"error":{"code":"forbidden","message":"..."}}`. The message is a plain sentence for the user.
 - Something that belongs to another clinic gives the same 404 as something that does not exist.
-- Limits: body 64 KB, 60 changes and 300 reads a minute per session, 10 new sandboxes an hour per address and 1,000 in total. A sandbox holds at most 100 plans, 100 reports and 300 questions; an emergency question is always taken.
+- Limits: body 64 KB, 60 changes and 300 reads a minute per session, 10 new sandboxes an hour per address and 1,000 in total. A demo holds at most 100 plans, 100 reports and 300 questions. A permanent clinic keeps everything: it can add 500 plans and 500 reports a day, and each patient can send 100 questions a day (India time). An emergency question is always taken, and in a permanent clinic no message is ever deleted for it.
 - A note can have 4,000 characters, a report 10,000, a question 1,000.
 - Dates are `YYYY-MM-DD` in India time. Times are ISO 8601.
 
