@@ -37,19 +37,56 @@
   margin-block: 1.25rem 1rem;
 }
 
-/* Two columns at regular text size, even on a small phone. Larger text gets two only where both fit. */
+/* Always two columns at regular and large text. The largest text gets two only where both fit. */
 .patient-tiles {
   display: grid;
   gap: 0.75rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-html:is([data-size='large'], [data-size='xlarge']) .patient-tiles {
+html[data-size='xlarge'] .patient-tiles .patient-action,
+html[data-size='large'] .patient-tiles .patient-action {
+  min-height: 5rem;
+}
+
+/* On a phone, large text keeps the tile labels at the regular size so that two fit side by side. */
+@media (max-width: 599px) {
+  html[data-size='large'] .patient-tiles {
+    gap: 12px;
+  }
+
+  html[data-size='large'] .patient-tiles .patient-action {
+    min-height: 116px;
+    padding: 14px 12px;
+    font-size: 20px;
+  }
+}
+
+html[data-size='xlarge'] .patient-tiles {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9rem, (100% - 0.75rem) / 2 - 1px)), 1fr));
 }
 
-html:is([data-size='large'], [data-size='xlarge']) .patient-tiles .patient-action {
-  min-height: 5rem;
+.patient-next-task {
+  display: block;
+  width: 100%;
+  padding: 1rem;
+  border: 2px solid var(--color-pen);
+  border-radius: 1rem;
+  background: var(--color-wash);
+  color: var(--color-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.patient-next-task:hover {
+  background: white;
+}
+
+.patient-next-task strong {
+  display: block;
+  margin-block: 0.25rem;
+  font-size: 1.2rem;
 }
 
 .patient-welcome {
@@ -96,6 +133,10 @@ html:is([data-size='large'], [data-size='xlarge']) .patient-tiles .patient-actio
 @media (min-width: 650px) {
   .patient-overview-header {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .patient-next-task {
+    grid-column: 1 / -1;
   }
 }
 
