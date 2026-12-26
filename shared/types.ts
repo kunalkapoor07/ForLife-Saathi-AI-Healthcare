@@ -746,7 +746,7 @@ export const ASK_KNOWLEDGE_TOPICS = [
 export type AskKnowledgeTopic = typeof ASK_KNOWLEDGE_TOPICS[number];
 
 /** The emergency signs a patient can tap when Saathi was not sure what a message meant. */
-export const SAFETY_SIGNS = ['chest_pain', 'breathing', 'stroke', 'bleeding', 'fainted', 'self_harm'] as const;
+export const SAFETY_SIGNS = ['chest_pain', 'breathing', 'stroke', 'bleeding', 'fainted', 'wrong_dose', 'reading', 'self_harm'] as const;
 export type SafetySign = (typeof SAFETY_SIGNS)[number];
 export type SafetyAnswer = SafetySign | 'none';
 

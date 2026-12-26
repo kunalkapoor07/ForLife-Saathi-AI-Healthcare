@@ -55,7 +55,7 @@
 | 12 | Bots flood the public demo | Limits per IP address and per session, body size limit. IP stored only as a keyed hash | BUILT, tested. The address is the last entry of `x-forwarded-for`, which the host's proxy adds. This is right only behind one trusted proxy. There is also a total limit of 1,000 sandboxes an hour, and a cap on plans, reports and questions per sandbox |
 | 13 | Shared clinic computer left open | Nothing in the demo. The browser keeps the demo tokens until the demo ends or expires | **Gap.** Real use needs sign-in and a time limit |
 | 14 | An insider reads or changes data | Changes go to an audit log | BUILT. Reading is not logged. Someone with database access can edit the log |
-| 15 | Emergency message is missed | Fixed 112 or 108 message does not wait for staff | BUILT. It is not reliable: on fresh test sentences the software caught 63 of 80 emergency signs. So questions are off by default for a clinic, and on in this demo only, marked as a trial. Every patient screen has a 112 button that uses no AI |
+| 15 | Emergency message is missed | Fixed 112 or 108 message does not wait for staff | BUILT. It is not reliable: on fresh test sentences the software caught 63 of 80 emergency signs. A rule also catches wrong doses and dangerous sugar, oxygen and pressure readings, with limits no clinician has approved yet. So questions are off by default for a clinic, and on in this demo only, marked as a trial. Every patient screen has a 112 button that uses no AI |
 | 16 | A supplier package is compromised | Lock file fixes versions | BUILT. No automatic scan |
 
 Note on `config.ts`: if `APP_SECRET` is not set, the key for IP hashes is derived from the database address. Set a separate secret in any real deployment.

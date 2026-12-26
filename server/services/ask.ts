@@ -5,7 +5,7 @@ import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
 import { pickIntent } from '../ai/llm/tasks.ts';
 import { askLlm, demoLlm, freeTextLlm } from '../ai/llm/client.ts';
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence, TOPIC_TASKS } from '../ai/knowledge.ts';
-import { checkRedFlags } from '../ai/redflags.ts';
+import { checkRedFlags, saysTaken } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
 import type { HomeSession, Services } from '../context.ts';
 import { one, withTx } from '../db.ts';
@@ -115,8 +115,10 @@ export async function ask(
   const { pool } = services;
   const flags = checkRedFlags(input.text);
 
+  const highPressure = flags.highPressure === true;
+
   // An emergency is answered even when the feature is off or consent is missing.
-  if (!flags.urgent) {
+  if (!flags.urgent && !highPressure) {
     if (!session.features.patient_qa) {
       throw new AppError('feature_off', 'Questions are switched off for this clinic. Please call the clinic.');
     }
@@ -132,19 +134,19 @@ export async function ask(
   const browseTopic = educationBrowseTopic(input.text);
   const retrieved = retrieveEvidence(input.text);
   let retrievedEducation = retrieved?.topics[0] ?? browseTopic ?? contextualTopic;
-  const localTopic = localHealthTopic(input.text);
+  const localTopic = highPressure ? null : localHealthTopic(input.text);
   // Keep local emergency and safety decisions independent of network availability.
   const secondPass = process.env.LLM_QA_SECOND_PASS === 'true';
   const eligible = result.decidedBy === 'abstained' ||
     (secondPass && result.decidedBy === 'classifier');
   const urgent = intent === 'red_flag' || intent === 'self_harm';
-  const allowRetrieval = !flags.urgent && !urgent && intent !== 'medicine_question' && intent !== 'feel_fine_question';
+  const allowRetrieval = !flags.urgent && !highPressure && !urgent && intent !== 'medicine_question' && intent !== 'feel_fine_question';
   const record = allowRetrieval ? recordRequest(input.text) : null;
   const practical = allowRetrieval && !record ? clinicQuestion(input.text) : null;
   const taskFollowup = allowRetrieval && input.previousMessageId ? explicitTaskFollowup(input.text) : null;
   // Typed questions stay local unless LLM_FREE_TEXT is on, and then only in disposable
   // demos, because masking is not de-identification.
-  const provider = !urgent && !retrievedEducation && !localTopic && !record && !practical && !taskFollowup &&
+  const provider = !urgent && !highPressure && !retrievedEducation && !localTopic && !record && !practical && !taskFollowup &&
     (eligible || (secondPass && intent === 'symptom_or_diagnosis'))
     ? await freeTextLlm(services, session.clinicId).catch(() => null) : null;
   if (provider && eligible) {
@@ -177,7 +179,7 @@ export async function ask(
   }
   let answer = answerFor(intent, input.text, {
     lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: previousTaskId ?? input.taskId,
-    abstained: intent === 'out_of_scope' && result.decidedBy === 'abstained',
+    abstained: intent === 'out_of_scope' && result.decidedBy === 'abstained', highPressure,
   });
   let knowledge: AskResult['knowledge'];
   let evidence: AskResult['evidence'];
@@ -232,14 +234,16 @@ export async function ask(
     evidence = [{ kind: 'reports', recordId: reports[0].id, date: reports[0].releasedAt }];
   }
   // The blind tests show that most missed emergencies end up here, so these messages get a check by buttons.
-  const safetyCheck = !answer.urgent && answer.handoff && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope');
-  if (session.caregiver && !session.caregiver.canAct && !answer.urgent && answer.handoff) {
+  // So does a medicine they say they have taken, in case the rules did not see that the dose was wrong.
+  const safetyCheck = !answer.urgent && answer.handoff
+    && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope' || (intent === 'medicine_question' && saysTaken(input.text)));
+  if (session.caregiver && !session.caregiver.canAct && !answer.urgent && !highPressure && answer.handoff) {
     answer = { answer: caregiverCallCopy(input.lang), answerSource: { type: 'fixed_template' }, handoff: false, urgent: false, suggestedAction: { type: 'call_clinic' } };
     evidence = undefined;
     knowledge = undefined;
   }
   const known = answer.answerSource.taskId ?? null;
-  const messageId = await withTx(pool, (tx) => saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer }));
+  const messageId = await withTx(pool, (tx) => saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer, urgent: answer.urgent || highPressure }));
 
   return { messageId, intent, confidence: Math.round(confidence * 100) / 100, answerLang: input.lang, engine, ...answer,
     ...(knowledge ? { knowledge } : {}), ...(evidence ? { evidence } : {}), ...(safetyCheck ? { safetyCheck } : {}) };
@@ -262,7 +266,7 @@ export async function answerSafetyCheck(
     );
     if (!mine) throw notFound('This question');
     if (!intent) {
-      await tx.query('update messages set safety_sign = $2 where id = $1 and not urgent', [messageId, sign]);
+      await tx.query('update messages set safety_sign = $2 where id = $1 and (not urgent or intent = \'symptom_or_diagnosis\')', [messageId, sign]);
       return;
     }
     // Opened again if staff had already closed it: this is new, and it cannot wait.

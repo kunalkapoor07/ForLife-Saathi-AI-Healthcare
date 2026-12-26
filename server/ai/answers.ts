@@ -21,6 +21,12 @@ const P = {
     hi: `आप अकेले नहीं हैं। कृपया अभी 14416 पर फ़ोन करें। यह टेली मानस है, मुफ़्त, दिन और रात। या 112 पर फ़ोन करें। किसी के साथ रहें। मैं क्लिनिक से कह रहा हूँ कि आपको फ़ोन करें। उनका नंबर ${phone} है।`,
     kn: `ನೀವು ಒಬ್ಬರೇ ಅಲ್ಲ. ದಯವಿಟ್ಟು ಈಗಲೇ 14416 ಗೆ ಫೋನ್ ಮಾಡಿ. ಇದು ಟೆಲಿ ಮಾನಸ್, ಉಚಿತ, ಹಗಲು ರಾತ್ರಿ. ಅಥವಾ 112 ಗೆ ಫೋನ್ ಮಾಡಿ. ಯಾರ ಜೊತೆಗಾದರೂ ಇರಿ. ನಿಮಗೆ ಫೋನ್ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಹೇಳುತ್ತಿದ್ದೇನೆ. ಅವರ ನಂಬರ್ ${phone}.`,
   }),
+  /** A very high blood pressure with no other sign. The buttons that follow ask about the signs. */
+  highPressure: ({ phone }) => ({
+    en: `This blood pressure is very high. If you feel unwell in any way, call 112 now. If you feel well, sit quietly for five minutes and measure again. If it is still this high, get medical help today. I am also telling the clinic. Their number is ${phone}.`,
+    hi: `यह बीपी बहुत ज़्यादा है। अगर तबीयत ज़रा भी ठीक न लगे, तो अभी 112 पर फ़ोन करें। अगर ठीक लग रहा है, तो पाँच मिनट शांति से बैठें और फिर से नापें। फिर भी इतना ही ज़्यादा हो, तो आज ही डॉक्टर को दिखाएँ। मैं क्लिनिक को भी बता रहा हूँ। उनका नंबर ${phone} है।`,
+    kn: `ಈ ಬಿಪಿ ತುಂಬಾ ಜಾಸ್ತಿ ಇದೆ. ಸ್ವಲ್ಪವಾದರೂ ಹುಷಾರಿಲ್ಲ ಎನಿಸಿದರೆ ಈಗಲೇ 112 ಗೆ ಫೋನ್ ಮಾಡಿ. ಚೆನ್ನಾಗಿದ್ದರೆ, ಐದು ನಿಮಿಷ ಶಾಂತವಾಗಿ ಕುಳಿತು ಮತ್ತೆ ಅಳೆಯಿರಿ. ಆಗಲೂ ಇಷ್ಟೇ ಜಾಸ್ತಿ ಇದ್ದರೆ ಇಂದೇ ವೈದ್ಯರನ್ನು ಕಾಣಿ. ಕ್ಲಿನಿಕ್‌ಗೂ ತಿಳಿಸುತ್ತಿದ್ದೇನೆ. ಅವರ ನಂಬರ್ ${phone}.`,
+  }),
   /** Added whenever we did not understand, or only a doctor can answer. */
   ifSevere: () => ({
     en: 'If this feels sudden or severe, call 112 now.',
@@ -143,6 +149,7 @@ export interface AnswerContext {
   currentTaskId?: string | undefined;
   /** True when nothing was understood, as opposed to a clear question about something else. */
   abstained: boolean;
+  highPressure?: boolean;
 }
 
 type Answer = Pick<AskResult, 'answer' | 'answerSource' | 'handoff' | 'urgent' | 'suggestedAction'>;
@@ -179,6 +186,7 @@ export function answerFor(intent: Intent, question: string, context: AnswerConte
     case 'medicine_question':
       return handoff(say(P.medicine));
     case 'symptom_or_diagnosis':
+      if (context.highPressure) return handoff(say(P.highPressure));
       return handoff(`${say(P.symptom)} ${say(P.ifSevere)}`);
     case 'out_of_scope':
       return handoff(context.abstained ? `${say(P.notSure)} ${say(P.ifSevere)}` : say(P.notSure));

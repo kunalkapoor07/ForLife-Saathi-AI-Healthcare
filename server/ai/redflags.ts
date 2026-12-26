@@ -1,4 +1,5 @@
 import { normalise } from './normalise.ts';
+import { dangerousReading, feelsUnwell } from './readings.ts';
 
 /**
  * Emergency signs, by rules only, in English, Hindi, Hinglish and Kannada.
@@ -11,7 +12,8 @@ import { normalise } from './normalise.ts';
  * testing and is not stored.
  */
 export type RedFlagCategory =
-  | 'chest_pain' | 'breathlessness' | 'stroke' | 'fainting' | 'bleeding' | 'allergy' | 'suicidal' | 'head_injury' | 'confusion' | 'poisoning';
+  | 'chest_pain' | 'breathlessness' | 'stroke' | 'fainting' | 'bleeding' | 'allergy' | 'suicidal' | 'head_injury' | 'confusion' | 'poisoning'
+  | 'wrong_dose' | 'reading';
 
 /** Hindi stress words between a verb and its "no": "ruk hi nahi raha". */
 const STRESS = /\s(?:ही|भी|तो|hi|bhi|toh?|he)(?=\s+(?:नही|नहीं|nahi|nahin|nhi|nai)(?![\p{L}\p{M}]))/gu;
@@ -21,6 +23,8 @@ export interface RedFlagResult {
   category: RedFlagCategory | null;
   /** An emergency word is there, but the text says it is not happening. */
   mentioned: boolean;
+  /** A very high blood pressure and no other sign: the clinic must act, and the patient is asked about signs first. */
+  highPressure?: true;
 }
 
 const L = '(?<![\\p{L}\\p{M}\\p{N}])';
@@ -153,7 +157,57 @@ const ORDINARY = w(
   'chest\\s+(?:x\\s*ray|specialist|doctor|clinic|physio\\w*)|heart\\s+(?:test|check\\w*|tracing|doctor|specialist|report|clinic|patient|rate)|ecg|e\\s+c\\s+g|pressure\\s+(?:check|test)|blood\\s+(?:test|report|sample|sugar|pressure)|(?:khoo?n|blood)\\s+(?:lete|lena|le|nikaa?l\\w*|dena|de|diya|diye|draw\\w*)|(?:take|draw|taking|give|gave)\\s+(?:\\w+\\s+){0,3}blood|खून\\s+(?:लेते|लेना|ले|निकाल[\\p{L}\\p{M}]*|देना|दिया|दिए|दे)|ರಕ್ತ\\s+(?:ತೆಗೆ|ತಗೊ|ಕೊಟ್ಟ|ಕೊಡ)[\\p{L}\\p{M}]*|(?:khoo?n|rakt)\\s+(?:ki|ka)\\s+(?:jaa?nch|test|report|sample)|dil\\s+(?:ki|ka)\\s+(?:jaa?nch|test|doctor|report)|खून\\s+(?:की|का)\\s+(?:जांच|टेस्ट|रिपोर्ट|सैंपल|नमूना)|दिल\\s+(?:की|का)\\s+(?:जांच|टेस्ट|डॉक्टर|रिपोर्ट)|ರಕ್ತ\\s*(?:ಪರೀಕ್ಷೆ|ಮಾದರಿ|ಟೆಸ್ಟ್|ದ\\s*ಪರೀಕ್ಷೆ)[\\p{L}\\p{M}]*|ರಕ್ತದ\\s*(?:ಪರೀಕ್ಷೆ|ಮಾದರಿ|ಟೆಸ್ಟ್|ವರದಿ|ಒತ್ತಡ)[\\p{L}\\p{M}]*|ಹೃದಯದ?\\s*(?:ಪರೀಕ್ಷೆ|ಡಾಕ್ಟರ್|ಟೆಸ್ಟ್)[\\p{L}\\p{M}]*|ರಕ್ತದೊತ್ತಡ[\\p{L}\\p{M}]*',
 );
 
+/** Medicines a person takes by themselves. Wider than PILLS, which only serves the self-harm rules. */
+const MEDICINE = s(
+  'tablets?|pills?|medicines?|medication|capsules?|syrup|insulin|metformin|glycomet|telma|amlo\\w*|aspirin|ecosprin|paracetamol|crocin|dolo|sleeping|goli\\w*|dawa\\w*|dava\\w*|aushadh\\w*|maatre\\w*|matre\\w*|gulige\\w*|oushadh\\w*|दवा|गोली|गोलियां|गोलिया|इंसुलिन|ಮಾತ್ರೆ|ಔಷಧ|ಗುಳಿಗೆ|ಇನ್ಸುಲಿನ್',
+);
+const TOOK = s(
+  'took|taken|ate|eaten|had|swallowed|gave|given|injected|(?:kha|le|pi|laga)\\s*(?:li|liya|liye|lee|gay\\w*|chuk\\w*|di|diya)|khaa?\\s*(?:li|liya)|khayi|khaya|(?:lag|kha)\\s+ga\\w*|tag[oa]nd\\w*|(?:खा|ले|पी|लगा)\\s+(?:ली|लिया|लीं|लिए|गय|गई|चुक|दी|दिया)|खाई|खायी|लग\\s+(?:गय|गई)|ತೆಗೆದುಕೊಂಡ|ತಗೊಂಡ|ತಗೊಂಡು|ತಿಂದ|ನುಂಗಿ|ಹಾಕಿಕೊಂಡ|ಹಾಕ್ಕೊಂಡ',
+);
+/** The amount or the medicine was wrong. Ordinary counts such as "two tablets" are not here. */
+const WRONG = s(
+  "by\\s+mistake|mistaken\\w*|accident\\w*|wrong|twice|double|two\\s+times|too\\s+(?:many|much)|extra|over\\s?dos\\w*|(?:husband|wife|mother|father|someone|somebody|brother|sister|neighbou?r)(?:\\s+s|\\s+else\\s+s|s)?\\s+(?:\\w+\\s+)?(?:tablet|pill|medicine|insulin)\\w*|(?:whole|full|entire)\\s+(?:strip|bottle|packet)|(?:six|seven|eight|nine|ten|twelve|fifteen|twenty|[6-9]|[1-9]\\d)\\s+(?:\\w+\\s+)?(?:tablet|pill|capsule|goli)\\w*|galti|galati|galat|galt|do\\s+baa?r|dugun\\w*|jyada|zyada|jada|poor[ia]\\s+(?:strip|patta|sheeshi)|गलती|गलत|दो\\s+बार|दुगुन|दोगुन|ज्यादा|पूरी\\s+(?:स्ट्रिप|पत्ती|शीशी)|पूरा\\s+पत्ता|ತಪ್ಪಾಗಿ|ತಪ್ಪು|ಎರಡು\\s*(?:ಬಾರಿ|ಸಲ|ಸರಿ)|ಹೆಚ್ಚು|ಜಾಸ್ತಿ|ಡಬಲ್|tappaagi|tappagi|eradu\\s+(?:baari|bari|sala)|jaasti|jasti",
+);
+const OVERDOSE = w('over\\s?dos(?:e|ed|age)|ओवरडोज|ಓವರ್\\s?ಡೋಸ್');
+/** "What if I take two?" and "can I take extra?" ask first. "Will I be all right?" does not. */
+const DOSE_QUESTION = s(
+  '(?:what\\s+(?:if|happens)|if|can|should|may|shall)\\s+(?:i|we|he|she|you|someone|my\\s+\\w+)\\s+(?:take|took|eat|have|double)|what\\s+is|agar|अगर|le\\s+sakt\\w*|kha\\s+sakt\\w*|ले\\s+सकत|खा\\s+सकत|ತೆಗೆದುಕೊಳ್ಳಬಹುದ|ತೆಗೆದುಕೊಂಡರೆ|ತಗೊಂಡರೆ',
+);
+/** The mistake was to miss a dose, which is not an emergency by itself. */
+const NOT_TAKEN = s('(?:did|have|has|had)\\s+not\\s+(?:take|taken|eat|eaten|had)|forgot|missed|skipped|(?:nahi|nhi|nahin)\\s+(?:kha|li|le|khayi)\\w*|bhool|नहीं\\s+(?:खा|ली|ले)|भूल|ತೆಗೆದುಕೊಂಡಿಲ್ಲ|ತಗೊಂಡಿಲ್ಲ|ಮರೆತ');
+
+/** "Twice a day, as the doctor said" is the prescription. */
+const AS_TOLD = s('(?:twice|two\\s+times|double)\\s+(?:a\\s+day|daily|every|per|each)|as\\s+(?:prescribed|advised|told|written)|(?:doctor|dr)\\s+(?:\\w+\\s+){0,3}?(?:said|told|asked|advised|kaha|ne\\s+kaha|bola|wrote)|(?:roz|rozana|daily|din\\s+(?:me|mein))\\s+do\\s+baa?r|(?:रोज|दिन\\s+में)\\s+दो\\s+बार|डॉक्टर\\s+ने\\s+(?:कहा|बताया)|ದಿನಕ್ಕೆ\\s*ಎರಡು|ಡಾಕ್ಟರ್\\s*ಹೇಳಿದ');
+
+/** Outweighs AS_TOLD: "the doctor said one, I took ten by mistake". */
+const MISTAKE = s('by\\s+mistake|mistaken\\w*|accident\\w*|wrong|too\\s+(?:many|much)|but\\s+i|galti|galati|galat|गलती|गलत|ತಪ್ಪಾಗಿ|ತಪ್ಪು|tappaagi|tappagi');
+
+const past = (text: string) => !NOW.test(text) && (LONG_AGO.test(text) || NOT_HERE.test(text));
+
+function wrongDose(text: string): boolean {
+  if (DOSE_QUESTION.test(text) || (AS_TOLD.test(text) && !MISTAKE.test(text)) || past(text)) return false;
+  if (OVERDOSE.test(text)) return !ASKS_ABOUT.test(text) || TOOK.test(text);
+  return MEDICINE.test(text) && TOOK.test(text) && WRONG.test(text) && !NOT_TAKEN.test(text);
+}
+
+/** They say they have taken something, so a check by buttons is worth one more tap. */
+export function saysTaken(input: string): boolean {
+  const text = normalise(input);
+  return MEDICINE.test(text) && TOOK.test(text);
+}
+
 export function checkRedFlags(input: string): RedFlagResult {
+  const found = checkWords(input);
+  // The words come first: a self-harm message gets its own, calmer reply.
+  if (found.urgent) return found;
+  const text = normalise(input);
+  if (wrongDose(text)) return { urgent: true, category: 'wrong_dose', mentioned: true };
+  const reading = past(text) ? null : dangerousReading(input);
+  if (reading === 'pressure' && !feelsUnwell(input)) return { urgent: false, category: 'reading', mentioned: true, highPressure: true };
+  return reading ? { urgent: true, category: 'reading', mentioned: true } : found;
+}
+
+function checkWords(input: string): RedFlagResult {
   const text = normalise(input).replace(new RegExp(ORDINARY.source, 'gu'), ' ').replace(STRESS, '');
   const hits = RULES.filter((rule) => rule.all.every((pattern) => pattern.test(text)));
   if (hits.length === 0) return { urgent: false, category: null, mentioned: false };
