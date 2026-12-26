@@ -34,6 +34,11 @@ export function Patients(){
      await reload();
    });
  };
+ const resetAction=useAction();
+ const [reset,setReset]=useState<{patientId:string;username:string;code:string}|null>(null);
+ const resetCode=(patientId:string)=>void resetAction.run(async()=>{
+   setReset({patientId,...await call<{username:string;code:string}>('POST','/api/clinic/access/patients/'+patientId+'/reset-code',demo.sessions[role],{})});
+ });
  const rows=(data??[]).filter(p=>{const query=q.trim().toLowerCase(),digits=query.replace(/\D/g,'');return (!query||p.name.toLowerCase().includes(query)||p.id.toLowerCase().includes(query)||(digits.length>0&&p.phone.replace(/\D/g,'').includes(digits)))&&(filter==='all'||(filter==='overdue'?p.overdueTasks>0:filter==='open'?p.openTasks>0:filter==='completed'?p.confirmedTasks>0&&p.openTasks===0:!p.phoneVerified));});
  return <><div className="flex flex-wrap justify-between gap-3 items-center"><div><h1 className="m-0 text-3xl">Patients</h1><p className="mt-1 mb-0 text-soft">{data?data.length:'—'} registered · fictional care records</p></div><button className="btn btn-pen" onClick={()=>setAdd(!add)}><Icon name={add?'close':'plus'}/>{add?'Close registration':'Add patient'}</button></div>
  {add&&<PatientRegistration onSaved={()=>{if(demo.persistent)setAdd(false);void reload();}}/>}
@@ -45,7 +50,9 @@ export function Patients(){
  <button className="btn" onClick={()=>setEdit(edit===p.id?'':p.id)}>{edit===p.id?'Close':'Manage'}</button></div></div>
  {inviteTarget===p.id&&inviteAction.error&&<ErrorNote error={inviteAction.error}/>}
  {issued?.patientId===p.id&&p.portalStatus!=='connected'&&<PatientSignupLink key={issued.token} token={issued.token}/>}
- {edit===p.id&&role==='doctor'&&p.portalStatus==='connected'&&<div className="mt-3"><p className="mt-0 mb-2 text-sm">Approved the wrong account? End its access, then invite the patient again.</p><button type="button" className="btn" disabled={accessAction.busy} onClick={()=>endAccess(p.id,p.name)}>End portal access</button>{accessAction.error&&<ErrorNote error={accessAction.error}/>}</div>}
+ {edit===p.id&&role==='doctor'&&p.portalStatus==='connected'&&<div className="mt-3"><p className="mt-0 mb-2 text-sm">Lost password and recovery code? Check who you are speaking to, then give them a one-time code.</p><button type="button" className="btn min-h-11" disabled={resetAction.busy} onClick={()=>resetCode(p.id)}>Help with sign-in</button>{resetAction.error&&<ErrorNote error={resetAction.error}/>}
+ {reset?.patientId===p.id&&<div role="status" className="my-3 rounded-xl border border-line p-3"><p className="m-0">Username <strong>{reset.username}</strong></p><p className="my-1">One-time code <strong className="font-mono text-lg">{reset.code}</strong></p><p className="m-0 text-sm">On the sign-in page they choose “Forgot password?” and enter both. The code works once, for one hour. You will not see their new password.</p></div>}
+ <p className="mt-4 mb-2 text-sm">Approved the wrong account? End its access, then invite the patient again.</p><button type="button" className="btn" disabled={accessAction.busy} onClick={()=>endAccess(p.id,p.name)}>End portal access</button>{accessAction.error&&<ErrorNote error={accessAction.error}/>}</div>}
  {edit===p.id&&<PatientRegistration key={p.id} patient={p} onSaved={()=>{setEdit('');void reload();}}/>}</li>)}
  {!rows.length&&<li className="sheet p-6">No matching patients.</li>}</ul>}</>;
 }
