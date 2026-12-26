@@ -7,6 +7,7 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, Leaf, Sheet } from '../ui/common.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
+import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
 import { GROUPS, groupOf, HELP, LANG_EN, LIVES, OUTCOME, type Group } from './words.ts';
 
@@ -48,6 +49,8 @@ export function Today() {
   const people=useLoad(()=>api.patients(),[api,tick]);
   const appointments=useLoad(()=>api.appointments(),[api,tick]);
   const reminder=useLoad(()=>call<{jobs:{status:string}[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick]);
+
+  const joining=useJoinRequests();
 
   const query = new URLSearchParams(useSearch());
   const requested = query.get('followup');
@@ -138,6 +141,7 @@ export function Today() {
         <button className="clinic-stat clinic-metric" aria-pressed={filter === 'assistance'} onClick={() => setFilter(filter === 'assistance' ? 'all' : 'assistance')}><Metric icon="help" label="Needs assistance" value={assistance} detail={`${urgent} urgent`} /></button>
       </div>
       {urgent > 0 && <section className="clinic-banner clinic-urgent"><Icon name="alert" size={23} /><div><h2>{urgent} urgent {urgent === 1 ? 'follow-up' : 'follow-ups'}</h2><p>Review these first.</p></div><button className="btn btn-urgent" onClick={showUrgent}>View urgent</button></section>}
+      <JoinRequestNotice pending={joining} />
       <section className="sheet clinic-banner"><span className="clinic-metric-icon"><Icon name="phone" size={20} /></span><div><h2>Reminder schedule</h2><p>{reminder.data ? `${reminder.data.jobs.filter((job) => job.status === 'ready').length} due now · ${reminder.data.jobs.filter((job) => job.status === 'answered').length} simulated answers` : reminder.error ? 'Activity unavailable' : 'Loading reminder activity…'}</p></div><Link to="/clinic/reminders" className="btn">Open reminders <Icon name="next" size={17} /></Link></section>
       <section className="sheet clinic-queue-tools" aria-labelledby="clinic-followups">
         <div><h2 id="clinic-followups" tabIndex={-1}>Follow-ups</h2><p>Sorted by clinical priority.</p></div>
@@ -153,7 +157,7 @@ export function Today() {
 
       {items.length === 0 && (
         <div className="sheet mt-8 max-w-[640px] p-6">
-          <h2 className="mt-0 text-xl">{linkedItem ? 'This follow-up is closed' : isFiltered ? 'No matching follow-ups' : 'You’re caught up'}</h2>
+          <h2 className="mt-0 text-xl">{linkedItem ? 'This follow-up is closed' : isFiltered ? 'No matching follow-ups' : joining ? 'No follow-ups due' : 'You’re caught up'}</h2>
           <p>{linkedItem ? 'Someone has already handled it, or it no longer needs action.' : isFiltered ? 'Try a different search or clear the filters.' : 'New follow-ups appear here as patients respond or tasks come due.'}</p>
           {isFiltered ? <button className="btn" onClick={clearFilters}>Show all follow-ups</button> : <Link to="/clinic/patients" className="btn">See all patients</Link>}
         </div>

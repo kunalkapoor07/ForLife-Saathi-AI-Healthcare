@@ -20,7 +20,7 @@ type InviteDetails = { clinicId: string; clinicName: string; status: 'new' | 'pe
 export type AccountLang = Lang;
 /** Before a clinic opens there is no patient record to read a language from, so this device remembers the last one. */
 const LANG_KEY = 'saathi.lang.account';
-function accountLang(): AccountLang {
+export function accountLang(): AccountLang {
   try { const l = localStorage.getItem(LANG_KEY); return l === 'hi' || l === 'kn' ? l : 'en'; } catch { return 'en'; }
 }
 export function rememberAccountLang(lang: AccountLang) {

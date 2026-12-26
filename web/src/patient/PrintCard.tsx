@@ -1,28 +1,18 @@
-import QRCode from 'qrcode';
-import { useEffect, useMemo, useState } from 'react';
+import { Qr } from '../ui/Qr.tsx';
+import { useEffect, useState } from 'react';
 import { LANG_NAME, UI_LANGS, type UiLang } from '../../../shared/i18n.ts';
 import { longDate, weekday } from '../lib/dates.ts';
 import { Mark, PrototypeLabel } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { EmergencyBar, PatientError, PatientTop } from './parts.tsx';
 import { isDeadLink, usePatient, useToken } from './usePatient.ts';
-import { PATIENT_KEY, PATIENT_LOGIN_KEY } from '../lib/account.ts';
+import { PATIENT_KEY, patientLoginToken } from '../lib/account.ts';
 import { PatientAccount } from './PatientAccount.tsx';
 
 /** Drawn in the browser. The link never leaves this page. */
-function Qr({ text, label }: { text: string; label: string }) {
-  const { size, d } = useMemo(() => {
-    const m = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules;
-    let path = '';
-    for (let y = 0; y < m.size; y++) for (let x = 0; x < m.size; x++) if (m.get(x, y)) path += `M${x} ${y}h1v1h-1z`;
-    return { size: m.size, d: path };
-  }, [text]);
-  return <svg role="img" aria-label={label} viewBox={`-4 -4 ${size + 8} ${size + 8}`} width={150} height={150} shapeRendering="crispEdges"><rect x="-4" y="-4" width={size + 8} height={size + 8} fill="#fff" /><path d={d} fill="#000" /></svg>;
-}
-
 export function PrintCard() {
   const token = useToken();
-  const login=sessionStorage.getItem(PATIENT_LOGIN_KEY);
+  const login=patientLoginToken();
   if(login&&!new URLSearchParams(location.hash.slice(1)).has('t')){
     return <PatientAccount login={login} renderClinic={scope=><PrintCardInner key={scope} token={scope} account/>}/>;
   }
