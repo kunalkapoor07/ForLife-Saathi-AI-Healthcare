@@ -11,6 +11,7 @@ import { many, one, withTx, type Db } from '../db.ts';
 import { VACCINES } from '../domain/vaccines.ts';
 import { ANSWER_STATE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
+import { addDevice, hasDevice, markOpened, openAlerts, readAlertSettings, removeDevice, saveAlertSettings, testDevice } from '../services/alerts.ts';
 import { closeCallback } from '../services/callbacks.ts';
 import { messageDraft, patientCaregivers } from '../services/home.ts';
 import { buildMetrics } from '../services/metrics.ts';
@@ -47,6 +48,33 @@ export function clinicRoutes(services: Services) {
     await withTx(pool, (tx) => setStep(tx, session, body));
     return c.json({ ok: true }, 201);
   });
+  // Alerts for urgent messages
+  app.get('/alerts', async (c) => c.json({ alerts: await openAlerts(services, staffOf(c.get('session'))) }));
+  app.post('/alerts/:id/open', async (c) => {
+    await markOpened(services, staffOf(c.get('session')), idParam(c));
+    return c.json({ ok: true });
+  });
+  app.get('/alert-settings', async (c) => c.json(await readAlertSettings(services, staffOf(c.get('session')))));
+  app.put('/alert-settings', async (c) => {
+    const session = staffOf(c.get('session'));
+    const body = await readBody(c, z.strictObject({ afterHoursId: zUuid.nullable(), secondId: zUuid.nullable(), waitMinutes: z.number().int().min(5).max(60) }));
+    await withTx(pool, (tx) => saveAlertSettings(tx, session, body));
+    return c.json(await readAlertSettings(services, session));
+  });
+  const zDevice = z.strictObject({ endpoint: z.string().max(1000) });
+  app.post('/alert-devices', async (c) => {
+    const session = staffOf(c.get('session'));
+    const { endpoint } = await readBody(c, zDevice);
+    await withTx(pool, (tx) => addDevice(tx, session, endpoint));
+    return c.json({ ok: true }, 201);
+  });
+  app.post('/alert-devices/remove', async (c) => {
+    await removeDevice(pool, staffOf(c.get('session')), (await readBody(c, zDevice)).endpoint);
+    return c.json({ ok: true });
+  });
+  app.post('/alert-devices/check', async (c) => c.json({ on: await hasDevice(pool, staffOf(c.get('session')), (await readBody(c, zDevice)).endpoint) }));
+  app.post('/alert-devices/test', async (c) => c.json({ sent: await testDevice(services, staffOf(c.get('session')), (await readBody(c, zDevice)).endpoint) }));
+
   app.get('/metrics', async (c) => {
     const session = staffOf(c.get('session'));
     const start = c.req.query('from');

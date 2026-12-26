@@ -31,6 +31,8 @@
     "@fontsource-variable/noto-sans-kannada": "^5.3.1",
     "@hono/node-server": "^2.1.13",
     "@tesseract.js-data/eng": "1.0.0",
+    "@vercel/functions": "4.0.8",
+    "@vercel/queue": "0.12.1",
     "hono": "^5.0.5",
     "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",

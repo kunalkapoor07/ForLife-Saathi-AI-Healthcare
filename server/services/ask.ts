@@ -11,6 +11,7 @@ import type { HomeSession, Services } from '../context.ts';
 import { one, withTx } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { assertRoom, makeRoomForUrgent } from '../rateLimit.ts';
+import { clinicIsClosed, recordAlert, sendAlert } from './alerts.ts';
 import { hasVoiceConsent, homeTasks, releasedReports } from './home.ts';
 import { caregiverCallCopy, clinicInfo, clinicQuestion, companionAnswer, explainReport, explicitTaskFollowup, recentTask, recordIntent, recordRequest, upcomingAppointment } from './askRecords.ts';
 
@@ -243,10 +244,17 @@ export async function ask(
     knowledge = undefined;
   }
   const known = answer.answerSource.taskId ?? null;
-  const messageId = await withTx(pool, (tx) => saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer, urgent: answer.urgent || highPressure }));
+  const ring = answer.urgent || highPressure;
+  const closed = (ring || answer.handoff) && await clinicIsClosed(pool, session.clinicId, session.now);
+  const messageId = await withTx(pool, async (tx) => {
+    const id = await saveMessage(tx, session, { ...input, taskId: known, intent, confidence, engine, ...answer, urgent: ring });
+    if (ring) await recordAlert(tx, session, id, closed);
+    return id;
+  });
+  if (ring) sendAlert(services, session, messageId, closed);
 
   return { messageId, intent, confidence: Math.round(confidence * 100) / 100, answerLang: input.lang, engine, ...answer,
-    ...(knowledge ? { knowledge } : {}), ...(evidence ? { evidence } : {}), ...(safetyCheck ? { safetyCheck } : {}) };
+    ...(knowledge ? { knowledge } : {}), ...(evidence ? { evidence } : {}), ...(safetyCheck ? { safetyCheck } : {}), ...(closed ? { clinicClosed: true } : {}) };
 }
 
 /**
@@ -257,17 +265,18 @@ export async function answerSafetyCheck(
   services: Services, session: HomeSession, messageId: string, sign: SafetyAnswer, lang: Lang,
 ): Promise<AskResult | null> {
   const intent = sign === 'none' ? null : sign === 'self_harm' ? 'self_harm' as const : 'red_flag' as const;
-  await withTx(services.pool, async (tx) => {
-    const mine = await one<{ urgent: boolean }>(
+  const closed = intent !== null && await clinicIsClosed(services.pool, session.clinicId, session.now);
+  const isNew = await withTx(services.pool, async (tx) => {
+    const mine = await one<{ urgent: boolean; resolved_at: Date | null; safety_sign: SafetyAnswer | null }>(
       tx,
-      `select urgent from messages
+      `select urgent, resolved_at, safety_sign from messages
        where id = $1 and clinic_id = $2 and patient_id = $3 and caregiver_id is not distinct from $4::uuid for update`,
       [messageId, session.clinicId, session.patientId, session.caregiver?.id ?? null],
     );
     if (!mine) throw notFound('This question');
     if (!intent) {
       await tx.query('update messages set safety_sign = $2 where id = $1 and (not urgent or intent = \'symptom_or_diagnosis\')', [messageId, sign]);
-      return;
+      return false;
     }
     // Opened again if staff had already closed it: this is new, and it cannot wait.
     await tx.query(
@@ -276,10 +285,15 @@ export async function answerSafetyCheck(
       [messageId, sign, intent],
     );
     await audit(tx, session, 'question.urgent', { patientId: session.patientId }, { intent, sign });
+    // Sending the same sign again, for example after a lost connection, does not ring twice.
+    if (mine.urgent && !mine.resolved_at && mine.safety_sign === sign) return false;
+    await recordAlert(tx, session, messageId, closed);
+    return true;
   });
   if (!intent) return null;
+  if (isNew) sendAlert(services, session, messageId, closed);
   const answer = answerFor(intent, '', { lang, phone: session.clinicPhone, tasks: [], reports: [], currentTaskId: undefined, abstained: false });
-  return { messageId, intent, confidence: 1, answerLang: lang, engine: 'rules', ...answer };
+  return { messageId, intent, confidence: 1, answerLang: lang, engine: 'rules', ...answer, ...(closed ? { clinicClosed: true } : {}) };
 }
 
 /** Keeps the words only when a person at the clinic has to answer them. */

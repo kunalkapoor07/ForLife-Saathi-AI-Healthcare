@@ -6,6 +6,15 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 60
+    },
+    "api/alert-check.mjs": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "alert-check"
+        }
+      ]
     }
   },
   "rewrites": [
