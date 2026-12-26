@@ -63,7 +63,7 @@ const BRING_PAPERS: Localized = {
   kn: 'ನಿಮ್ಮ ಚೀಟಿ, ಹಳೆಯ ವರದಿಗಳು ಮತ್ತು ಈಗ ತೆಗೆದುಕೊಳ್ಳುವ ಔಷಧಿಗಳನ್ನು ತನ್ನಿ.',
 };
 
-const BRING_SOMEONE: Localized = {
+export const BRING_SOMEONE: Localized = {
   en: 'Bring someone with you if you can.',
   hi: 'हो सके तो किसी को साथ लाएँ।',
   kn: 'ಸಾಧ್ಯವಾದರೆ ಯಾರನ್ನಾದರೂ ಜೊತೆಗೆ ಕರೆತನ್ನಿ.',

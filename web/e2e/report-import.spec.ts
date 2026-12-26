@@ -111,7 +111,10 @@ test('clinic imports an image and two PDF variants locally before doctor release
   expect(await reportCount()).toBe(before);
 
   await page.getByRole('button', { name: 'Read values and draft' }).click();
-  await expect(page.getByRole('row', { name: /HbA1c/ })).toContainText('7.2');
+  await expect(page.getByRole('list', { name: 'Values read from the report' }).getByRole('listitem').filter({ hasText: 'HbA1c' })).toContainText('7.2');
+  // The patient's own language is open. The other two are drafted, so they stay folded.
+  await expect(page.getByLabel(/patient’s language/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'ಕನ್ನಡ', exact: true })).toBeHidden();
   expect(await reportCount()).toBe(before);
   const release = page.getByRole('button', { name: 'Release to patient' });
   await expect(release).toBeDisabled();
@@ -131,7 +134,7 @@ test('staff correct a misread report in the same draft, then discard it', async 
   const text = page.getByRole('textbox', { name: 'Text of the report' });
   await text.fill(labLine.replace('A1c', 'Alc'));
   await page.getByRole('button', { name: 'Read values and draft' }).click();
-  await expect(page.getByRole('row', { name: /HbA1c/ })).toContainText('7.2');
+  await expect(page.getByRole('list', { name: 'Values read from the report' }).getByRole('listitem').filter({ hasText: 'HbA1c' })).toContainText('7.2');
   await expect(page.getByText('At least one value looks unusual.')).toBeVisible();
   await page.getByRole('button', { name: 'Edit report text' }).click();
   await text.fill(UNREADABLE);
@@ -144,7 +147,7 @@ test('staff correct a misread report in the same draft, then discard it', async 
   await expectNoAxeViolations(page);
   await text.fill(labLine);
   await page.getByRole('button', { name: 'Read values and draft' }).click();
-  await expect(page.getByRole('row', { name: /HbA1c/ })).toContainText('7.2');
+  await expect(page.getByRole('list', { name: 'Values read from the report' }).getByRole('listitem').filter({ hasText: 'HbA1c' })).toContainText('7.2');
 
   await page.getByRole('button', { name: 'Discard draft' }).click();
   await expect(page.getByText('You cannot undo it.')).toBeVisible();

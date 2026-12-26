@@ -4,7 +4,7 @@ import { answerFor } from '../ai/answers.ts';
 import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
 import { pickIntent } from '../ai/llm/tasks.ts';
 import { askLlm, demoLlm, freeTextLlm } from '../ai/llm/client.ts';
-import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence } from '../ai/knowledge.ts';
+import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence, TOPIC_TASKS } from '../ai/knowledge.ts';
 import { checkRedFlags } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
 import type { HomeSession, Services } from '../context.ts';
@@ -12,7 +12,7 @@ import { one, withTx } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { assertRoom, isFull } from '../rateLimit.ts';
 import { hasVoiceConsent, homeTasks, releasedReports } from './home.ts';
-import { caregiverCallCopy, explainReport, explicitTaskFollowup, recentTask, recordIntent, recordRequest, upcomingAppointment } from './askRecords.ts';
+import { caregiverCallCopy, clinicInfo, clinicQuestion, companionAnswer, explainReport, explicitTaskFollowup, recentTask, recordIntent, recordRequest, upcomingAppointment } from './askRecords.ts';
 
 
 // General education is not diagnosis. The model selects a reviewed-by-source
@@ -131,7 +131,7 @@ export async function ask(
   const contextualTopic = isEducationFollowup(input.text) ? input.previousTopic : undefined;
   const browseTopic = educationBrowseTopic(input.text);
   const retrieved = retrieveEvidence(input.text);
-  const retrievedEducation = retrieved?.topics[0] ?? browseTopic ?? contextualTopic;
+  let retrievedEducation = retrieved?.topics[0] ?? browseTopic ?? contextualTopic;
   const localTopic = localHealthTopic(input.text);
   // Keep local emergency and safety decisions independent of network availability.
   const secondPass = process.env.LLM_QA_SECOND_PASS === 'true';
@@ -140,10 +140,11 @@ export async function ask(
   const urgent = intent === 'red_flag' || intent === 'self_harm';
   const allowRetrieval = !flags.urgent && !urgent && intent !== 'medicine_question' && intent !== 'feel_fine_question';
   const record = allowRetrieval ? recordRequest(input.text) : null;
+  const practical = allowRetrieval && !record ? clinicQuestion(input.text) : null;
   const taskFollowup = allowRetrieval && input.previousMessageId ? explicitTaskFollowup(input.text) : null;
   // Typed questions stay local unless LLM_FREE_TEXT is on, and then only in disposable
   // demos, because masking is not de-identification.
-  const provider = !urgent && !retrievedEducation && !localTopic && !record && !taskFollowup &&
+  const provider = !urgent && !retrievedEducation && !localTopic && !record && !practical && !taskFollowup &&
     (eligible || (secondPass && intent === 'symptom_or_diagnosis'))
     ? await freeTextLlm(services, session.clinicId).catch(() => null) : null;
   if (provider && eligible) {
@@ -158,12 +159,15 @@ export async function ask(
     }
   }
 
-  const needsPlan = record === 'appointment' || (!record && !retrievedEducation && !localTopic && (taskFollowup || PLAN_INTENTS.has(intent)));
+  // "What is a thyroid test?" from someone who has that test to do is about their own task.
+  const ownTask = retrieved?.topics.length === 1 && !retrieved.detail && TASK_INTENTS.has(intent) ? TOPIC_TASKS[retrieved.topics[0]] : undefined;
+  const needsPlan = record === 'appointment' || practical === 'companion' || !!ownTask || (!record && !retrievedEducation && !localTopic && (taskFollowup || PLAN_INTENTS.has(intent)));
   const [tasks, reports, previousTaskId] = await Promise.all([
     needsPlan ? homeTasks(pool, session, input.lang) : [],
     session.role === 'patient' && (record === 'report' || intent === 'report_status') ? releasedReports(pool, session, input.lang) : [],
     taskFollowup && input.previousMessageId ? recentTask(pool, session, input.previousMessageId) : undefined,
   ]);
+  if (ownTask && tasks.some((task) => task.templateKey === ownTask)) retrievedEducation = undefined;
   if (taskFollowup && previousTaskId && tasks.some((task) => task.id === previousTaskId)) {
     intent = taskFollowup;
     confidence = 1;
@@ -183,9 +187,14 @@ export async function ask(
     intent = recordIntent(record ?? 'report');
     confidence = 1;
   }
+  if (practical) {
+    ({ evidence, intent, ...answer } = practical === 'companion'
+      ? companionAnswer(input.lang, tasks, session.clinicPhone) : await clinicInfo(pool, session, input.lang, practical));
+    confidence = 1;
+  }
   // Exact source-grounded topics may answer without external AI or clinic handoff.
   // Never override emergency or medication routing. New topics are educational-only.
-  if (!record && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
+  if (!record && !practical && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
       (retrievedEducation || localTopic || (secondPass && provider && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope')))) {
     const modelTopic = secondPass && provider ? await healthTopic(services, maskQuestion(input.text)) : null;
     const modelOrdinary = modelTopic && (modelTopic.topic === 'fever' || modelTopic.topic === 'cold_cough' || modelTopic.topic === 'dehydration') ? modelTopic : null;

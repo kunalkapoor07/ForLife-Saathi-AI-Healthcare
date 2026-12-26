@@ -73,6 +73,13 @@ const RULES: Rule[] = [
   { category: 'stroke', all: [w('stroke|paralysis|paralytic\\s+attack|lakwa|laqwa|falij|लकवा|लकवे|ಪಾರ್ಶ್ವವಾಯು|ಲಕ್ವ|ಸ್ಟ್ರೋಕ್')] },
   { category: 'stroke', firm: true, all: [w('sudden(?:ly)?|achaa?nak|अचानक|ಇದ್ದಕ್ಕಿದ್ದಂತೆ|ಇದ್ದಕ್ಕಿದ್ದ\\s+ಹಾಗೆ'), s('can\\s*not\\s+see|cannot\\s+see|cant\\s+see|vision|blind\\w*|dikh\\w*\\s+(?:nahi|band)|दिख[\\p{L}\\p{M}]*\\s+(?:नहीं|बंद)|नजर|ಕಣ್ಣು\\s*ಕಾಣ|ಕಾಣಿಸುತ್ತಿಲ್ಲ|ಕಾಣ್ತಿಲ್ಲ|worst\\s+head|severe\\s+head|thunderclap')] },
 
+  // Kannada in Latin letters
+  { category: 'chest_pain', firm: true, all: [w('(?:ede|yede|edhe|yedhe|hrudaya)(?:yalli|nalli|ya)?'), s('no+vu|no+va|bigi\\w*|bhaa?ra|uri(?![a-z])')] },
+  { category: 'breathlessness', firm: true, all: [s('usiru?'), s('kashta|kasta|th?ondh?are|aa?gta?\\s*illa|aa?gtilla|bartilla|baruttilla|kattu|gattu')] },
+  { category: 'fainting', firm: true, all: [w('praj?g?ne'), s('tappi\\w*|hogi\\w*|illa')] },
+  { category: 'stroke', firm: true, all: [w('maa?tu|maa?thu|mathu|matu'), s('bartilla|baruttilla|barthilla')] },
+  { category: 'suicidal', firm: true, all: [w('saa?ya(?:beku|beku\\s+anis\\w*|ona)|aa?tmahath?ye\\w*')] },
+
   // Fainting, fits
   { category: 'fainting', firm: true, all: [w('faint(?:ed|ing|s)?|passed\\s+out|passing\\s+out|black(?:ed)?\\s*out|unconscious\\w*|uncons\\w*|collapsed?|not\\s+(?:waking|responding|opening\\s+eyes)|wo?n\\s?t\\s+wake|will\\s+not\\s+wake|not\\s+wake\\s+up|unresponsive|lost\\s+consciousness|(?:having\\s+(?:a\\s+)?)?(?:fits|seizures?|convulsion\\w*)')] },
   { category: 'fainting', firm: true, all: [s('beho+s\\w*|aa?nkh\\w*\\s+(?:\\w+\\s+)?palat|(?:badan|sharir|body)\\s+akad|आंख[\\p{M}]*\\s+पलट|शरीर\\s+अकड|ಎದ್ದೇಳ್ತಿಲ್ಲ|ಎದ್ದೇಳುತ್ತಿಲ್ಲ|ಏಳ್ತಿಲ್ಲ|ಏಳುತ್ತಿಲ್ಲ|ಕಣ್ಣು\\s*ಬಿಡ್ತಿಲ್ಲ|ಕತ್ತಲೆ\\s+ಬಂದು|ಮೈ\\s*ಸೆಟೆ|be\\s+hos\\w*|gash\\s+kh?a|hosh\\s+(?:nahi|me\\s+nahi|mein\\s+nahi|kho)|chakk?ar\\s+(?:kha\\s*kar|khake|kha\\s+ke|aa?kar|aake)\\s+gir\\w*|daur[ea]\\s+pad|mirgi|aankh\\w*\\s+nahi\\s+khol|uth\\s+nahi\\s+rah|बेहोश|होश\\s+(?:नहीं|में\\s+नहीं|खो)|गश\\s+खा|चक्कर\\s+(?:खाकर|आकर|खा\\s+कर)\\s+गिर|दौरा\\s+पड|दौरे\\s+पड|मिर्गी|आंखें?\\s+नहीं\\s+खोल|ಪ್ರಜ್ಞೆ|ಮೂರ್ಛೆ|ಮೂರ್ಚೆ|ತಲೆ\\s*(?:ಸುತ್ತಿ|ತಿರುಗಿ)\\s*(?:ಕೆಳಗೆ\\s*)?ಬಿ|ಫಿಟ್ಸ್|ಎಚ್ಚರ\\s*(?:ಇಲ್ಲ|ಆಗುತ್ತಿಲ್ಲ|ತಪ್ಪ)|ಕಣ್ಣು\\s*(?:ಬಿಡುತ್ತಿಲ್ಲ|ತೆರೆಯುತ್ತಿಲ್ಲ)')] },
