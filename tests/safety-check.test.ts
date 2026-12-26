@@ -30,6 +30,45 @@ describe('Second emergency check', () => {
     }
   });
 
+  it('is offered when a medicine was taken, and not for a plain question about one', async () => {
+    const { token } = await open();
+    expect((await ask(token, 'I took my tablet and now I am worried')).body).toMatchObject({ intent: 'medicine_question', safetyCheck: true });
+    expect((await ask(token, 'Can I take my tablet with milk?')).body.safetyCheck).toBeUndefined();
+  });
+
+  it('takes a wrong dose or a dangerous reading as a sign', async () => {
+    const { token, item } = await open();
+    for (const [sign, words] of [['wrong_dose', 'wrong medicine'], ['reading', 'oxygen reading']] as const) {
+      const { messageId } = (await ask(token)).body;
+      expect((await check(token, messageId, sign)).body.result).toMatchObject({ urgent: true, intent: 'red_flag' });
+      expect((await item(messageId))!.reasonText).toContain(words);
+    }
+  });
+
+  it('answers a wrong dose with 112, even with questions switched off', async () => {
+    const { box, token, item } = await open();
+    await call(box.doctor, 'PATCH', '/api/clinic/features', { patient_qa: false });
+    const { body } = await ask(token, 'I took ten tablets by mistake');
+    expect(body).toMatchObject({ intent: 'red_flag', urgent: true });
+    expect(body.answer).toContain('112');
+    expect(await item(body.messageId)).toMatchObject({ priority: 1 });
+  });
+
+  it('puts a very high blood pressure on top for staff, and asks the patient about signs', async () => {
+    const { box, token, item } = await open();
+    await call(box.doctor, 'PATCH', '/api/clinic/features', { patient_qa: false });
+    const { body } = await ask(token, 'BP 210/120');
+    expect(body).toMatchObject({ urgent: false, handoff: true, safetyCheck: true });
+    expect(body.answer).toContain('measure again');
+    expect(await item(body.messageId)).toMatchObject({ priority: 1, nextAction: 'call_now', reasonText: expect.stringContaining('very high blood pressure') });
+    await check(token, body.messageId, 'none');
+    expect(await item(body.messageId)).toMatchObject({ priority: 1, reasonText: expect.stringContaining('none of the emergency signs') });
+    await check(token, body.messageId, 'chest_pain');
+    expect((await item(body.messageId))!.reasonText).toContain('chest pain');
+    // With a symptom it is an emergency at once.
+    expect((await ask(token, 'BP 210/120 and my head hurts')).body).toMatchObject({ intent: 'red_flag', urgent: true });
+  });
+
   it('makes the message urgent and puts it on top of the worklist', async () => {
     const { token, item } = await open();
     const { messageId } = (await ask(token)).body;
