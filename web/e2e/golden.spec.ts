@@ -45,6 +45,9 @@ test('one task goes from the doctor’s note to confirmed', async ({ page, brows
   // Coordinator: the request is on the list with its reason, and gets arranged.
   await page.goto('/clinic');
   await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
+  // Long groups show three items at first. Staff who want one patient search for them.
+  const findPatient = () => page.getByLabel('Search follow-ups').fill(patient.name);
+  await findPatient();
   const row = page.getByTestId('work-row').filter({ hasText: patient.name }).filter({ hasText: title.en });
   await expect(row).toContainText('Needs help to travel.');
   await row.getByRole('button', { name: 'Call and arrange' }).click();
@@ -63,6 +66,7 @@ test('one task goes from the doctor’s note to confirmed', async ({ page, brows
 
   // Clinic: only now can it be confirmed, and only confirming finishes it.
   await page.reload();
+  await findPatient();
   await expect(row).toContainText('The patient says this is done');
   await row.getByRole('button', { name: 'Confirm it was done' }).click();
   await page.getByRole('button', { name: 'Confirm done' }).click();

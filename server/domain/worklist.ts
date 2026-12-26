@@ -166,6 +166,8 @@ export function judgeCallback(reason: CallbackReason): Judgement {
       return { priority: 3, reason: 'reminder_unanswered', nextAction: 'return_call', reasonText: 'Simulated reminder calls ended without an answer.' };
     case 'wrong_number':
       return { priority: 3, reason: 'reminder_unanswered', nextAction: 'return_call', reasonText: 'A simulated reminder call reached a wrong number. Check the phone number.' };
+    case 'change_visit':
+      return { priority: 3, reason: 'callback_requested', nextAction: 'return_call', reasonText: 'Asked to change a booked visit. Call to agree a new time.' };
     case 'requested':
       return { priority: 2, reason: 'callback_requested', nextAction: 'return_call', reasonText: 'The patient or their caregiver asked the clinic to call.' };
   }

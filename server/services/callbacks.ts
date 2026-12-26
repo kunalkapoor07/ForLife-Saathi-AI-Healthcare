@@ -11,7 +11,7 @@ export async function openCallback(db: Db, clinicId: string, patientId: string, 
   await db.query(
     `insert into callback_requests (clinic_id, patient_id, reason) values ($1, $2, $3)
      on conflict (patient_id) where resolved_at is null do update set reason = excluded.reason
-       where callback_requests.reason in ('no_answer', 'wrong_number') and excluded.reason in ('requested', 'needs_help')`,
+       where callback_requests.reason in ('no_answer', 'wrong_number') and excluded.reason in ('requested', 'change_visit', 'needs_help')`,
     [clinicId, patientId, reason],
   );
 }

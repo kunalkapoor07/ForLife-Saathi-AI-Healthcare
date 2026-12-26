@@ -36,7 +36,7 @@ it('books, reschedules, completes and isolates appointments for clinic and patie
  expect((await call(doctor,'PATCH',path,{day:body.day,slot:'14:15',purpose:'report_review'})).status).toBe(200);
  const own=await call(token,'GET',pops+'/appointments');
  expect(own.status).toBe(200);
- expect(own.body.appointments).toEqual([{id:booked.body.id,patientId:p.body.id,day:body.day,slot:'14:15',purpose:'report_review',status:'booked'}]);
+ expect(own.body.appointments).toEqual([{id:booked.body.id,patientId:p.body.id,day:body.day,slot:'14:15',minutes:30,purpose:'report_review',status:'booked',patientReply:null}]);
  expect((await call(doctor,'PATCH',path,{status:'completed'})).status).toBe(200);
  expect((await call(doctor,'PATCH',path,{status:'cancelled'})).status).toBe(409);
  const second=await call(doctor,'POST',ops+'/appointments',body);

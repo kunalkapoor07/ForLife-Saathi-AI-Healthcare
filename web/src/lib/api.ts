@@ -1,4 +1,5 @@
-import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus } from '../../../shared/types.ts';
+import type { ClinicSchedule } from '../../../shared/appointments.ts';
+import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus, VisitReply } from '../../../shared/types.ts';
 import type {
   ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
@@ -25,11 +26,13 @@ export function clinicApi(token: string) {
     appointments: () => c<{appointments:Appointment[]}>('GET','/clinic/operations/appointments'),
     doctors: () => c<{doctors:{id:string;name:string}[]}>('GET','/clinic/operations/doctors'),
     resolveCallback: (id:string) => c<{ok:true}>('POST','/clinic/operations/callbacks/'+enc(id)+'/resolve',{}),
+    schedule: () => c<ClinicSchedule>('GET','/clinic/operations/schedule'),
+    saveSchedule: (schedule:ClinicSchedule) => c<{ok:true}>('PUT','/clinic/operations/schedule',schedule),
     appointmentBlocks: () => c<{blocks:AppointmentBlock[]}>('GET','/clinic/operations/appointment-blocks'),
     blockAppointmentSlot: (day:string,slot:string) => c<{id:string}>('POST','/clinic/operations/appointment-blocks',{day,slot}),
     unblockAppointmentSlot: (id:string) => c<{ok:true}>('DELETE','/clinic/operations/appointment-blocks/'+enc(id)),
-    bookAppointment:(body:{patientId:string;day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null})=>c<{id:string}>('POST','/clinic/operations/appointments',body),
-    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null;revision?:number}|{status:Exclude<AppointmentStatus,'booked'>;revision?:number})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
+    bookAppointment:(body:{patientId:string;day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null;minutes?:number})=>c<{id:string}>('POST','/clinic/operations/appointments',body),
+    updateAppointment:(id:string,body:{day:string;slot:string;purpose:AppointmentPurpose;doctorId?:string|null;minutes?:number;revision?:number}|{status:Exclude<AppointmentStatus,'booked'>;revision?:number})=>c<{ok:true}>('PATCH','/clinic/operations/appointments/'+enc(id),body),
     patients: async () => {
       const r = await c<PatientSummary[] | { patients: PatientSummary[] }>('GET', '/clinic/patients');
       return Array.isArray(r) ? r : r.patients;
@@ -66,6 +69,7 @@ export function patientApi(token: string, onEnded?: () => void) {
   });
   return {
     appointments: () => c<{appointments:Appointment[]}>('GET','/operations/appointments'),
+    replyToVisit: (id: string, reply: VisitReply) => c<{ ok: true }>('POST', `/operations/appointments/${enc(id)}/reply`, { reply }),
     home: (lang?: Lang) => c<PatientHome>('GET', `/home${lang ? `?lang=${lang}` : ''}`),
     prefs: (p: { language?: Lang; textSize?: TextSize }) => c<{ language: Lang; textSize: TextSize }>('PATCH', '/prefs', p),
     move: (taskId: string, to: PatientMove, helpReason?: HelpReason, note?: string) =>

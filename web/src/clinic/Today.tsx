@@ -33,6 +33,8 @@ const NEXT: Record<NextAction, string> = {
   approve_plan: 'Check and approve plan',
   set_date: 'Set a date',
 };
+/** A group shows this many items until someone opens it. */
+const FOLD = 3;
 const DOCTOR_ONLY: NextAction[] = ['review', 'approve_plan', 'set_date'];
 type FollowUpFilter = 'all' | 'assistance' | 'callbacks' | Group;
 
@@ -65,6 +67,7 @@ export function Today() {
   const loaded = data !== null;
   useEffect(() => { linkedRow.current?.focus(); }, [linkedItem, loaded]);
   const act = useAction();
+  const [unfolded, setUnfolded] = useState<Group[]>([]);
 
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <p role="status">Loading today’s list…</p>;
 
@@ -167,6 +170,8 @@ export function Today() {
         {GROUPS.map((g) => {
           const rows = items.filter((i) => groupOf(i) === g.id);
           if (!rows.length) return null;
+          // Urgent work is never folded, and neither is a list someone searched or filtered.
+          const folded = g.id !== 'urgent' && !isFiltered && rows.length > FOLD && !unfolded.includes(g.id);
           return (
             <section key={g.id} aria-labelledby={`g-${g.id}`} className="clinic-queue-group" data-priority={g.id}>
               <div className="clinic-queue-group-heading">
@@ -174,7 +179,7 @@ export function Today() {
                 <p className="m-0 text-[0.95rem]">{g.hint}</p>
               </div>
               <ul className="m-0 list-none bg-white p-0">
-                {rows.map((i) => (
+                {(folded ? rows.slice(0, FOLD) : rows).map((i) => (
                   <li key={i.key} data-testid="work-row" {...(i.key === linkedItem ? { ref: linkedRow, tabIndex: -1 } : {})} className="clinic-work-row grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-4 md:grid-cols-[58px_minmax(0,1fr)_minmax(200px,31%)] md:px-4">
                     {i.type !== 'task' ? <span className={`grid h-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${g.id === 'urgent' ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={g.id === 'urgent' ? 'alert' : i.type === 'plan' ? 'list' : i.type === 'callback' ? 'phone' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={i.daysOverdue > 0 ? 'late' : 'plain'} />}
                     <div className="min-w-0">
@@ -208,6 +213,7 @@ export function Today() {
                   </li>
                 ))}
               </ul>
+              {folded && <button className="btn btn-plain min-h-12 w-full" onClick={() => setUnfolded([...unfolded, g.id])}>Show {rows.length - FOLD} more<span className="sr-only"> in {g.title}</span></button>}
             </section>
           );
         })}

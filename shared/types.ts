@@ -130,7 +130,7 @@ export type WorklistReason =
 
 export type WorklistType = 'task' | 'message' | 'plan' | 'callback';
 /** Why a callback is open. The last three come from a simulated reminder call. */
-export type CallbackReason = 'requested' | 'needs_help' | 'no_answer' | 'wrong_number';
+export type CallbackReason = 'requested' | 'change_visit' | 'needs_help' | 'no_answer' | 'wrong_number';
 export interface OpenCallback { id: string; reason: CallbackReason; reasonText: string; at: IsoTime }
 export type Priority = 1 | 2 | 3 | 4 | 5;
 
@@ -678,6 +678,7 @@ export interface Health {
 
 export type AppointmentPurpose = 'follow_up' | 'consultation' | 'report_review' | 'other';
 export type AppointmentStatus = 'booked' | 'completed' | 'cancelled' | 'no_show';
+export type VisitReply = 'coming' | 'change';
 export interface AppointmentBlock { id: string; day: IsoDate; slot: string }
 export interface Appointment {
   id: string;
@@ -685,8 +686,11 @@ export interface Appointment {
   patientName?: string;
   day: IsoDate;
   slot: string;
+  minutes: number;
   purpose: AppointmentPurpose;
   status: AppointmentStatus;
+  /** What the patient or a helper said about this booking. Moving the visit clears it. */
+  patientReply: VisitReply | null;
   doctorId?: string | null;
   doctorName?: string | null;
   /** Staff only. Goes up when the visit moves. Send it back with a change so a stale screen cannot overwrite a newer one. */
