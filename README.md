@@ -66,7 +66,7 @@ export TEST_DATABASE_URL=postgres://localhost/saathi_test
 npm test             # 114 tests on a real Postgres. The database is emptied first
 npm run eval         # scores the engine
 npm start &          # the browser tests need a running app
-E2E_URL=http://localhost:8787 npm run e2e    # 21 browser tests
+E2E_URL=http://localhost:8787 npm run e2e    # all browser tests; CI runs a short set
 ```
 
 The tests cover the task rules, roles, separation of clinics on every route with an id, consent and its withdrawal, limits, expiry, and a language model that fails or misbehaves.
