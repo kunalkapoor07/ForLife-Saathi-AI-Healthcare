@@ -16,6 +16,8 @@ export async function startDemo(page: Page): Promise<DemoStart> {
     demos.set(file, demo);
     // Off or on by default, these tests cover patient questions.
     await page.request.patch('/api/clinic/features', { data: { patient_qa: true }, headers: { Authorization: `Bearer ${demo.sessions.doctor}` } });
+    // Patients read other words while the clinic is closed. Without opening hours, the tests pass at any time of day.
+    await page.request.put('/api/clinic/operations/schedule', { data: { hours: null, closedDays: [] }, headers: { Authorization: `Bearer ${demo.sessions.doctor}` } });
   }
   await page.addInitScript((d) => {
     if (!localStorage.getItem('saathi.demo')) localStorage.setItem('saathi.demo', JSON.stringify({ ...d, role: 'doctor' }));
