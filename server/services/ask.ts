@@ -10,7 +10,7 @@ import { audit } from '../audit.ts';
 import type { HomeSession, Services } from '../context.ts';
 import { one, withTx } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
-import { assertRoom, isFull } from '../rateLimit.ts';
+import { assertRoom, makeRoomForUrgent } from '../rateLimit.ts';
 import { hasVoiceConsent, homeTasks, releasedReports } from './home.ts';
 import { caregiverCallCopy, clinicInfo, clinicQuestion, companionAnswer, explainReport, explicitTaskFollowup, recentTask, recordIntent, recordRequest, upcomingAppointment } from './askRecords.ts';
 
@@ -288,14 +288,9 @@ async function saveMessage(
   session: HomeSession,
   m: { text: string; lang: Lang; via: string; taskId: string | null; intent: Intent; confidence: number; engine: string; handoff: boolean; urgent: boolean },
 ): Promise<string> {
-  if (m.urgent) {
-    // An emergency always gets its answer and its place on the worklist.
-    if (await isFull(tx, 'messages', session.clinicId)) {
-      await one(tx, 'delete from messages where id = (select id from messages where clinic_id = $1 order by urgent, handoff, at limit 1)', [session.clinicId]);
-    }
-  } else {
-    await assertRoom(tx, 'messages', session.clinicId);
-  }
+  // An emergency always gets its answer and its place on the worklist.
+  if (m.urgent) await makeRoomForUrgent(tx, session.clinicId);
+  else await assertRoom(tx, 'messages', session, session.patientId);
   const row = await one<{ id: string }>(
     tx,
     `insert into messages (clinic_id, patient_id, caregiver_id, task_id, body, lang, via, intent, confidence, engine, handoff, urgent, at)
