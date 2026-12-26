@@ -441,6 +441,9 @@ export interface ClinicMessage {
   resolvedAt: IsoTime | null;
 }
 
+/** How long a family link works. The patient chooses, and can stop it sooner. */
+export const LINK_DAYS = [7, 30] as const;
+export type LinkDays = (typeof LINK_DAYS)[number];
 export type ConsentPurpose = 'caregiver_share' | 'voice';
 
 export interface ConsentRecord {
