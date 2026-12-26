@@ -23,6 +23,7 @@ import { AccountProfile } from './AccountProfile.tsx';
 import { PhoneVerification } from './PhoneVerification.tsx';
 import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
+import { VaccineList } from './Vaccines.tsx';
 import './clinic.css';
 
 const NAV:{to:string;label:string;icon:IconName}[] = [
@@ -34,7 +35,7 @@ const NAV:{to:string;label:string;icon:IconName}[] = [
   { to: '/clinic/settings', label: 'Settings', icon: 'settings' },
 ];
 /** Lists that change while staff watch them. Pages where people write are left alone. */
-const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders'];
+const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines'];
 const REFRESH_MS = 30_000;
 
 export function ClinicApp() {
@@ -105,6 +106,7 @@ function Shell() {
     if (parts[0] === 'reminders') return <Reminders />;
     if (parts[0] === 'numbers') return <Numbers />;
     if (parts[0] === 'patients' && !parts[1]) return <Patients />;
+    if (parts[0] === 'patients' && parts[1] === 'vaccines') return <VaccineList />;
     if (parts[0] === 'patients' && parts[1] && !parts[2]) return <PatientPage id={parts[1]} />;
     if (parts[0] === 'patients' && parts[1] && parts[2] === 'call') return <PhoneCall key={window.location.search} id={parts[1]} />;
     if (parts[0] === 'patients' && parts[1] && parts[2] === 'plan') return <NewPlan key={window.location.search} id={parts[1]} />;

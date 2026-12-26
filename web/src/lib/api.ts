@@ -3,7 +3,7 @@ import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStat
 import type {
   ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
-  ReportDraft, ImportWarning, ReportKind, SafetyAnswer, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, Worklist,
+  ReportDraft, ImportWarning, PatientVaccines, ReportKind, SafetyAnswer, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, VaccineKey, VaccineListRow, VaccineReason, Worklist,
 } from '../../../shared/types.ts';
 import { ApiFailure, call } from './http.ts';
 
@@ -38,6 +38,12 @@ export function clinicApi(token: string) {
       return Array.isArray(r) ? r : r.patients;
     },
     patient: (id: string) => c<PatientDetail>('GET', `/clinic/patients/${enc(id)}`),
+    vaccines: () => c<{ patients: VaccineListRow[] }>('GET', '/clinic/vaccines'),
+    patientVaccines: (id: string) => c<PatientVaccines>('GET', `/clinic/patients/${enc(id)}/vaccines`),
+    planVaccine: (id: string, vaccine: VaccineKey) => c<{ planId: string }>('POST', `/clinic/patients/${enc(id)}/vaccines/plan`, { vaccine }),
+    decideVaccine: (id: string, body: { vaccine: VaccineKey; reason: VaccineReason; givenOn?: string; note?: string }) =>
+      c<{ ok: true }>('POST', `/clinic/patients/${enc(id)}/vaccines/decide`, body),
+    undoVaccine: (decisionId: string) => c<{ ok: true }>('POST', `/clinic/vaccine-decisions/${enc(decisionId)}/undo`, {}),
     draft: (id: string, noteText: string) => c<DraftResult>('POST', `/clinic/patients/${enc(id)}/plan/draft`, { noteText }),
     manualPlan: (id: string, noteText: string) => c<DraftResult>('POST', `/clinic/patients/${enc(id)}/plans`, noteText ? { noteText } : {}),
     addTask: (planId: string, input: ManualTaskInput) => c<Suggestion>('POST', `/clinic/plans/${enc(planId)}/tasks`, input),

@@ -492,6 +492,62 @@ export interface PatientDetail {
   audit: AuditEntry[];
 }
 
+export type VaccineKey = Extract<TemplateKey, 'flu_vaccine' | 'pneumococcal_vaccine' | 'shingles_vaccine'>;
+
+/** One dose this clinic knows about. */
+export interface VaccineDose {
+  on: IsoDate;
+  /** 'task': confirmed on the patient's plan. 'recorded': the doctor wrote down an earlier dose. */
+  from: 'task' | 'recorded';
+}
+
+/** A vaccine the doctor may want to discuss. The patient never sees this. */
+export interface VaccineItem {
+  vaccine: VaccineKey;
+  title: string;
+  dose: number;
+  status: 'due' | 'coming_up';
+  /** Null when no earlier dose is recorded, so there is no date to count from. */
+  dueOn: IsoDate | null;
+  reason: string;
+  last: VaccineDose | null;
+  source: { name: string; url: string };
+}
+
+export const VACCINE_REASONS = ['already_given', 'complete', 'not_suitable', 'patient_declined', 'later'] as const;
+/** Why the doctor took a vaccine off the list. 'already_given' records a dose with its date. */
+export type VaccineReason = (typeof VACCINE_REASONS)[number];
+
+export interface VaccineDecision {
+  id: string;
+  vaccine: VaccineKey;
+  title: string;
+  reason: VaccineReason;
+  /** The dose date, for 'already_given'. */
+  givenOn: IsoDate | null;
+  /** The vaccine comes back on the list on this day. Null: not until the doctor puts it back. */
+  until: IsoDate | null;
+  note: string | null;
+  by: string;
+  at: IsoTime;
+}
+
+export interface PatientVaccines {
+  items: VaccineItem[];
+  /** Already on a draft or an open plan, so not on the list. */
+  onPlan: Array<{ vaccine: VaccineKey; title: string; planId: string; draft: boolean }>;
+  decisions: VaccineDecision[];
+}
+
+export interface VaccineListRow {
+  patientId: string;
+  patientName: string;
+  age: number;
+  /** The next booked visit, today or later. */
+  nextVisitOn: IsoDate | null;
+  items: VaccineItem[];
+}
+
 export interface Ratio {
   num: number;
   den: number;
