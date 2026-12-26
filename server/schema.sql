@@ -600,9 +600,13 @@ create table if not exists clinic_closed_days (
 -- What the patient tapped when asked "Is any of this happening right now?". Null: not asked, or not answered.
 alter table messages add column if not exists safety_sign text;
 do $$ begin
-  if not exists (select 1 from pg_constraint where conrelid='messages'::regclass and conname='message_safety_sign') then
-    alter table messages add constraint message_safety_sign
-      check (safety_sign in ('chest_pain','breathing','stroke','bleeding','fainted','self_harm','none'));
+  -- The first version of this list had no wrong dose and no reading. The new list only allows more.
+  if exists (select 1 from pg_constraint where conrelid='messages'::regclass and conname='message_safety_sign') then
+    alter table messages drop constraint message_safety_sign;
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='messages'::regclass and conname='message_safety_sign_2') then
+    alter table messages add constraint message_safety_sign_2
+      check (safety_sign in ('chest_pain','breathing','stroke','bleeding','fainted','wrong_dose','reading','self_harm','none'));
   end if;
 end $$;
 

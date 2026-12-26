@@ -33,11 +33,13 @@ This feature is off by default. A doctor reads, edits and releases each text.
 
 In this order:
 
-1. Emergency signs, by rules in English, Hindi, Hinglish and Kannada. The answer is fixed: 112 first, then 108. For self-harm: 14416 (Tele MANAS) or 112.
+1. Emergency signs, by rules in English, Hindi, Hinglish and Kannada. The answer is fixed: 112 first, then 108. For self-harm: 14416 (Tele MANAS) or 112. Two rules here do not depend on describing a symptom:
+   - A wrong dose: someone took too much, twice, the wrong medicine or another person's medicine. A question about a dose not yet taken goes to the clinic as before.
+   - A dangerous reading (`server/ai/readings.ts`): sugar under 70 or over 400 mg/dL, oxygen at 92% or lower, or blood pressure of 180/120 or more together with feeling unwell. High pressure alone is told to rest five minutes and measure again, and the clinic gets it as urgent. The limits and their sources are in that file. No clinician has approved them yet.
 2. Medicine and symptom words. These always go to the clinic.
 3. A classifier picks one of 20 intents: multinomial logistic regression on words, shared concepts and character pieces. About 210 KB, trained on 1,235 sentences we wrote with an AI assistant. `npm run train` rebuilds the same file every time.
 4. Not sure: the clinic gets the question, and the answer includes the 112 line.
-5. After a symptom question or "not sure", the screen asks "Is any of this happening right now?" with six signs and "none of these". A sign gives the same reply and urgent item as rule 1. No AI takes part, and the emergency screen opens before the network answers. In the second blind set, 15 of the 17 missed emergencies reach this question. So do 16 of 80 calm messages.
+5. After a symptom question, "not sure", or a medicine question that says a dose was taken, the screen asks "Is any of this happening right now?" with eight signs and "none of these". A sign gives the same reply and urgent item as rule 1. No AI takes part, and the emergency screen opens before the network answers. In the second blind set, 15 of the 17 missed emergencies reach this question. So do 16 of 80 calm messages.
 
 Asking never changes a task. The answer may offer a button, and the person has to press it.
 
