@@ -21,8 +21,8 @@ test('shares a booked visit with a caregiver and shows it in the mobile timeline
   const { caregiver } = await consent.json();
   await rememberLang(page, caregiver.token, 'en');
   await page.goto(caregiver.link);
-  await page.getByRole('button', { name: 'My care timeline', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'My care timeline' })).toBeVisible();
+  await page.getByRole('button', { name: /’s care timeline$/ }).click();
+  await expect(page.getByRole('heading', { name: /’s care timeline$/ })).toBeVisible();
   await page.getByRole('button', { name: /Clinic appointment/ }).click();
   await expect(page.getByText('Follow-up · Booked')).toBeVisible();
   await expectNoOverflow(page);
@@ -39,4 +39,14 @@ test('shares a booked visit with a caregiver and shows it in the mobile timeline
   await page.getByRole('button', { name: 'Export aggregate CSV' }).click();
   expect((await download).suggestedFilename()).toContain('metrics.csv');
   await expectNoOverflow(page);
+
+  // The patient picks how long a new link works. The old one stops at once.
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p#t=${patient.patientToken}`);
+  await page.getByRole('button', { name: 'Share with family' }).click();
+  await page.getByRole('radio', { name: '30 days' }).check();
+  await page.getByRole('button', { name: 'Make a new link' }).click();
+  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(page.getByText(/^http.+#t=/)).not.toHaveText(new RegExp(caregiver.token));
+  expect((await page.request.get('/api/p/home', { headers: { Authorization: `Bearer ${caregiver.token}` } })).status()).toBe(401);
 });
