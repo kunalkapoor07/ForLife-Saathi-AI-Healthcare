@@ -661,3 +661,33 @@ end $$;
 -- When a clinic started. Unknown for clinics made before this column existed.
 alter table clinics add column if not exists created_at timestamptz;
 alter table clinics alter column created_at set default now();
+
+-- Alerts for urgent messages. The push service only learns that something happened.
+create table if not exists push_keys (
+  only_one    boolean primary key default true check (only_one),
+  public_key  text not null,
+  private_jwk jsonb not null
+);
+create table if not exists alert_devices (
+  staff_id  uuid not null,
+  clinic_id uuid not null,
+  endpoint  text not null check (length(endpoint) <= 1000),
+  added_at  timestamptz not null default clock_timestamp(),
+  primary key (staff_id, endpoint),
+  foreign key (staff_id, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists alert_devices_clinic_idx on alert_devices (clinic_id);
+create table if not exists urgent_alerts (
+  message_id  uuid primary key references messages (id) on delete cascade,
+  clinic_id   uuid not null references clinics (id) on delete cascade,
+  after_hours boolean not null,
+  -- Real time, not the demo clock: a phone rings in real time.
+  raised_at   timestamptz not null default now(),
+  second_at   timestamptz,
+  opened_at   timestamptz,
+  opened_by   uuid references staff (id) on delete set null
+);
+create index if not exists urgent_alerts_open_idx on urgent_alerts (clinic_id) where opened_at is null;
+alter table clinics add column if not exists alert_after_hours_id uuid references staff (id) on delete set null;
+alter table clinics add column if not exists alert_second_id uuid references staff (id) on delete set null;
+alter table clinics add column if not exists alert_wait_minutes integer not null default 10 check (alert_wait_minutes between 5 and 60);

@@ -1,11 +1,22 @@
 import type pg from 'pg';
 import type { Config } from './config.ts';
+import type { SendPush } from './push.ts';
 import type { Features, IsoDate, Lang, Role, StaffRole, TextSize } from '../shared/types.ts';
+
+/** How alerts leave the server. Tests put their own here. */
+export interface AlertHost {
+  push: SendPush;
+  /** Work that goes on after the reply is sent. */
+  background(work: Promise<void>): void;
+  checkLater(messageId: string, seconds: number): Promise<void>;
+}
 
 /** Things every request shares. */
 export interface Services {
   pool: pg.Pool;
   config: Config;
+  /** Without it, urgent messages are only on the list. */
+  alerts?: AlertHost;
 }
 
 interface BaseSession {
