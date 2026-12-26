@@ -29,7 +29,7 @@ const NAV:{to:string;label:string;icon:IconName}[] = [
   { to: '/clinic', label: 'Overview', icon: 'overview' },
   { to: '/clinic/patients', label: 'Patients', icon: 'people' },
   { to: '/clinic/appointments', label: 'Appointments', icon: 'calendar' },
-  { to: '/clinic/reminders', label: 'Calls & Messages', icon: 'phone' },
+  { to: '/clinic/reminders', label: 'Reminders', icon: 'bell' },
   { to: '/clinic/numbers', label: 'Analytics', icon: 'file' },
   { to: '/clinic/settings', label: 'Settings', icon: 'settings' },
 ];

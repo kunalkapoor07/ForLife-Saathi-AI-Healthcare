@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { slotProblem } from '../shared/appointments.ts';
+import { hoursProblem, slotProblem } from '../shared/appointments.ts';
 import type { Worklist, WorklistItem } from '../shared/types.ts';
 import { addDays } from '../server/domain/dates.ts';
 import { judgeCallback } from '../server/domain/worklist.ts';
@@ -15,17 +15,40 @@ const withCallback = (items: WorklistItem[]) => items.filter((i) => i.callback);
 const CALLS = ['call_now', 'call', 'try_other_time', 'arrange', 'answer'];
 
 describe('booking rule', () => {
-  const free = { blocked: false, booked: [], doctors: 2 };
+  const at = { slot: '10:00', minutes: 30 };
+  const free = { blocked: [] as string[], booked: [], doctors: 2 };
   it.each([
     ['free', { patientId: 'p', doctorId: 'a' }, free, null],
-    ['blocked', { patientId: 'p', doctorId: 'a' }, { ...free, blocked: true }, 'blocked'],
+    ['blocked', { patientId: 'p', doctorId: 'a' }, { ...free, blocked: ['10:15'] }, 'blocked'],
     ['same patient', { patientId: 'p', doctorId: 'a' }, { ...free, booked: [{ patientId: 'p', doctorId: 'b' }] }, 'patient_busy'],
     ['same doctor', { patientId: 'p', doctorId: 'a' }, { ...free, booked: [{ patientId: 'q', doctorId: 'a' }] }, 'doctor_busy'],
     ['other doctor free', { patientId: 'p', doctorId: 'a' }, { ...free, booked: [{ patientId: 'q', doctorId: 'b' }] }, null],
     ['second unassigned', { patientId: 'p', doctorId: null }, { ...free, booked: [{ patientId: 'q', doctorId: null }] }, 'unassigned_busy'],
     ['no doctor left for an unassigned visit', { patientId: 'p', doctorId: null }, { ...free, doctors: 1, booked: [{ patientId: 'q', doctorId: 'a' }] }, 'clinic_full'],
     ['a clinic without doctors holds one', { patientId: 'p', doctorId: null }, { ...free, doctors: 0 }, null],
-  ])('%s', (_name, wanted, slot, expected) => expect(slotProblem(wanted, slot)).toBe(expected));
+  ])('%s', (_name, wanted, day, expected) => expect(slotProblem({ ...wanted, ...at }, { ...day, booked: day.booked.map((b) => ({ ...b, ...at })) })).toBe(expected));
+
+  it('counts how long each visit takes', () => {
+    const visit = (slot: string, minutes: number, patientId = 'q', doctorId = 'a') => ({ slot, minutes, patientId, doctorId });
+    const wanted = visit('10:00', 30, 'p');
+    const with_ = (...booked: ReturnType<typeof visit>[]) => slotProblem(wanted, { blocked: [], doctors: 2, booked });
+    expect(with_(visit('09:30', 30), visit('10:30', 30))).toBeNull();
+    expect(with_(visit('09:30', 45))).toBe('doctor_busy');
+    expect(with_(visit('10:20', 10))).toBe('doctor_busy');
+    // One other doctor can see both of these in turn, so a doctor is still free.
+    expect(with_(visit('09:45', 30, 'q', 'b'), visit('10:15', 30, 'r', 'b'))).toBeNull();
+    expect(slotProblem(wanted, { blocked: ['10:30', '09:45'], doctors: 2, booked: [] })).toBeNull();
+  });
+
+  it('warns outside clinic hours and on closed days', () => {
+    const schedule = { hours: { days: [1, 2, 3, 4, 5, 6], opens: '09:00', closes: '18:00' }, closedDays: ['2027-01-26'] };
+    const on = (day: string, slot: string) => hoursProblem(schedule, { day, slot, minutes: 30 });
+    expect(on('2027-01-25', '17:30')).toBeNull();
+    expect(on('2027-01-25', '17:45')).toBe('outside_hours');
+    expect(on('2027-01-24', '10:00')).toBe('closed_weekday');
+    expect(on('2027-01-26', '10:00')).toBe('closed_date');
+    expect(hoursProblem({ hours: null, closedDays: [] }, { day: '2027-01-24', slot: '03:00', minutes: 30 })).toBeNull();
+  });
 });
 
 describe('appointments', () => {
