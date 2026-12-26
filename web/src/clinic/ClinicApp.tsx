@@ -3,11 +3,12 @@ import type { StaffRole } from '../../../shared/types.ts';
 import { call } from '../lib/http.ts';
 import { clinicApi } from '../lib/api.ts';
 import { longDate } from '../lib/dates.ts';
-import { go, Link, usePath } from '../lib/router.tsx';
+import { go, Link, usePath, useSearch } from '../lib/router.tsx';
 import { endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
 import { ADMIN_KEY } from '../lib/account.ts';
+import { AlertBar, AlertsCard } from './Alerts.tsx';
 import { Appointments } from './Appointments.tsx';
 import { Notifications } from './Notifications.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -68,6 +69,7 @@ function Shell() {
   const [menu,setMenu]=useState(false);
   const [message, setMessage] = useState('');
   const me = useLoad(() => api.me(), [api, tick]);
+  const alerts = useLoad(() => api.alerts(), [api, tick]);
   const clock = useAction();
   const path = usePath();
   const say = useCallback((m: string) => setMessage(m), []);
@@ -90,6 +92,22 @@ function Shell() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [path]);
 
+  // Urgent messages are watched on every page, also where nothing else refreshes.
+  const reloadAlerts = alerts.reload;
+  useEffect(() => {
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void reloadAlerts(); }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [reloadAlerts]);
+  const openAlert = useCallback((messageId: string) => { void api.openAlert(messageId).then(reloadAlerts, () => undefined); }, [api, reloadAlerts]);
+  const linkedMessage = /^message:(.+)$/.exec(new URLSearchParams(useSearch()).get('item') ?? '')?.[1];
+  useEffect(() => { if (path === '/clinic' && linkedMessage) openAlert(linkedMessage); }, [path, linkedMessage, openAlert]);
+  // A tap on a browser alert, when this tab was already open.
+  useEffect(() => {
+    const show = (event: MessageEvent) => { if (event.data === 'show-urgent') { go('/clinic?followup=urgent'); setTick((n) => n + 1); } };
+    navigator.serviceWorker?.addEventListener('message', show);
+    return () => navigator.serviceWorker?.removeEventListener('message', show);
+  }, []);
+
   const move = (days: number) => void clock.run(async () => {
     const r = await api.advance(days);
     setTick((n) => n + 1);
@@ -103,7 +121,7 @@ function Shell() {
     if (!parts[0]) return <Today />;
     if (parts[0] === 'appointments') return <Appointments />;
     if (parts[0] === 'notifications') return <Notifications />;
-    if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}</section><Switches/></>;
+    if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}</section><AlertsCard/><Switches/></>;
 
     if (parts[0] === 'reminders') return <Reminders />;
     if (parts[0] === 'review') return <Review />;
@@ -117,7 +135,7 @@ function Shell() {
     return <><h1 className="text-2xl">This page does not exist</h1><Link to="/clinic">Go to today’s list</Link></>;
   };
 
-  const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, refreshMe: me.reload } : null;
+  const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, refreshMe: me.reload, openAlert } : null;
 
   const englishPatient = demo.demoPatients.find((p) => p.language === 'en') ?? demo.demoPatients[0];
   const patientDemo = !demo.authenticated && englishPatient && <Link className="btn btn-plain" to={`/p?showcase=1#t=${englishPatient.patientToken}`}><Icon name="people"/> Patient demo</Link>;
@@ -151,6 +169,7 @@ function Shell() {
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
             {!ctx&&!me.error&&<p role="status">Opening the clinic…</p>}
+            <AlertBar alerts={alerts.data?.alerts ?? []}/>
             {ctx&&<ClinicProvider value={ctx}>{page()}</ClinicProvider>}
           </main>
         </div>

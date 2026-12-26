@@ -45,6 +45,10 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 | `GET /api/clinic/worklist` | Items in order, each with a reason, a sentence and one next action. An open callback sits on the call staff already have to make for that patient (`callback`), or is an item of type `callback` |
 | `GET /api/clinic/review` | The weekly review: stuck items, items without an owner, who has what, and up to eight weeks against the target in `pilot_and_metrics.md` |
 | `GET /api/clinic/staff` | Staff who can be named as an owner |
+| `GET /api/clinic/alerts` | Urgent messages nobody has opened, oldest first, with ids and times only |
+| `POST /api/clinic/alerts/:id/open` | Someone is looking at this message. The second person is not rung |
+| `GET` and `PUT /api/clinic/alert-settings` `{afterHoursId, secondId, waitMinutes}` | Who is rung after clinic hours, who is rung if nobody opens the message, and after how many minutes (5 to 60) |
+| `POST /api/clinic/alert-devices` `{endpoint}`, also `/remove`, `/check` and `/test` | Turns alerts on or off for this person in this browser. Only the push services of Chrome, Edge, Firefox and Safari are accepted |
 | `POST /api/clinic/work/step` `{key, ownerId, nextOn}` | Names who takes the next step on a worklist item, and when. Closed items give 404 |
 | `POST /api/clinic/operations/appointments/:id/missed` `{reason, close?}` | Records why a visit was missed. The item leaves the worklist when a new visit is booked, or with `close` |
 | `POST /api/clinic/operations/callbacks/:id/resolve` | Marks a callback handled. Logging a call or visit that reached the patient, or closing their question, does it too |
@@ -87,6 +91,7 @@ The browser reads an imported PDF, JPEG or PNG on the device (`web/src/clinic/re
 | `PATCH /api/p/prefs` `{language?, textSize?}` | Saves the reader's own settings |
 | `POST /api/p/tasks/:id/transition` `{to, helpReason?, note?}` | "Clear", "done", "done elsewhere", "need help", "no" or `undo` |
 | `POST /api/p/ask` `{text, lang, via, taskId?, previousTopic?, previousMessageId?}` | Answers from the approved plan, a released report, a booked appointment or a reviewed health topic, or passes the question to the clinic. Never changes a task |
+| | While the clinic is closed, a reply that the clinic has to read carries `clinicClosed`, and the screen tells the patient not to wait and to call 112 |
 | `POST /api/p/ask/:id/check` `{sign, lang}` | The answer to "Is any of this happening right now?", asked when `/ask` returned `safetyCheck`. A sign (`chest_pain`, `breathing`, `stroke`, `bleeding`, `fainted`, `self_harm`, `wrong_dose`, `reading`) makes the message urgent and returns the emergency reply. `none` is noted for staff. Works with questions switched off |
 | `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent. Family access is view only unless `canAct` is sent |
 | `PATCH /api/p/caregivers/:id` `{canAct?, scheduleAccess?}` | Patient only: gives or takes back one right. Applies to a link that is already open |

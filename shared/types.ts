@@ -765,6 +765,27 @@ export interface AskResult {
   suggestedAction?: SuggestedAction;
   /** The rules may have missed an emergency here: ask with buttons before anything else. */
   safetyCheck?: true;
+  /** The clinic has this message, but it is closed right now. */
+  clinicClosed?: true;
+}
+
+/** An urgent message nobody at the clinic has opened. */
+export interface OpenAlert {
+  messageId: string;
+  at: IsoTime;
+  /** It has waited longer than the clinic allows. */
+  late: boolean;
+}
+
+export interface AlertSettings {
+  /** The site's public key, which the browser needs to accept alerts. */
+  publicKey: string;
+  afterHoursId: string | null;
+  secondId: string | null;
+  waitMinutes: number;
+  /** `ready` means this person turned alerts on in at least one browser. */
+  staff: (StaffName & { ready: boolean })[];
+  hoursSet: boolean;
 }
 
 /** A cited passage or authenticated record viewed through the patient portal. */

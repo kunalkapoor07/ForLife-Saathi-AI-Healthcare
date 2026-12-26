@@ -20,6 +20,8 @@ erDiagram
   patients ||--o{ messages : asks
   patients ||--o{ vaccine_decisions : has
   staff ||--o{ work_steps : owns
+  messages ||--o| urgent_alerts : rings
+  staff ||--o{ alert_devices : is_rung_on
   clinics ||--o{ audit_log : keeps
 
   sandboxes { uuid id PK  text ip_hash  int clock_offset_days  timestamptz expires_at }
@@ -39,6 +41,8 @@ erDiagram
   vaccine_decisions { uuid id PK  uuid patient_id FK  text vaccine  text reason  date given_on  date until_on  timestamptz undone_at }
   audit_log { bigint id PK  uuid clinic_id FK  text action  jsonb detail }
 ```
+
+`urgent_alerts` records when an urgent message arrived, who opened it and when the second person was rung. `alert_devices` holds the browser addresses staff turned on. `push_keys` holds the one key pair that proves an alert comes from this site; it is made on first use.
 
 Two tables stand alone: `rate_limits` (counters) and `llm_calls` (size and cost of model calls).
 
