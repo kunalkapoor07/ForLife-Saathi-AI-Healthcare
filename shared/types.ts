@@ -644,6 +644,11 @@ export const ASK_KNOWLEDGE_TOPICS = [
 ] as const;
 export type AskKnowledgeTopic = typeof ASK_KNOWLEDGE_TOPICS[number];
 
+/** The emergency signs a patient can tap when Saathi was not sure what a message meant. */
+export const SAFETY_SIGNS = ['chest_pain', 'breathing', 'stroke', 'bleeding', 'fainted', 'self_harm'] as const;
+export type SafetySign = (typeof SAFETY_SIGNS)[number];
+export type SafetyAnswer = SafetySign | 'none';
+
 export interface AskResult {
   messageId: string;
   intent: Intent;
@@ -657,6 +662,8 @@ export interface AskResult {
   knowledge?: { topic: AskKnowledgeTopic; name: string; url: string; detail: boolean };
   evidence?: AskEvidence[];
   suggestedAction?: SuggestedAction;
+  /** The rules may have missed an emergency here: ask with buttons before anything else. */
+  safetyCheck?: true;
 }
 
 /** A cited passage or authenticated record viewed through the patient portal. */

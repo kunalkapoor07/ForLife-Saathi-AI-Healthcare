@@ -78,6 +78,7 @@ The browser reads an imported PDF, JPEG or PNG on the device (`web/src/clinic/re
 | `PATCH /api/p/prefs` `{language?, textSize?}` | Saves the reader's own settings |
 | `POST /api/p/tasks/:id/transition` `{to, helpReason?, note?}` | "Clear", "done", "done elsewhere", "need help", "no" or `undo` |
 | `POST /api/p/ask` `{text, lang, via, taskId?, previousTopic?, previousMessageId?}` | Answers from the approved plan, a released report, a booked appointment or a reviewed health topic, or passes the question to the clinic. Never changes a task |
+| `POST /api/p/ask/:id/check` `{sign, lang}` | The answer to "Is any of this happening right now?", asked when `/ask` returned `safetyCheck`. A sign (`chest_pain`, `breathing`, `stroke`, `bleeding`, `fainted`, `self_harm`) makes the message urgent and returns the emergency reply. `none` is noted for staff. Works with questions switched off |
 | `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent. Family access is view only unless `canAct` is sent |
 | `PATCH /api/p/caregivers/:id` `{canAct?, scheduleAccess?}` | Patient only: gives or takes back one right. Applies to a link that is already open |
 | `POST /api/p/caregivers/:id/link` `{linkDays?}` | Patient only: a new link for the same person. Their earlier links stop at once. `linkDays` is 7 or 30; without it the link lasts 24 hours. A demo link ends with its demo |

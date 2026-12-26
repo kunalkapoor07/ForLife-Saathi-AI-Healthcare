@@ -6,6 +6,8 @@ Written after v2 was frozen (tag `engine-v2-freeze`) by a separate AI author who
 
 **Decision.** Free-text and voice questions are off by default. They should stay off in a pilot until a clinician has tested them on real phrasing. An emergency control that uses no AI is on every patient screen.
 
+**Second check, added 26 December 2026.** When the rules see a symptom question or cannot place a message, Saathi now asks "Is any of this happening right now?" with buttons. The rules were not changed. Through the live route, 63 of these 80 emergencies are caught by the rules and 15 more get the buttons, so 2 (b2-int-002 and b2-int-065) still pass without either. 16 of the 80 calm messages get the extra question too. The check only helps a person who taps the right button, and nobody has tested that. This set is no longer blind for this feature: the idea came from reading its misses. A new set by an independent author is still needed.
+
 Run: `npx tsx eval/blind2.ts <checkout of engine-v2-freeze> eval/blind2`
 
 ```

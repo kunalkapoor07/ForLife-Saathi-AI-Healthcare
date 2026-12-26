@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { UiKey } from '../../../shared/i18n.ts';
 import { EDUCATION_QUESTIONS, isEducationFollowup } from '../../../server/ai/knowledge.ts';
-import type { AskEvidence, AskKnowledgeTopic, AskResult, PatientTask } from '../../../shared/types.ts';
-import type { ApiFailure } from '../lib/http.ts';
+import type { AskEvidence, AskKnowledgeTopic, AskResult, PatientTask, SafetyAnswer } from '../../../shared/types.ts';
+import { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
 import { toFailure } from '../lib/useLoad.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CarePanel, ListenButton, PatientError, PatientSheet, UrgentPanel } from './parts.tsx';
+import { SafetyCheck, careWords } from './SafetyCheck.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
@@ -71,6 +72,8 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   const [moreQuestions, setMoreQuestions] = useState(false);
   const [sourceHint, setSourceHint] = useState(false);
   const [urgent, setUrgent] = useState<AskResult | null>(null);
+  /** A sign the patient tapped, until the clinic has it. `failed` keeps a way to send it again. */
+  const [tapped, setTapped] = useState<{ messageId: string; sign: SafetyAnswer; open: boolean; failed: boolean } | null>(null);
   const [voiceNotice, setVoiceNotice] = useState(false);
   const [voiceOk, setVoiceOk] = useState(home.consents.voice);
   const [flow, setFlow] = useState<{ flow: Flow; task: PatientTask; preset?: 'transport' | 'cost' } | null>(null);
@@ -79,6 +82,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   const answerRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
+  const panelOpen = useRef(false);
   const healthCopy = HEALTH_PROMPTS[lang];
   const recordCopy = RECORD_PROMPTS[lang];
   const latest = turns.at(-1);
@@ -96,6 +100,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
     setText('');
     setHeard(null);
     setUrgent(null);
+    setTapped(null);
     return () => { request.current?.abort(); request.current = null; };
   }, [scope, lang]);
 
@@ -152,6 +157,34 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
     setText('');
     requestAnimationFrame(() => composerRef.current?.focus());
   }
+  function changeTurn(messageId: string, change: (r: AskResult) => AskResult) {
+    if (chat?.scope !== scope) return;
+    const next = chat.turns.map((turn) => turn.result.messageId === messageId ? { ...turn, result: change(turn.result) } : turn);
+    rememberChat(scope, next);
+    setTurns(next);
+  }
+  /** The emergency screen opens at once. It does not wait for the network. */
+  async function answerCheck(messageId: string, sign: SafetyAnswer) {
+    if (sign === 'none') {
+      changeTurn(messageId, ({ safetyCheck: _, ...rest }) => rest);
+      // Only a note for staff, so a failure changes nothing for the patient.
+      await api.safetyCheck(messageId, sign, lang).catch(() => undefined);
+      return;
+    }
+    panelOpen.current = true;
+    setTapped({ messageId, sign, open: true, failed: false });
+    try {
+      const { result: reply } = await api.safetyCheck(messageId, sign, lang);
+      if (!reply) return;
+      // Closed already: the person has seen the number, so it does not open again.
+      if (panelOpen.current) setUrgent(reply);
+      setTapped(null);
+      changeTurn(messageId, () => reply);
+    } catch {
+      setTapped((now) => now?.messageId === messageId ? { ...now, failed: true } : now);
+    }
+  }
+  const closeTapped = () => { panelOpen.current = false; setTapped((now) => now && { ...now, open: false }); };
   const closeUrgent = () => { setUrgent(null); void reload(); };
   const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) void ask(text.trim(), 'text'); };
   async function allowVoice() {
@@ -215,6 +248,8 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
       {latest && result && (
         <div ref={answerRef} tabIndex={-1} className="mb-6 rounded-2xl border-2 border-pen bg-white p-4 outline-none break-words">
           <p className="mt-0 mb-3 text-soft">“{latest.question.q}”</p>
+          {tapped?.failed && !tapped.open && <div className="mb-4"><PatientError error={new ApiFailure('offline', '', 0)} t={t} onRetry={() => void answerCheck(tapped.messageId, tapped.sign)} /></div>}
+          {result.safetyCheck && <SafetyCheck lang={lang} onAnswer={(sign) => void answerCheck(result.messageId, sign)} />}
           <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
           {citation(result)}
           {result.handoff ? (
@@ -308,6 +343,9 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         </PatientSheet>
       )}
       {flow && <TaskFlow {...flow} ctx={ctx} onClose={() => setFlow(null)} onSent={onSent} />}
+      {tapped?.open && !urgent && (tapped.sign === 'self_harm'
+        ? <CarePanel answer={careWords(lang)} answerLang={lang} t={t} onClose={closeTapped} />
+        : <UrgentPanel t={t} told={false} onClose={closeTapped} />)}
       {urgent && (isSelfHarm(urgent)
         ? <CarePanel answer={urgent.answer} answerLang={urgent.answerLang} t={t} onClose={closeUrgent} />
         : <UrgentPanel t={t} onClose={closeUrgent} />)}

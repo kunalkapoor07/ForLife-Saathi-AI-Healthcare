@@ -1,5 +1,5 @@
 import type {
-  CallbackReason, Contact, HelpReason, IsoDate, IsoTime, LivesWith, NextAction, Priority, TaskKind, TaskState, WorklistReason,
+  CallbackReason, Contact, HelpReason, IsoDate, IsoTime, LivesWith, NextAction, Priority, SafetyAnswer, SafetySign, TaskKind, TaskState, WorklistReason,
 } from '../../shared/types.ts';
 import { daysBetween, spokenDate, toIsoDate } from './dates.ts';
 
@@ -133,7 +133,17 @@ function judgeOpenTask(
   return null;
 }
 
-export function judgeMessage(message: { urgent: boolean; intent: string }): Judgement {
+const SIGN_TEXT: Record<SafetySign, string> = {
+  chest_pain: 'chest pain or pressure',
+  breathing: 'trouble breathing or swelling',
+  stroke: 'signs of a stroke',
+  bleeding: 'heavy bleeding or a head injury',
+  fainted: 'fainting',
+  self_harm: 'thoughts of self-harm',
+};
+
+export function judgeMessage(message: { urgent: boolean; intent: string; safetySign?: SafetyAnswer | null }): Judgement {
+  const sign = message.safetySign;
   if (message.intent === 'self_harm') {
     return {
       priority: 1, reason: 'red_flag_message', nextAction: 'call_now',
@@ -143,17 +153,18 @@ export function judgeMessage(message: { urgent: boolean; intent: string }): Judg
   if (message.urgent) {
     return {
       priority: 1, reason: 'red_flag_message', nextAction: 'call_now',
-      reasonText: 'The message has an emergency sign. They were told to call 112 or 108. Call them now.',
+      reasonText: `${sign && sign !== 'none' ? `They tapped "${SIGN_TEXT[sign]}" when asked what is happening now.` : 'The message has an emergency sign.'} They were told to call 112 or 108. Call them now.`,
     };
   }
   const clinical = ['medicine_question', 'symptom_or_diagnosis', 'feel_fine_question'].includes(message.intent);
   return {
     priority: clinical ? 2 : 3, reason: 'question_for_clinic', nextAction: 'answer',
-    reasonText: {
+    reasonText: ({
       medicine_question: 'Asked about a medicine. Saathi did not answer.',
       symptom_or_diagnosis: 'Asked about a symptom or a result. Saathi did not answer.',
       feel_fine_question: 'Feels fine and asks if it is still needed. Saathi did not answer.',
-    }[message.intent] ?? 'Asked something the approved plan does not answer.',
+    }[message.intent] ?? 'Asked something the approved plan does not answer.')
+      + (sign === 'none' ? ' They said none of the emergency signs apply.' : ''),
   };
 }
 

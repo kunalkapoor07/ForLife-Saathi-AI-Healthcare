@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
-import { ASK_KNOWLEDGE_TOPICS, LINK_DAYS } from '../../shared/types.ts';
+import { ASK_KNOWLEDGE_TOPICS, LINK_DAYS, SAFETY_SIGNS } from '../../shared/types.ts';
 import { homeOf, requireRole } from '../auth.ts';
 import type { AppEnv, HomeSession, Services, Session } from '../context.ts';
 import { one, withTx } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
-import { ask } from '../services/ask.ts';
+import { answerSafetyCheck, ask } from '../services/ask.ts';
 import { addCaregiver, buildHome, changeCaregiver, homeTasks, renewCaregiverLink, revokeCaregivers, setVoiceConsent } from '../services/home.ts';
 import { moveFromHome } from '../services/tasks.ts';
 import { check, idParam, readBody, zHelpReason, zLang, zNote, zUuid } from '../validate.ts';
@@ -64,6 +64,14 @@ export function patientRoutes(services: Services) {
       previousMessageId: zUuid.optional(),
     }));
     return c.json(await ask(services, homeOf(c.get('session')), body));
+  });
+
+  // No feature switch or consent check: this is how an emergency gets through.
+  app.post('/ask/:id/check', async (c) => {
+    const session = homeOf(c.get('session'));
+    const id = idParam(c);
+    const { sign, lang } = await readBody(c, z.strictObject({ sign: z.enum([...SAFETY_SIGNS, 'none']), lang: zLang }));
+    return c.json({ result: await answerSafetyCheck(services, session, id, sign, lang) });
   });
 
   app.post('/consent', async (c) => {
