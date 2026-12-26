@@ -63,7 +63,9 @@ The public synthetic-data demo runs on Vercel in Singapore with Prisma Postgres.
 ```sh
 createdb saathi_test
 export TEST_DATABASE_URL=postgres://localhost/saathi_test
-npm test             # 114 tests on a real Postgres. The database is emptied first
+npm test             # tests on real Postgres; resets the dedicated _test database
+npm run test:offline # input-boundary and test-database checks; no dependencies or database
+python3 eval/validate.py # checks frozen evaluation data (not model performance)
 npm run eval         # scores the engine
 npm start &          # the browser tests need a running app
 E2E_URL=http://localhost:8787 npm run e2e    # all browser tests; CI runs a short set
