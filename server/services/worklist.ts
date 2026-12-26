@@ -1,4 +1,4 @@
-import type { CallbackReason, Contact, HelpReason, Intent, Lang, LivesWith, NextAction, Worklist, WorklistItem } from '../../shared/types.ts';
+import type { CallbackReason, Contact, HelpReason, Intent, Lang, LivesWith, NextAction, SafetyAnswer, Worklist, WorklistItem } from '../../shared/types.ts';
 import type { StaffSession } from '../context.ts';
 import { many, type Db } from '../db.ts';
 import { daysBetween, toIsoDate } from '../domain/dates.ts';
@@ -43,9 +43,9 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
        where t.clinic_id = $1 and not p.archived and t.state not in ('suggested', 'confirmed', 'cancelled')`,
       [clinicId],
     ),
-    many<PatientColumns & { id: string; body: string | null; intent: Intent; urgent: boolean; at: Date; task_id: string | null }>(
+    many<PatientColumns & { id: string; body: string | null; intent: Intent; urgent: boolean; at: Date; task_id: string | null; safety_sign: SafetyAnswer | null }>(
       db,
-      `select m.id, m.body, m.intent, m.urgent, m.at, m.task_id, ${PATIENT_SQL}
+      `select m.id, m.body, m.intent, m.urgent, m.at, m.task_id, m.safety_sign, ${PATIENT_SQL}
        from messages m join patients p on p.id = m.patient_id
        where m.clinic_id = $1 and not p.archived and m.handoff and m.resolved_at is null`,
       [clinicId],
@@ -94,7 +94,7 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
   }
 
   for (const message of messages) {
-    const judged = judgeMessage(message);
+    const judged = judgeMessage({ ...message, safetySign: message.safety_sign });
     items.push({
       key: `message:${message.id}`, type: 'message', messageId: message.id, taskId: message.task_id, ...person(message),
       // The patient's own words, so staff know what to call about.

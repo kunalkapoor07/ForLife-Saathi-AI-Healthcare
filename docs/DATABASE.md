@@ -32,7 +32,7 @@ erDiagram
   task_events { bigint id PK  uuid task_id FK  text from_state  text to_state  text actor_role  text via }
   contacts { uuid id PK  uuid task_id FK  text channel  text outcome }
   reports { uuid id PK  uuid patient_id FK  uuid task_id FK  jsonb parsed  text status  jsonb explanation }
-  messages { uuid id PK  uuid patient_id FK  text body  text intent  bool handoff  bool urgent }
+  messages { uuid id PK  uuid patient_id FK  text body  text intent  bool handoff  bool urgent  text safety_sign }
   audit_log { bigint id PK  uuid clinic_id FK  text action  jsonb detail }
 ```
 

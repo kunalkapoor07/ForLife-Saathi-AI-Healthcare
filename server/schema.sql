@@ -596,3 +596,12 @@ create table if not exists clinic_closed_days (
   day date not null,
   primary key(clinic_id,day)
 );
+
+-- What the patient tapped when asked "Is any of this happening right now?". Null: not asked, or not answered.
+alter table messages add column if not exists safety_sign text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='messages'::regclass and conname='message_safety_sign') then
+    alter table messages add constraint message_safety_sign
+      check (safety_sign in ('chest_pain','breathing','stroke','bleeding','fainted','self_harm','none'));
+  end if;
+end $$;
