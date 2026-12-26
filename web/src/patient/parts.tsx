@@ -126,7 +126,8 @@ export function PatientError({ error, t, onRetry }: { error: ApiFailure; t: T; o
   );
 }
 
-export function UrgentPanel({ t, onClose }: { t: T; onClose: () => void }) {
+/** `told` is false until the clinic has really received it, so the screen never says so too early. */
+export function UrgentPanel({ t, onClose, told = true }: { t: T; onClose: () => void; told?: boolean }) {
   return (
     <dialog
       ref={(d) => { if (d && !d.open) d.showModal(); }}
@@ -147,7 +148,7 @@ export function UrgentPanel({ t, onClose }: { t: T; onClose: () => void }) {
           <Icon name="phone" size="1.5em" />
           <span><span className="block text-[1.2rem] leading-tight font-bold">{t('urgentCall108')}</span><span className="block">{t('urgentCall108Sub')}</span></span>
         </a>
-        <p className="m-0">{t('urgentTold')}</p>
+        {told && <p className="m-0">{t('urgentTold')}</p>}
         <button className="btn btn-xl mt-auto border-white bg-transparent text-white" onClick={onClose}>{t('urgentClose')}</button>
       </div>
     </dialog>
