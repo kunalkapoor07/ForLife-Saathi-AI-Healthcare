@@ -574,3 +574,25 @@ do $$ begin
 end $$;
 create unique index if not exists reminder_appointment_revision on reminder_jobs(appointment_id,appointment_revision);
 alter table callback_requests add column if not exists reason text not null default 'requested';
+
+-- Visit length, the clinic's opening hours, and what the patient said about a booked visit.
+-- Visits booked before this column existed count as 30 minutes.
+alter table appointments add column if not exists minutes smallint not null default 30;
+alter table appointments add column if not exists patient_reply text;
+alter table appointments add column if not exists patient_reply_at timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_minutes_range') then
+    alter table appointments add constraint appointment_minutes_range check (minutes between 5 and 240);
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_patient_reply') then
+    alter table appointments add constraint appointment_patient_reply check (patient_reply in ('coming','change'));
+  end if;
+end $$;
+alter table clinics add column if not exists open_days smallint[];
+alter table clinics add column if not exists opens_at time(0);
+alter table clinics add column if not exists closes_at time(0);
+create table if not exists clinic_closed_days (
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  day date not null,
+  primary key(clinic_id,day)
+);
