@@ -637,6 +637,7 @@ export type SuggestedAction =
 
 export const ASK_KNOWLEDGE_TOPICS = [
   'fever', 'cold_cough', 'cough', 'dehydration', 'blood_pressure', 'diabetes', 'hba1c', 'blood_test', 'vaccination', 'headache', 'diarrhea',
+  'cholesterol', 'kidney_test', 'cbc', 'thyroid_test', 'urine_acr', 'ecg', 'bone_density', 'blood_sugar', 'eye_check', 'foot_check',
 ] as const;
 export type AskKnowledgeTopic = typeof ASK_KNOWLEDGE_TOPICS[number];
 
