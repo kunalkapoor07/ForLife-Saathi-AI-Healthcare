@@ -313,7 +313,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
           <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
           {citation(result)}
           {result.handoff ? (
-            <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('askHandoff')}</p>
+            <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t(result.clinicClosed ? 'askHandoffClosed' : 'askHandoff')}</p>
           ) : !result.evidence && !result.knowledge && result.answerSource.type !== 'none' && (
             <p className="mb-4 flex items-center gap-2 text-leaf"><Icon name="check" />{t(result.answerSource.type === 'approved_plan' ? 'askFromPlan' : 'askFixed')}</p>
           )}
@@ -407,8 +407,8 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         ? <CarePanel answer={careWords(lang)} answerLang={lang} t={t} onClose={closeTapped} />
         : <UrgentPanel t={t} told={false} onClose={closeTapped} />)}
       {urgent && (isSelfHarm(urgent)
-        ? <CarePanel answer={urgent.answer} answerLang={urgent.answerLang} t={t} onClose={closeUrgent} />
-        : <UrgentPanel t={t} onClose={closeUrgent} />)}
+        ? <CarePanel answer={urgent.answer} answerLang={urgent.answerLang} t={t} closed={urgent.clinicClosed === true} onClose={closeUrgent} />
+        : <UrgentPanel t={t} closed={urgent.clinicClosed === true} onClose={closeUrgent} />)}
     </>
   );
 }

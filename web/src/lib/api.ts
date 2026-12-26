@@ -1,8 +1,8 @@
 import type { ClinicSchedule } from '../../../shared/appointments.ts';
 import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus, LinkDays, VisitReply } from '../../../shared/types.ts';
 import type {
-  ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicReview, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
-  HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, MissedReason, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
+  AlertSettings, ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicReview, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
+  HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, MissedReason, OpenAlert, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
   ReportDraft, ImportWarning, PatientVaccines, ReportKind, SafetyAnswer, StaffName, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, VaccineKey, VaccineListRow, VaccineReason, Worklist,
 } from '../../../shared/types.ts';
 import { ApiFailure, call } from './http.ts';
@@ -30,6 +30,14 @@ export function clinicApi(token: string) {
     appointments: () => c<{appointments:Appointment[]}>('GET','/clinic/operations/appointments'),
     doctors: () => c<{doctors:{id:string;name:string}[]}>('GET','/clinic/operations/doctors'),
     resolveCallback: (id:string) => c<{ok:true}>('POST','/clinic/operations/callbacks/'+enc(id)+'/resolve',{}),
+    alerts: () => c<{ alerts: OpenAlert[] }>('GET', '/clinic/alerts'),
+    openAlert: (messageId: string) => c<{ ok: true }>('POST', `/clinic/alerts/${enc(messageId)}/open`, {}),
+    alertSettings: () => c<AlertSettings>('GET', '/clinic/alert-settings'),
+    saveAlertSettings: (body: Pick<AlertSettings, 'afterHoursId' | 'secondId' | 'waitMinutes'>) => c<AlertSettings>('PUT', '/clinic/alert-settings', body),
+    addAlertDevice: (endpoint: string) => c<{ ok: true }>('POST', '/clinic/alert-devices', { endpoint }),
+    removeAlertDevice: (endpoint: string) => c<{ ok: true }>('POST', '/clinic/alert-devices/remove', { endpoint }),
+    checkAlertDevice: (endpoint: string) => c<{ on: boolean }>('POST', '/clinic/alert-devices/check', { endpoint }),
+    testAlertDevice: (endpoint: string) => c<{ sent: boolean }>('POST', '/clinic/alert-devices/test', { endpoint }),
     schedule: () => c<ClinicSchedule>('GET','/clinic/operations/schedule'),
     saveSchedule: (schedule:ClinicSchedule) => c<{ok:true}>('PUT','/clinic/operations/schedule',schedule),
     appointmentBlocks: () => c<{blocks:AppointmentBlock[]}>('GET','/clinic/operations/appointment-blocks'),

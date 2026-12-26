@@ -49,7 +49,7 @@ function Metric({ icon, label, value, detail }: { icon: IconName; label: string;
 const ref = (i: WorklistItem): TaskRef => ({ taskId: i.taskId ?? '', title: i.title, patientName: i.patientName, phone: i.phone, language: i.language, ...(i.familyContact ? { familyContact: i.familyContact } : {}) });
 
 export function Today() {
-  const { api, tick, role, say, demo } = useClinic();
+  const { api, tick, role, say, demo, openAlert } = useClinic();
   const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick]);
   const [open, setOpen] = useState<Open | null>(null);
   const people=useLoad(()=>api.patients(),[api,tick]);
@@ -122,7 +122,9 @@ export function Today() {
       case 'arrange': return setOpen({ kind: 'call', item: i, prefer: 'arranged' });
       case 'rebook': return setOpen({ kind: 'missed', item: i });
       case 'return_call': return setOpen({ kind: 'callback', item: i });
-      case 'answer': case 'call_now': return i.messageId ? setOpen({ kind: 'answer', item: i }) : setOpen({ kind: 'call', item: i });
+      case 'answer': case 'call_now':
+        if (i.messageId) openAlert(i.messageId);
+        return i.messageId ? setOpen({ kind: 'answer', item: i }) : setOpen({ kind: 'call', item: i });
       default:
         // The script page records the patient's own answer, which is what moves the task on.
         return i.taskId && i.state && ['approved', 'understood', 'arranged', 'needs_help'].includes(i.state) ? go(`${p}/call?task=${i.taskId}`) : setOpen({ kind: 'call', item: i });
