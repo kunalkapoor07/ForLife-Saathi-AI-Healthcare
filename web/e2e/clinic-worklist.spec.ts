@@ -87,7 +87,7 @@ for (const [lang, size] of [['en', 320], ['hi', 390], ['kn', 1280]] as const) {
     const demo = await startDemo(page);
     const patient = demo.demoPatients.find((p) => p.language === lang)!;
     const { today } = await (await page.request.get('/api/me', { headers: auth(demo.sessions.doctor) })).json();
-    const slot = { en: '12:10', hi: '12:20', kn: '12:40' }[lang];
+    const slot = { en: '12:10', hi: '13:10', kn: '14:10' }[lang];
     await page.request.put('/api/p/operations/preferences', { headers: auth(patient.patientToken), data: { consent: true, window: 'morning' } });
     expect((await page.request.post('/api/clinic/operations/appointments', { headers: auth(demo.sessions.doctor), data: { patientId: patient.id, day: addDays(today, 8), slot, purpose: 'follow_up' } })).status()).toBe(201);
     await page.request.put('/api/p/operations/preferences', { headers: auth(patient.patientToken), data: { consent: false, window: 'morning' } });
@@ -102,3 +102,50 @@ for (const [lang, size] of [['en', 320], ['hi', 390], ['kn', 1280]] as const) {
     await expectNoAxeViolations(page, true);
   });
 }
+
+test('a patient asks to change a visit on the phone and staff see it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((p) => p.language === 'en')!;
+  const { today } = await (await page.request.get('/api/me', { headers: auth(demo.sessions.doctor) })).json();
+  const day = addDays(today, 9);
+  expect((await page.request.post('/api/clinic/operations/appointments', { headers: auth(demo.sessions.doctor), data: { patientId: patient.id, day, slot: '12:15', minutes: 45, purpose: 'follow_up' } })).status()).toBe(201);
+
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  await page.getByRole('button', { name: 'My appointments' }).click();
+  const visit = page.getByRole('listitem').filter({ hasText: '12:15' });
+  await visit.getByRole('button', { name: /^Ask to change/ }).click();
+  await expect(visit.getByRole('status')).toContainText('It stays booked until then.');
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page, true);
+
+  await page.goto('/clinic/appointments');
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('change');
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Reschedule: ${patient.name}, 12:15` }) });
+  await expect(row).toContainText('Asked to change');
+  await expect(row).toContainText('45 min');
+
+  // A closed day warns, and a second visit on the same day does too. Neither stops the booking.
+  await page.getByRole('button', { name: 'Clinic hours' }).click();
+  const hours = page.getByRole('dialog', { name: 'Clinic hours and closed days' });
+  await hours.getByLabel('Add a closed day').fill(day);
+  await hours.getByRole('button', { name: 'Add day' }).click();
+  await expectNoAxeViolations(page);
+  await hours.getByRole('button', { name: 'Save hours' }).click();
+  await expect(hours).toHaveCount(0);
+  await page.getByRole('button', { name: 'Book appointment' }).click();
+  const booking = page.getByRole('dialog', { name: 'Book appointment' });
+  await booking.getByRole('combobox', { name: 'Patient' }).selectOption(patient.id);
+  await booking.getByLabel('Date').fill(day);
+  await expect(booking.getByText('The clinic is marked closed on this date.')).toBeVisible();
+  await expect(booking.getByText('This patient already has a visit on this day at 12:15.')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await booking.getByRole('button', { name: 'Confirm booking' }).click();
+  await expect(page.getByText(/^Appointment booked\./)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  await expect(page.getByText('Mon', { exact: true })).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page);
+});
