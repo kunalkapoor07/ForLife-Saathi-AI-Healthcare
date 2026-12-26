@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLoad } from '../lib/useLoad.ts';
-import type { PatientReport } from '../../../shared/types.ts';
+import { useAction, useLoad } from '../lib/useLoad.ts';
+import type { PatientReport, VisitReply } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
 import { useView } from '../lib/router.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -213,9 +213,9 @@ const WORDS = {
  kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',appointments:'ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳು',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇತರ ಸಾಧನಗಳು ಮತ್ತು ಫೋನ್ ಪರಿಶೀಲನೆ',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
 };
 const DETAILS = {
-  en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed' },
-  hi: { skip: 'मुख्य सामग्री पर जाएँ', upcoming: 'आगामी', history: 'पिछली और रद्द अपॉइंटमेंट', noContact: 'क्लिनिक का फ़ोन नंबर उपलब्ध नहीं है', demo: 'क्लिनिक डेमो', noShow: 'छूट गई' },
-  kn: { skip: 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ', upcoming: 'ಮುಂಬರುವ ಭೇಟಿಗಳು', history: 'ಹಿಂದಿನ ಮತ್ತು ರದ್ದಾದ ಭೇಟಿಗಳು', noContact: 'ಕ್ಲಿನಿಕ್‌ನ ಫೋನ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ', demo: 'ಕ್ಲಿನಿಕ್ ಡೆಮೊ', noShow: 'ತಪ್ಪಿದ ಭೇಟಿ' },
+  en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', coming: 'I will come', change: 'Ask to change', saidComing: 'You told the clinic you will come.', saidChange: 'You asked to change this visit. The clinic will call you. It stays booked until then.', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed' },
+  hi: { skip: 'मुख्य सामग्री पर जाएँ', upcoming: 'आगामी', history: 'पिछली और रद्द अपॉइंटमेंट', coming: 'मैं आऊँगा/आऊँगी', change: 'समय बदलने को कहें', saidComing: 'आपने क्लिनिक को बता दिया है कि आप आएँगे।', saidChange: 'आपने यह अपॉइंटमेंट बदलने को कहा है। क्लिनिक आपको फ़ोन करेगा। तब तक यह बुक रहेगी।', noContact: 'क्लिनिक का फ़ोन नंबर उपलब्ध नहीं है', demo: 'क्लिनिक डेमो', noShow: 'छूट गई' },
+  kn: { skip: 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ', upcoming: 'ಮುಂಬರುವ ಭೇಟಿಗಳು', history: 'ಹಿಂದಿನ ಮತ್ತು ರದ್ದಾದ ಭೇಟಿಗಳು', coming: 'ನಾನು ಬರುತ್ತೇನೆ', change: 'ಸಮಯ ಬದಲಿಸಲು ಕೇಳಿ', saidComing: 'ನೀವು ಬರುವುದಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ತಿಳಿಸಿದ್ದೀರಿ.', saidChange: 'ಈ ಭೇಟಿಯನ್ನು ಬದಲಿಸಲು ಕೇಳಿದ್ದೀರಿ. ಕ್ಲಿನಿಕ್ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅಲ್ಲಿಯವರೆಗೆ ಇದು ಕಾಯ್ದಿರಿಸಿರುತ್ತದೆ.', noContact: 'ಕ್ಲಿನಿಕ್‌ನ ಫೋನ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ', demo: 'ಕ್ಲಿನಿಕ್ ಡೆಮೊ', noShow: 'ತಪ್ಪಿದ ಭೇಟಿ' },
 };
 const patientWords=(lang:PatientCtx['lang'])=>({...WORDS[lang], ...DETAILS[lang], statuses: {...WORDS[lang].statuses, no_show: DETAILS[lang].noShow}});
 
@@ -245,14 +245,21 @@ function PatientOverview({ctx,open}:{ctx:PatientCtx;open:(v:View,recordId?:strin
 }
 function PatientAppointments({ctx,recordId}:{ctx:PatientCtx;recordId:string|undefined}){
  const {lang,t,home}=ctx,w=patientWords(lang),load=useLoad(()=>ctx.api.appointments(),[ctx.api]);
+ const act = useAction();
+ const answer = (id: string, reply: VisitReply) => void act.run(async () => { await ctx.api.replyToVisit(id, reply); await load.reload(); });
+ const started = (a: { day: string; slot: string }) => a.day === home.today && a.slot <= new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(11, 16);
  const isUpcoming = (appointment: NonNullable<typeof load.data>['appointments'][number]) => appointment.status === 'booked' && appointment.day >= home.today;
  const loaded = load.data !== null;
  useEffect(() => { if (loaded && recordId) document.getElementById(`patient-record-${recordId}`)?.focus(); }, [loaded, recordId]);
  const upcoming = load.data?.appointments.filter(isUpcoming) ?? [];
  const past = load.data?.appointments.filter(a => !isUpcoming(a)).reverse() ?? [];
- const list = (appointments: typeof upcoming) => <ul className="list-none p-0 grid gap-3">{appointments.map(a=><li className="patient-appointment rounded-xl border-2 border-line bg-white p-4" key={a.id} id={`patient-record-${a.id}`} tabIndex={-1}><p className="m-0 font-bold">{patientDate(a.day,a.slot,lang)}</p><p className="m-0">{w.purposes[a.purpose]} · {w.statuses[a.status]}</p></li>)}</ul>;
+ const list = (appointments: typeof upcoming) => <ul className="list-none p-0 grid gap-3">{appointments.map(a=><li className="patient-appointment rounded-xl border-2 border-line bg-white p-4" key={a.id} id={`patient-record-${a.id}`} tabIndex={-1}><p className="m-0 font-bold">{patientDate(a.day,a.slot,lang)}</p><p className="m-0">{w.purposes[a.purpose]} · {w.statuses[a.status]}</p>{isUpcoming(a) && !started(a) && <>
+  {a.patientReply && <p role="status" className="mt-2 mb-0 rounded-lg bg-wash p-2 font-semibold">{a.patientReply === 'coming' ? w.saidComing : w.saidChange}</p>}
+  {home.canAct && <div className="mt-3 grid gap-3">{a.patientReply !== 'coming' && <button className="btn btn-xl btn-pen w-full" disabled={act.busy} aria-label={`${w.coming}: ${patientDate(a.day, a.slot, lang)}`} onClick={() => answer(a.id, 'coming')}>{w.coming}</button>}{a.patientReply !== 'change' && <button className="btn btn-xl w-full" disabled={act.busy} aria-label={`${w.change}: ${patientDate(a.day, a.slot, lang)}`} onClick={() => answer(a.id, 'change')}>{w.change}</button>}</div>}
+ </>}</li>)}</ul>;
  return <><h1 className="mt-5">{w.appointments}</h1>{load.error&&<PatientError error={load.error} t={t} onRetry={()=>void load.reload()}/>}
  {!load.data&&!load.error&&<p role="status">{w.loading}</p>}
+ {act.error&&<PatientError error={act.error} t={t}/>}
  {load.data&&<section><h2>{w.upcoming}</h2>{upcoming.length > 0 ? list(upcoming) : <p>{w.none}</p>}</section>}
  {past.length > 0 && <section><h2>{w.history}</h2>{list(past)}</section>}
  {home.clinic.phone.trim()&&<p>{w.help}</p>}<ClinicContact ctx={ctx} className="btn btn-xl w-full" /></>;
