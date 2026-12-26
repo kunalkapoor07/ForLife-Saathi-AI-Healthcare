@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, UnmatchedWhy, WorklistItem,
+  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, UnmatchedWhy, VaccineReason, WorklistItem,
 } from '../../../shared/types.ts';
 
 export const LANG_EN: Record<Lang, string> = { en: 'English', hi: 'Hindi', kn: 'Kannada' };
@@ -68,6 +68,14 @@ export const FLAG: Record<SuggestionFlag, string> = {
 /** With any of these, the doctor has to say yes or no. It is not included by default. */
 export const MUST_DECIDE: SuggestionFlag[] = ['conditional', 'maybe_negated', 'low_confidence', 'due_in_past'];
 
+export const VACCINE_REASON: Record<VaccineReason, string> = {
+  already_given: 'Already had it',
+  complete: 'Course is complete',
+  not_suitable: 'Not suitable for this patient',
+  patient_declined: 'Patient does not want it',
+  later: 'Discuss another time',
+};
+
 export const WHY_LEFT: Record<UnmatchedWhy, string> = {
   medicine_left_to_prescription: 'Medicine or dose. Stays on your prescription only.',
   diagnosis_or_finding: 'Diagnosis or finding. Not sent to the patient.',
@@ -132,6 +140,7 @@ const ACTION: Record<string, string> = {
   'callback.resolved': 'Callback handled', 'reminder.simulated': 'Reminder call simulated',
   'consent.grant': 'Permission given', 'consent.revoke': 'Permission withdrawn', 'consent.change': 'Permission changed', 'consent.new_link': 'New family link made', 'demo.advance': 'Demo clock moved', 'features.change': 'AI switch changed',
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
+  'vaccine.decide': 'Vaccine decision recorded', 'vaccine.undo': 'Vaccine decision undone',
   'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved',
 };
 const plain = (s: unknown) => String(s ?? '').replaceAll('_', ' ');

@@ -8,6 +8,7 @@ import { copyText, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
+import { VaccinePanel } from './Vaccines.tsx';
 import { auditAction, auditText, HELP, LANG_EN, LIVES, MOVE, OUTCOME, STATE } from './words.ts';
 
 type Open = { kind: 'call' | 'message' | 'edit'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
@@ -54,6 +55,8 @@ export function PatientPage({ id }: { id: string }) {
               <Link to={`/clinic/patients/${id}/plan?draft=${p.id}`} className="btn">{role === 'doctor' ? 'Check and approve' : 'Open draft'}</Link>
             </p>
           ))}
+
+          <VaccinePanel id={id} name={patient.name} version={data} />
 
           <h2 className="mt-0 mb-2 text-xl">Open tasks ({openTasks.length})</h2>
           {openTasks.length === 0 && <p>No open tasks. Start a new plan after the next visit.</p>}

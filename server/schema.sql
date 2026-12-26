@@ -605,3 +605,22 @@ do $$ begin
       check (safety_sign in ('chest_pain','breathing','stroke','bleeding','fainted','self_harm','none'));
   end if;
 end $$;
+
+-- What the doctor decided about a vaccine on the "Vaccines to discuss" list. Nothing here is shown to the patient.
+create table if not exists vaccine_decisions (
+  id         uuid primary key default gen_random_uuid(),
+  clinic_id  uuid not null,
+  patient_id uuid not null,
+  vaccine    text not null check (vaccine in ('flu_vaccine','pneumococcal_vaccine','shingles_vaccine')),
+  reason     text not null check (reason in ('already_given','complete','not_suitable','patient_declined','later')),
+  given_on   date,
+  until_on   date,
+  note       text check (length(note) <= 500),
+  staff_id   uuid not null,
+  created_at timestamptz not null,
+  undone_at  timestamptz,
+  check ((reason = 'already_given') = (given_on is not null)),
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (staff_id, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists vaccine_decisions_patient_idx on vaccine_decisions (clinic_id, patient_id) where undone_at is null;

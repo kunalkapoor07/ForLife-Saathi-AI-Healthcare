@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
 import type { AuditEntry, ClinicMessage, ConsentRecord, Features, PatientDetail, PatientSummary, Plan } from '../../shared/types.ts';
-import { IMPORT_WARNINGS } from '../../shared/types.ts';
+import { IMPORT_WARNINGS, VACCINE_REASONS } from '../../shared/types.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
 import { draftPlan } from '../ai/llm/tasks.ts';
 import { audit } from '../audit.ts';
 import { doctorOf, renewPatientLink, requireRole, staffOf } from '../auth.ts';
 import type { AppEnv, Services, StaffSession } from '../context.ts';
 import { many, one, withTx, type Db } from '../db.ts';
+import { VACCINES } from '../domain/vaccines.ts';
 import { ANSWER_STATE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
 import { closeCallback } from '../services/callbacks.ts';
@@ -18,10 +19,12 @@ import { schedule } from './operations.ts';
 import { addManualTask, approvePlan, assertPatient, discardDraft, saveDraft } from '../services/plans.ts';
 import { addReport, correctReport, discardReport, patientReports, releaseReport } from '../services/reports.ts';
 import { addContact, clinicTask, clinicTasks, lockTask, moveTask } from '../services/tasks.ts';
+import { decideVaccine, patientVaccines, planVaccine, undoVaccineDecision, vaccineList } from '../services/vaccines.ts';
 import { buildWorklist } from '../services/worklist.ts';
 import { check, idParam, readBody, zDate, zHelpReason, zLang, zNote, zTemplateKey, zTitle, zUuid } from '../validate.ts';
 
 const zNoteText = z.string().max(4000, 'can be at most 4,000 characters');
+const zVaccine = z.enum(VACCINES);
 const zExplanation = z.string().trim().min(1, 'cannot be empty').max(5000, 'can be at most 5,000 characters');
 
 /** Everything clinic staff can do. Handlers check input and roles; services do the work. */
@@ -46,6 +49,31 @@ export function clinicRoutes(services: Services) {
   });
   app.get('/patients', async (c) => c.json({ patients: await patientList(pool, staffOf(c.get('session'))) }));
   app.get('/patients/:id', async (c) => c.json(await patientDetail(pool, staffOf(c.get('session')), idParam(c))));
+
+  // Vaccines to discuss ------------------------------------------------------
+
+  app.get('/vaccines', async (c) => c.json({ patients: await vaccineList(pool, staffOf(c.get('session'))) }));
+  app.get('/patients/:id/vaccines', async (c) => c.json(await patientVaccines(pool, staffOf(c.get('session')), idParam(c))));
+
+  app.post('/patients/:id/vaccines/plan', async (c) => {
+    const session = doctorOf(c.get('session'));
+    const { vaccine } = await readBody(c, z.strictObject({ vaccine: zVaccine }));
+    return c.json(await withTx(pool, (tx) => planVaccine(tx, session, idParam(c), vaccine)), 201);
+  });
+
+  app.post('/patients/:id/vaccines/decide', async (c) => {
+    const session = doctorOf(c.get('session'));
+    const { vaccine, reason, givenOn, note } = await readBody(c, z.strictObject({
+      vaccine: zVaccine, reason: z.enum(VACCINE_REASONS), givenOn: zDate.optional(), note: zNote.optional(),
+    }));
+    await withTx(pool, (tx) => decideVaccine(tx, session, idParam(c), vaccine, { reason, ...(givenOn ? { givenOn } : {}), ...(note ? { note } : {}) }));
+    return c.json({ ok: true }, 201);
+  });
+
+  app.post('/vaccine-decisions/:id/undo', async (c) => {
+    await withTx(pool, (tx) => undoVaccineDecision(tx, doctorOf(c.get('session')), idParam(c)));
+    return c.json({ ok: true });
+  });
 
   // Plans --------------------------------------------------------------------
 
