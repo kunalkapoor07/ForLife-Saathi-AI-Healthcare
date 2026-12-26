@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPEECH_LANG, type UiLang } from '../../../shared/i18n.ts';
 
 /* ---------- Reading aloud ---------- */
@@ -86,10 +86,12 @@ function recognitionCtor(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-export function useMic(lang: UiLang, onHeard: (text: string) => void) {
+export function useMic(lang: UiLang, onHeard: (text: string) => void, scope: string, enabled: boolean) {
   const supported = !!recognitionCtor();
   const [state, setState] = useState<'idle' | 'listening' | 'failed' | 'blocked'>('idle');
   const ref = useRef<Recognition | null>(null);
+  // A delayed consent reply must never start recording after the viewer left.
+  const activeScope = useRef<string | null>(null);
   const heard = useRef(onHeard);
   heard.current = onHeard;
 
@@ -100,12 +102,14 @@ export function useMic(lang: UiLang, onHeard: (text: string) => void) {
     active.onresult = null;
     active.onend = null;
     active.onerror = null;
-    active.abort();
+    try { active.abort(); } catch { /* some browsers already ended recognition */ }
   }, []);
+
+  const cancel = useCallback(() => { abort(); setState('idle'); }, [abort]);
 
   const start = useCallback(() => {
     const Ctor = recognitionCtor();
-    if (!Ctor) return;
+    if (!Ctor || !enabled || activeScope.current !== scope || document.visibilityState !== 'visible') return;
     abort();
     const r = new Ctor();
     let got = false;
@@ -116,18 +120,35 @@ export function useMic(lang: UiLang, onHeard: (text: string) => void) {
     r.continuous = false;
     r.onresult = (e) => {
       const text = e.results[0]?.[0]?.transcript?.trim();
-      if (text) { got = true; heard.current(text.slice(0, 1000)); }
+      if (ref.current === r && text) { got = true; heard.current(text.slice(0, 1000)); }
     };
     r.onerror = (e) => {
+      if (ref.current !== r) return;
       bad = true;
       setState(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'blocked' : 'failed');
     };
-    r.onend = () => { if (!bad) setState(got ? 'idle' : 'failed'); };
+    r.onend = () => {
+      if (ref.current !== r) return;
+      ref.current = null;
+      if (!bad) setState(got ? 'idle' : 'failed');
+    };
     ref.current = r;
-    try { r.start(); setState('listening'); } catch { setState('failed'); }
-  }, [abort, lang]);
+    try { r.start(); setState('listening'); } catch { abort(); setState('failed'); }
+  }, [abort, enabled, lang, scope]);
 
-  const stop = useCallback(() => ref.current?.stop(), []);
-  useEffect(() => { setState('idle'); return abort; }, [abort, lang]);
-  return { supported, state, start, stop };
+  const stop = useCallback(() => { try { ref.current?.stop(); } catch { cancel(); } }, [cancel]);
+  useLayoutEffect(() => {
+    activeScope.current = enabled ? scope : null;
+    setState('idle');
+    const hidden = () => { if (document.visibilityState !== 'visible') cancel(); };
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', cancel);
+    return () => {
+      activeScope.current = null;
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', cancel);
+      abort();
+    };
+  }, [abort, cancel, enabled, lang, scope]);
+  return { supported, state, start, stop, cancel };
 }

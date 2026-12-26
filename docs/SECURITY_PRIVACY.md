@@ -98,10 +98,11 @@ All rows are BUILT. The server checks them; the screens only hide what is not al
 | Purpose | Who gives it | How it ends | Status |
 |---|---|---|---|
 | Share the plan with a named family member | Patient | Patient removes that person. Their link stops at once | BUILT, tested |
-| Use voice | Each person, for their own voice | Choose typing instead | BUILT, tested |
+| Use voice | Each person, for their own voice | Withdraw permission in Ask Saathi; local recording stops immediately, even before a network acknowledgement | BUILT, regression checks |
 | Use Saathi at all, with a notice listing data and purpose | Patient, through the clinic | Needs a clear way to stop | **Not built** |
 | Use of an outside AI model on the note or report | To be decided with counsel | To be decided | **Not built** |
 
+- Ask Saathi stops the microphone when the viewer leaves or the tab is hidden. A delayed permission response cannot start it after leaving the page. Withdrawal stops the local microphone immediately; a failed server update is explicitly marked and can be retried. Voice consent changes are serialized per patient. Browser-level permission is managed through browser settings.
 - Consent to share covers the whole plan. It cannot hide one task yet. An older person may want to keep one thing private, so staff should explain this.
 - We store that consent was given and when. We do not store the exact wording or language shown. That is a gap.
 - A person who helps with the phone can tap "yes" for the patient. The clinic should ask the patient directly.
