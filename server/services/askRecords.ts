@@ -1,10 +1,11 @@
 import { ui } from '../../shared/i18n.ts';
+import { BRING_SOMEONE } from '../../shared/templates.ts';
 import type { AskResult, Intent, Lang, PatientReport, PatientTask } from '../../shared/types.ts';
 import type { HomeSession } from '../context.ts';
 import { one, type Db } from '../db.ts';
 
 type RecordRequest = 'appointment' | 'report';
-type RecordAnswer = Pick<AskResult, 'answer' | 'answerSource' | 'handoff' | 'urgent' | 'evidence'>;
+type RecordAnswer = Pick<AskResult, 'answer' | 'answerSource' | 'handoff' | 'urgent' | 'evidence' | 'suggestedAction'>;
 
 const RECORDS = {
   en: {
@@ -39,11 +40,13 @@ const RECORD_PHRASES: Record<RecordRequest, readonly string[]> = {
     'मेरी अगली अपॉइंटमेंट कब है', 'मेरी अपॉइंटमेंट कब है', 'अगली अपॉइंटमेंट कब है', 'मेरी अपॉइंटमेंट का समय क्या है',
     'डॉक्टर से कब मिलना है', 'मुझे डॉक्टर से कब मिलना है', 'डॉक्टर से अगली मुलाकात कब है', 'डॉक्टर से अगली मुलाक़ात कब है',
     'meri agli appointment kab hai', 'meri appointment kab hai', 'agli appointment kab hai', 'doctor se kab milna hai', 'mujhe doctor se kab milna hai',
+    'nanna mundina appointment yavaga', 'nanna appointment yavaga', 'mundina appointment yavaga', 'nanna mundina bheti yavaga', 'doctor na yavaga nodabeku', 'doctor yavaga sigtare',
     'ನನ್ನ ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ', 'ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ', 'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ', 'ನನ್ನ ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ', 'ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ',
     'ವೈದ್ಯರನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬೇಕು', 'ಡಾಕ್ಟರನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬೇಕು',
   ],
   report: [
     ...['', 'नवीनतम ', 'पिछली '].flatMap((which) => ['पढ़िए', 'पढ़ें', 'पढ़ो', 'दिखाइए', 'दिखाओ', 'में क्या है', 'में क्या लिखा है'].map((end) => `मेरी ${which}रिपोर्ट ${end}`)),
+    'nanna report odi', 'nanna report thorisi', 'nanna report torisi', 'nanna report alli enide', 'nanna report nalli enide',
     'meri report padho', 'meri report padhiye', 'meri report dikhao', 'meri report dikhaiye',
     ...['me', 'mein', 'main'].flatMap((word) => [`meri report ${word} kya hai`, `meri report ${word} kya likha hai`]),
     ...['', 'ಇತ್ತೀಚಿನ '].flatMap((which) => ['ವರದಿಯನ್ನು ಓದಿ', 'ವರದಿ ಓದಿ', 'ವರದಿಯನ್ನು ತೋರಿಸಿ', 'ವರದಿ ತೋರಿಸಿ', 'ವರದಿಯಲ್ಲಿ ಏನಿದೆ'].map((end) => `ನನ್ನ ${which}${end}`)),
@@ -139,4 +142,64 @@ export async function upcomingAppointment(db: Db, session: HomeSession, lang: La
 
 export function recordIntent(request: RecordRequest): Intent {
   return request === 'report' ? 'report_status' : 'when_due';
+}
+
+/** Everyday questions about the clinic itself. The care plan and the health cards cannot answer these. */
+type ClinicQuestion = 'hours' | 'address' | 'companion';
+
+const CLINIC_PATTERNS: Array<[ClinicQuestion, RegExp]> = [
+  ['hours', /^(?:what are (?:the|your) (?:clinic |clinic's |opening |working )?(?:opening )?(?:hours|timings?)|(?:clinic|opening) (?:hours|timings?)|(?:when|what time) (?:is|does|do) (?:the |your )?(?:clinic|you) (?:open|close)|when is the clinic open|is the clinic open(?: (?:now|today|tomorrow|on \w+))?|are you open(?: (?:now|today|tomorrow|on \w+))?)$/u],
+  ['hours', /^(?:(?:क्लिनिक|दवाखाना) (?:कब|कितने बजे) (?:खुलता|बंद होता|खुला रहता) है|क्लिनिक का (?:समय|टाइम) क्या है|(?:क्या )?(?:आज |कल )?क्लिनिक खुला है|clinic (?:kab|kitne baje) (?:khulta|band hota|khula rehta) hai|clinic ka (?:time|timing|samay) kya hai|(?:kya )?(?:aaj |kal )?clinic khula hai)$/u],
+  ['hours', /^(?:ಕ್ಲಿನಿಕ್ (?:ಯಾವಾಗ|ಎಷ್ಟು ಗಂಟೆಗೆ) (?:ತೆರೆಯುತ್ತದೆ|ತೆರೆದಿರುತ್ತದೆ|ಮುಚ್ಚುತ್ತದೆ)|ಕ್ಲಿನಿಕ್ (?:ಸಮಯ|ಟೈಮ್) (?:ಏನು|ಎಷ್ಟು)|clinic (?:yavaga|eshtu gantege) (?:open|terede|teriyutte|close)(?: (?:ide|irutte|agutte))?|clinic (?:time|timing) (?:enu|yenu|eshtu))$/u],
+  ['address', /^(?:where is (?:the |my |your )?clinic|what is (?:the |your )?(?:clinic(?:'s)? )?address(?: of the clinic)?|clinic address|how do i (?:get to|reach|find) the clinic)$/u],
+  ['address', /^(?:क्लिनिक (?:कहाँ|कहां) (?:है|पर है)|क्लिनिक का पता (?:क्या है|बताइए|बताओ)|clinic kaha+n? (?:hai|par hai)|clinic ka (?:pata|address) (?:kya hai|bataiye|batao))$/u],
+  ['address', /^(?:ಕ್ಲಿನಿಕ್ ಎಲ್ಲಿದೆ|ಕ್ಲಿನಿಕ್ ಎಲ್ಲಿ ಇದೆ|ಕ್ಲಿನಿಕ್ ವಿಳಾಸ (?:ಏನು|ಹೇಳಿ)|clinic elli ?ide|clinic (?:vilasa|address) (?:enu|yenu|heli))$/u],
+  ['companion', /^(?:can|could|may|should) i (?:bring|come with|take) (?:my |a |an |some)?(?:son|daughter|wife|husband|sister|brother|family|friend|grandson|granddaughter|relative|caregiver|one|someone|family member)(?: (?:with me|along|together))?(?: to (?:the |my )?(?:clinic|test|visit|appointment))?$/u],
+  ['companion', /^(?:can|could|may) (?:my |a |some)?(?:son|daughter|wife|husband|sister|brother|family|friend|grandson|granddaughter|relative|caregiver|one|someone|family member) (?:come|go|be|sit|stay)(?: (?:with|along|together|there)(?: with)?(?: me)?)?(?: (?:to|in|at|for) (?:the |my )?(?:clinic|test|visit|appointment|room))?$/u],
+  ['companion', /^(?:क्या )?(?:मेरा|मेरी|मेरे|मैं|कोई) ?(?:बेटा|बेटी|पति|पत्नी|भाई|बहन|परिवार|किसी को|अपने बेटे को|अपनी बेटी को)? ?(?:मेरे )?(?:साथ|साथ में) (?:आ सकता है|आ सकती है|आ सकते हैं|ला सकता हूँ|ला सकती हूँ|चल सकता है|चल सकती है)$/u],
+  ['companion', /^(?:kya )?(?:mera|meri|mere|main|koi) ?(?:beta|beti|pati|patni|bhai|behen|parivar|kisi ko|apne bete ko|apni beti ko)? ?(?:mere )?(?:saa?th|saa?th me|saa?th mein) (?:aa? sakta hai|aa? sakti hai|aa? sakte hain|la sakta hu\w*|la sakti hu\w*|chal sakta hai|chal sakti hai)$/u],
+  ['companion', /^(?:ನನ್ನ )?(?:ಮಗ|ಮಗಳು|ಗಂಡ|ಹೆಂಡತಿ|ಅಣ್ಣ|ತಮ್ಮ|ಅಕ್ಕ|ತಂಗಿ|ಯಾರಾದರೂ) (?:ನನ್ನ )?(?:ಜೊತೆ|ಜೊತೆಗೆ|ಜೊತೆಯಲ್ಲಿ) (?:ಬರಬಹುದೇ|ಬರಬಹುದಾ|ಬರಬಹುದು)$/u],
+  ['companion', /^(?:nanna )?(?:maga|magalu|ganda|hendati|yaradaru) (?:nanna )?(?:jothe|jote|jothege|jotege) (?:barabahuda|barbahuda|barabahude)$/u],
+].map(([kind, pattern]) => [kind as ClinicQuestion, new RegExp((pattern as RegExp).source.normalize('NFKC'), 'u')]);
+
+/** Whole questions only, like the record questions above. */
+export function clinicQuestion(question: string): ClinicQuestion | null {
+  const q = normalized(question).replace(/’/gu, "'");
+  return CLINIC_PATTERNS.find(([, pattern]) => pattern.test(q))?.[0] ?? null;
+}
+
+const CLINIC = {
+  en: {
+    hours: 'The clinic gave these opening hours:', address: 'The clinic is at:', phone: 'Phone:',
+    unknown: 'The clinic has not written this here yet. Please call and ask:',
+    companion: 'I have asked the clinic whether someone can come with you. You can also call',
+  },
+  hi: {
+    hours: 'क्लिनिक ने खुलने का यह समय बताया है:', address: 'क्लिनिक का पता:', phone: 'फ़ोन:',
+    unknown: 'क्लिनिक ने यह जानकारी अभी यहाँ नहीं लिखी है। कृपया फ़ोन करके पूछें:',
+    companion: 'मैंने क्लिनिक से पूछा है कि क्या कोई आपके साथ आ सकता है। आप फ़ोन भी कर सकते हैं:',
+  },
+  kn: {
+    hours: 'ಕ್ಲಿನಿಕ್ ತಿಳಿಸಿದ ತೆರೆದಿರುವ ಸಮಯ:', address: 'ಕ್ಲಿನಿಕ್ ವಿಳಾಸ:', phone: 'ಫೋನ್:',
+    unknown: 'ಕ್ಲಿನಿಕ್ ಇದನ್ನು ಇನ್ನೂ ಇಲ್ಲಿ ಬರೆದಿಲ್ಲ. ದಯವಿಟ್ಟು ಫೋನ್ ಮಾಡಿ ಕೇಳಿ:',
+    companion: 'ಯಾರಾದರೂ ನಿಮ್ಮ ಜೊತೆ ಬರಬಹುದೇ ಎಂದು ಕ್ಲಿನಿಕ್ ಅನ್ನು ಕೇಳಿದ್ದೇನೆ. ನೀವು ಫೋನ್ ಸಹ ಮಾಡಬಹುದು:',
+  },
+};
+
+/** Reads out what the clinic saved about itself. It never works out whether the clinic is open right now. */
+export async function clinicInfo(db: Db, session: HomeSession, lang: Lang, kind: 'hours' | 'address'): Promise<RecordAnswer & { intent: Intent }> {
+  const clinic = await one<{ hours: string; address: string }>(db, 'select hours, address from clinics where id = $1', [session.clinicId]);
+  const saved = clinic?.[kind].trim();
+  const text = saved ? `${CLINIC[lang][kind]} ${saved}\n${CLINIC[lang].phone} ${session.clinicPhone}` : `${CLINIC[lang].unknown} ${session.clinicPhone}`;
+  return { ...directAnswer(text), suggestedAction: { type: 'call_clinic' }, intent: 'call_clinic' };
+}
+
+/** The plan may already say to bring someone. If it does not, that is for the clinic to say. */
+export function companionAnswer(lang: Lang, tasks: PatientTask[], phone: string): RecordAnswer & { intent: Intent } {
+  const task = tasks.find((x) => (x.step === 'to_do' || x.step === 'arranged') && x.prepare.includes(BRING_SOMEONE[lang]));
+  if (task) {
+    return { ...directAnswer(`${task.title}: ${BRING_SOMEONE[lang]}`), answerSource: { type: 'approved_plan', taskId: task.id },
+      evidence: [{ kind: 'care', recordId: task.id, label: task.title }], intent: 'how_prepare' };
+  }
+  return { ...directAnswer(`${CLINIC[lang].companion} ${phone}.`), handoff: true, suggestedAction: { type: 'call_clinic' }, intent: 'out_of_scope' };
 }
