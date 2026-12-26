@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { AccountProfile } from '../clinic/AccountProfile.tsx';
 import { PatientReminders, reminderTitle } from './PatientReminders.tsx';
 import { PhoneVerification } from '../clinic/PhoneVerification.tsx';
-import { PATIENT_KEY, PATIENT_LOGIN_KEY } from '../lib/account.ts';
+import { PATIENT_KEY, patientLoginToken } from '../lib/account.ts';
 import { PatientAccount, rememberAccountLang, signOutPatient, type AccountLang } from './PatientAccount.tsx';
 import { ContactPreferences } from './ContactPreferences.tsx';
 import { Ask, clearChat } from './Ask.tsx';
@@ -23,7 +23,7 @@ type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 's
 
 export function PatientApp() {
   const token = useToken();
-  const login = sessionStorage.getItem(PATIENT_LOGIN_KEY);
+  const login = patientLoginToken();
   // A plan link opens the plan it names, even while someone is signed in on this phone.
   if (login && !new URLSearchParams(location.hash.slice(1)).has('t')) {
     return <PatientAccount key={login} login={login} renderClinic={(scope, selector, refresh) =>

@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual, createHmac } from 'node:crypto';
+import { randomBytes, randomInt, scrypt, timingSafeEqual, createHmac } from 'node:crypto';
 import { Hono } from 'hono';
 import * as z from 'zod';
 import type { AppEnv, Services } from '../context.ts';
@@ -25,6 +25,10 @@ const user=z.string().trim().toLowerCase().regex(usernamePattern,usernameHint);
 const pass=z.string().min(12,'Use at least 12 characters.').max(128);
 const clinicPassword=clinicPasswordRules.reduce((schema,rule)=>schema.refine(rule.met,rule.label+'.'),z.string());
 const tokenSchema=z.string().regex(/^[\w-]{43}$/);
+/** Ten characters without look-alikes, shown in two groups so that it can be read out over the phone. */
+const RESET_LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const newResetCode=()=>Array.from({length:10},()=>RESET_LETTERS[randomInt(RESET_LETTERS.length)]).join('');
+const resetCodeSchema=z.string().transform(v=>v.replace(/[\s-]/g,'').toUpperCase()).refine(v=>/^[A-HJKMNP-Z2-9]{10}$/.test(v),'Enter the recovery code.');
 const patientCodeSchema=z.string().transform((value,c)=>{
   const code=normalizePatientInvite(value);
   if(code) return code;
@@ -138,14 +142,25 @@ async function createPatientAccount(db:Db,details:{username:string;name:string;p
   if(!account) throw new AppError('conflict','That username is unavailable. Sign in if you already have an account.');
   return account;
 }
+/**
+ * A clinic may reset a patient's password only while it is the account's one clinic,
+ * so that no clinic can use a reset to reach a record held somewhere else.
+ */
+export const ONLY_THIS_CLINIC=`exists(select 1 from patient_clinic_links l join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
+    where l.account_id=a.id and l.clinic_id=$2 and l.revoked_at is null and not p.archived)
+  and not exists(select 1 from patient_clinic_links l where l.account_id=a.id and l.clinic_id<>$2 and l.revoked_at is null)
+  and not exists(select 1 from patient_clinic_requests r where r.account_id=a.id and r.clinic_id<>$2 and r.status='pending')`;
 export async function issueInvite(db:Db,clinicId:string,staffId:string|null,patientId:string|null){
   const t=newToken();
   await db.query('update account_invites set used_at=now() where clinic_id=$1 and (($2::uuid is not null and staff_id=$2) or ($3::uuid is not null and patient_id=$3)) and used_at is null',[clinicId,staffId,patientId]);
   await db.query("insert into account_invites(token_hash,clinic_id,staff_id,patient_id,expires_at) values($1,$2,$3,$4,now()+interval '7 days')",[hashToken(t),clinicId,staffId,patientId]);
   return t;
 }
-async function loginResult(db:Db,a:Account){
-  const expiresAt=new Date(Date.now()+12*3600000).toISOString();
+/** Only a patient can stay signed in, on their own phone. Staff and admin sessions always end after 12 hours. */
+const REMEMBER_DAYS=30;
+async function loginResult(db:Db,a:Account,remember=false){
+  const hours=remember&&a.role==='patient'?REMEMBER_DAYS*24:12;
+  const expiresAt=new Date(Date.now()+hours*3600000).toISOString();
   if(a.role==='admin'||a.role==='patient'){
     const token=newToken();
     await db.query('insert into account_sessions(token_hash,account_id,expires_at) values($1,$2,$3)',[hashToken(token),a.id,expiresAt]);
@@ -225,14 +240,14 @@ export function accountRoutes({pool,config}:Services){
     }),201);
   });
   app.post('/register-patient',async c=>{
-    const {username,password}=await readBody(c,z.strictObject({username:user,password:clinicPassword}));
+    const {username,password,remember}=await readBody(c,z.strictObject({username:user,password:clinicPassword,remember:z.boolean().optional()}));
     await limit('identity-patient-signup:'+clientIpHash(c,config.secret),5,3600);
     await limit('identity-signup:all',100,3600);
     const hashed=await passwordHash(password), recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
       const a=await createPatientAccount(tx,{username,name:username,phone:'',passwordHash:hashed,recoveryCode});
       await identityAudit(tx,null,a.id,'patient.registered');
-      return {...await loginResult(tx,a),recoveryCode};
+      return {...await loginResult(tx,a,remember),recoveryCode};
     }),201);
   });
   app.get('/patient/clinics',async c=>{
@@ -337,7 +352,7 @@ export function accountRoutes({pool,config}:Services){
     }),202);
   });
   app.post('/login',async c=>{
-    const b=await readBody(c,z.strictObject({username:user,password:z.string().min(1).max(128),audience:z.literal('patient').optional()}));
+    const b=await readBody(c,z.strictObject({username:user,password:z.string().min(1).max(128),audience:z.literal('patient').optional(),remember:z.boolean().optional()}));
     await limit('identity-login-ip:'+clientIpHash(c,config.secret),25,900);
     await limit('identity-login-user:'+createHmac('sha256',config.secret).update(b.username).digest('hex'),10,900);
     const a=await one<Account>(pool,'select * from accounts where username=$1',[b.username]);
@@ -348,17 +363,24 @@ export function accountRoutes({pool,config}:Services){
       const current=await one<Account>(tx,'select * from accounts where id=$1 and disabled_at is null for update',[a.id]);
       if(!current||current.password_hash!==a.password_hash) throw new AppError('unauthorized','Username or password is incorrect.');
       await identityAudit(tx,current.sandbox_id,current.id,'account.signed_in');
-      return loginResult(tx,current);
+      return loginResult(tx,current,b.remember);
     }));
   });
   app.post('/recover',async c=>{
-    const b=await readBody(c,z.strictObject({username:user,recoveryCode:tokenSchema,password:pass}));
+    const b=await readBody(c,z.strictObject({username:user,recoveryCode:z.union([tokenSchema,resetCodeSchema]),password:pass}));
     await limit('identity-recover:'+clientIpHash(c,config.secret),8,3600);
     const hashed=await passwordHash(b.password),recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
-      const a=await one<Account>(tx,'select * from accounts where username=$1 and recovery_hash=$2 and disabled_at is null for update',[b.username,hashToken(b.recoveryCode)]);
-      if(!a) throw new AppError('unauthorized','Username or recovery code is incorrect.');
+      const a=await one<Account>(tx,'select * from accounts where username=$1 and disabled_at is null for update',[b.username]);
+      const codeHash=hashToken(b.recoveryCode);
+      let valid=!!a&&!!await one(tx,'select id from accounts where id=$1 and recovery_hash=$2',[a.id,codeHash]);
+      if(a&&!valid){
+        const reset=await one<{clinic_id:string}>(tx,'select clinic_id from account_reset_codes where account_id=$1 and code_hash=$2 and expires_at>now()',[a.id,codeHash]);
+        valid=!!reset&&!!await one(tx,`select a.id from accounts a where a.id=$1 and a.role='patient' and ${ONLY_THIS_CLINIC}`,[a.id,reset.clinic_id]);
+      }
+      if(!a||!valid) throw new AppError('unauthorized','Username or recovery code is incorrect.');
       await tx.query('update accounts set password_hash=$2,recovery_hash=$3 where id=$1',[a.id,hashed,hashToken(recoveryCode)]);
+      await tx.query('delete from account_reset_codes where account_id=$1',[a.id]);
       await revoke(tx,a.id);await identityAudit(tx,a.sandbox_id,a.id,'account.password_recovered');
       return {recoveryCode};
     }));

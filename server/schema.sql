@@ -458,6 +458,14 @@ create table if not exists patient_invite_challenges (
   expires_at timestamptz not null,
   primary key(account_id,invite_id)
 );
+-- A clinic doctor can give a patient a one-time code to set a new password. The saved recovery code keeps working.
+create table if not exists account_reset_codes (
+  account_id uuid primary key references accounts(id) on delete cascade,
+  clinic_id uuid not null references clinics(id) on delete cascade,
+  code_hash text not null unique,
+  issued_by uuid references staff(id) on delete set null,
+  expires_at timestamptz not null
+);
 -- The clinic code routes a request. It never grants portal access.
 create table if not exists clinic_patient_invite_codes (
   clinic_id uuid primary key references clinics(id) on delete cascade,

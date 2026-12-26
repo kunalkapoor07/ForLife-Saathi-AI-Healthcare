@@ -180,6 +180,7 @@ test.describe('mobile patient enrollment',()=>{
    const riverInvite=await request.post('/api/clinic/access/invite-code',{headers:staffHeaders,data:{}});
    expect(riverInvite.ok()).toBeTruthy();
    const riverCode=(await riverInvite.json()).code;
+   await patient.getByRole('button',{name:'I have an invitation'}).tap();
    await patient.getByLabel('Clinic invitation code (optional)',{exact:true}).fill(riverCode);
    await patient.getByLabel('Username',{exact:true}).fill(patientUsername);
    await patient.getByLabel('Password',{exact:true}).fill(password);
