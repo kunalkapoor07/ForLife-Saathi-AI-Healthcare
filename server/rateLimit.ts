@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
-import type { AppEnv, Services } from './context.ts';
+import type { AppEnv, Services, Session } from './context.ts';
 import { one, type Db } from './db.ts';
 import { AppError } from './errors.ts';
 
@@ -46,16 +46,48 @@ export function limitRequests(services: Services): MiddlewareHandler<AppEnv> {
   };
 }
 
-/** The most rows one sandbox may hold, so a script cannot fill the database. */
-export const CAPS = { plans: 100, reports: 100, messages: 300 } as const;
+type Capped = 'plans' | 'reports' | 'messages';
 
-export async function isFull(db: Db, table: keyof typeof CAPS, clinicId: string): Promise<boolean> {
+/** The most rows one demo may hold, so a script cannot fill the database. */
+export const DEMO_CAPS: Record<Capped, number> = { plans: 100, reports: 100, messages: 300 };
+
+/**
+ * The most a permanent clinic may add in one day in India. Nothing limits what it keeps.
+ * Questions are counted for each patient, so one person cannot use up the clinic's day.
+ */
+export const DAILY_CAPS: Record<Capped, number> = { plans: 500, reports: 500, messages: 100 };
+
+const isPermanent = async (db: Db, clinicId: string): Promise<boolean> =>
+  (await one<{ persistent: boolean }>(db, 'select b.persistent from clinics c join sandboxes b on b.id = c.sandbox_id where c.id = $1', [clinicId]))!.persistent;
+
+async function demoIsFull(db: Db, table: Capped, clinicId: string): Promise<boolean> {
   const row = await one<{ n: number }>(db, `select count(*)::int as n from ${table} where clinic_id = $1`, [clinicId]);
-  return row!.n >= CAPS[table];
+  return row!.n >= DEMO_CAPS[table];
 }
 
-export async function assertRoom(db: Db, table: keyof typeof CAPS, clinicId: string): Promise<void> {
-  if (await isFull(db, table, clinicId)) {
-    throw new AppError('rate_limited', `This demo clinic already has ${CAPS[table]} ${table}. Please start a new demo.`);
+export async function assertRoom(db: Db, table: Capped, session: Pick<Session, 'clinicId' | 'today'>, patientId: string): Promise<void> {
+  const { clinicId, today } = session;
+  if (!(await isPermanent(db, clinicId))) {
+    if (await demoIsFull(db, table, clinicId)) {
+      throw new AppError('rate_limited', `This demo clinic already has ${DEMO_CAPS[table]} ${table}. Please start a new demo.`);
+    }
+    return;
   }
+  const questions = table === 'messages';
+  const row = await one<{ n: number }>(
+    db,
+    `select count(*)::int as n from ${table}
+     where clinic_id = $1 and ${questions ? 'patient_id = $3 and at' : '$3::uuid is not null and created_at'} >= $2::date::timestamp at time zone 'Asia/Kolkata'`,
+    [clinicId, today, patientId],
+  );
+  if (row!.n < DAILY_CAPS[table]) return;
+  throw new AppError('rate_limited', questions
+    ? 'You have sent many questions today, so this one was not saved. Please phone the clinic. In an emergency, call 112.'
+    : `This clinic has added ${DAILY_CAPS[table]} ${table} today, which is the daily limit. Please continue tomorrow.`);
+}
+
+/** An emergency is always saved. Only a full demo loses a made-up message for it; a real clinic never does. */
+export async function makeRoomForUrgent(db: Db, clinicId: string): Promise<void> {
+  if ((await isPermanent(db, clinicId)) || !(await demoIsFull(db, 'messages', clinicId))) return;
+  await one(db, 'delete from messages where id = (select id from messages where clinic_id = $1 order by urgent, handoff, at limit 1)', [clinicId]);
 }
