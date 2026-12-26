@@ -113,7 +113,7 @@ export const GROUPS: Array<{ id: Group; title: string; hint: string }> = [
 ];
 export function groupOf(item: WorklistItem): Group {
   // Asking for a call is asking for help, whatever else is on the item.
-  if (item.callback && item.reason !== 'red_flag_message' && ['requested', 'needs_help'].includes(item.callback.reason)) return 'help';
+  if (item.callback && item.reason !== 'red_flag_message' && ['requested', 'change_visit', 'needs_help'].includes(item.callback.reason)) return 'help';
   switch (item.reason) {
     case 'red_flag_message': return 'urgent';
     case 'help_requested': case 'question_for_clinic': case 'callback_requested': return 'help';
