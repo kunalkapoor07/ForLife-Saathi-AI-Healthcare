@@ -127,7 +127,7 @@ export function PatientError({ error, t, onRetry }: { error: ApiFailure; t: T; o
 }
 
 /** `told` is false until the clinic has really received it, so the screen never says so too early. */
-export function UrgentPanel({ t, onClose, told = true }: { t: T; onClose: () => void; told?: boolean }) {
+export function UrgentPanel({ t, onClose, told = true, closed = false }: { t: T; onClose: () => void; told?: boolean; closed?: boolean }) {
   return (
     <dialog
       ref={(d) => { if (d && !d.open) d.showModal(); }}
@@ -148,7 +148,7 @@ export function UrgentPanel({ t, onClose, told = true }: { t: T; onClose: () => 
           <Icon name="phone" size="1.5em" />
           <span><span className="block text-[1.2rem] leading-tight font-bold">{t('urgentCall108')}</span><span className="block">{t('urgentCall108Sub')}</span></span>
         </a>
-        {told && <p className="m-0">{t('urgentTold')}</p>}
+        {told && <p className={`m-0 ${closed ? 'text-[1.15rem] font-bold' : ''}`}>{t(closed ? 'urgentClosed' : 'urgentTold')}</p>}
         <button className="btn btn-xl mt-auto border-white bg-transparent text-white" onClick={onClose}>{t('urgentClose')}</button>
       </div>
     </dialog>
@@ -156,7 +156,7 @@ export function UrgentPanel({ t, onClose, told = true }: { t: T; onClose: () => 
 }
 
 /** For someone who says they may harm themselves. Quiet on purpose: no red, no alarm sign. The words are fixed and come from the server. */
-export function CarePanel({ answer, answerLang, t, onClose }: { answer: string; answerLang: Lang; t: T; onClose: () => void }) {
+export function CarePanel({ answer, answerLang, t, onClose, closed = false }: { answer: string; answerLang: Lang; t: T; onClose: () => void; closed?: boolean }) {
   return (
     <dialog
       ref={(d) => { if (d && !d.open) d.showModal(); }}
@@ -168,6 +168,7 @@ export function CarePanel({ answer, answerLang, t, onClose }: { answer: string; 
       <div className="mx-auto flex min-h-full max-w-[560px] flex-col gap-4 px-5 py-6">
         <h1 id="care-title" className="m-0 text-[1.6rem]">{t('careTitle')}</h1>
         <p id="care-body" lang={answerLang} className="m-0 text-[1.15rem]">{answer}</p>
+        {closed && <p className="m-0 font-semibold">{t('careClosed')}</p>}
         {([['14416', 'careCall14416', 'careCall14416Sub'], ['112', 'urgentCall112', 'careCall112Sub']] as const).map(([n, k, sub]) => (
           <a key={n} href={`tel:${n}`} className="flex min-h-[104px] items-center gap-4 rounded-2xl border-2 border-pen bg-white px-5 py-3 text-pen no-underline">
             <Icon name="phone" size="2em" />

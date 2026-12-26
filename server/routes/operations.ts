@@ -12,8 +12,9 @@ import { many, one, withTx, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clientIpHash, takeToken } from '../rateLimit.ts';
 import { idParam, readBody, zDate, zLang, zTitle, zUuid } from '../validate.ts';
+import { clinicSchedule as readSchedule } from '../services/alerts.ts';
 import { closeCallback, openCallback } from '../services/callbacks.ts';
-import { SLOT_PROBLEM, slotProblem, USUAL_MINUTES, VISIT_MINUTES, type BookedSlot, type ClinicSchedule, type VisitTime } from '../../shared/appointments.ts';
+import { SLOT_PROBLEM, slotProblem, USUAL_MINUTES, VISIT_MINUTES, type BookedSlot, type VisitTime } from '../../shared/appointments.ts';
 const code = z.string().regex(/^[\w-]{43}$/);
 const patientForm = z.strictObject({name:zTitle, age:z.number().int().min(18).max(120), language:zLang, livesWith:z.enum(['alone','spouse','family']), about:z.string().max(500), textSize:z.enum(['normal','large','xlarge']),phone:patientPhoneSchema.optional(),contactPermission:z.boolean().optional(),birthDate:zDate.nullable().optional(),gender:z.enum(['','female','male','other','prefer_not_to_say']).optional(),address:z.string().trim().max(300).optional(),emergencyName:z.string().trim().max(120).optional(),emergencyPhone:z.union([phoneSchema,z.literal('')]).optional(),assignedDoctorId:zUuid.nullable().optional()});
 const appointmentPurpose=z.enum(['follow_up','consultation','report_review','other']);
@@ -217,10 +218,7 @@ export function operationsRoutes({pool}:Services) {
   });
   app.get('/schedule',async c=>{
     const s=staffOf(c.get('session'));
-    return c.json(await one<ClinicSchedule>(pool,`select
-        case when open_days is null then null else jsonb_build_object('days',open_days,'opens',to_char(opens_at,'HH24:MI'),'closes',to_char(closes_at,'HH24:MI')) end as hours,
-        coalesce((select jsonb_agg(day::text order by day) from clinic_closed_days where clinic_id=$1 and day>=$2),'[]') as "closedDays"
-      from clinics where id=$1`,[s.clinicId,s.today]));
+    return c.json(await readSchedule(pool,s.clinicId,s.today));
   });
   app.put('/schedule',async c=>{
     const s=staffOf(c.get('session')),b=await readBody(c,clinicSchedule);

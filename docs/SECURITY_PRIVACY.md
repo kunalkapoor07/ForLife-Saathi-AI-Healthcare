@@ -56,6 +56,8 @@
 | 13 | Shared clinic computer left open | Nothing in the demo. The browser keeps the demo tokens until the demo ends or expires | **Gap.** Real use needs sign-in and a time limit |
 | 14 | An insider reads or changes data | Changes go to an audit log | BUILT. Reading is not logged. Someone with database access can edit the log |
 | 15 | Emergency message is missed | Fixed 112 or 108 message does not wait for staff | BUILT. It is not reliable: on fresh test sentences the software caught 63 of 80 emergency signs. A rule also catches wrong doses and dangerous sugar, oxygen and pressure readings, with limits no clinician has approved yet. So questions are off by default for a clinic, and on in this demo only, marked as a trial. Every patient screen has a 112 button that uses no AI |
+| | | Staff browsers ring for an urgent message. A second person is rung if nobody opens it in time | BUILT, tested. It depends on the browser, the phone's settings and the push service of Google, Mozilla, Microsoft or Apple, so it can fail. It never replaces 112 |
+| | | The alert is an empty push. Its words are fixed on the device: "Urgent item in Saathi" | BUILT. The push service learns the time and the browser's address, not who or what it is about. The delayed check on Vercel's queue carries only a message id |
 | 16 | A supplier package is compromised | Lock file fixes versions | BUILT. No automatic scan |
 
 Note on `config.ts`: if `APP_SECRET` is not set, the key for IP hashes is derived from the database address. Set a separate secret in any real deployment.

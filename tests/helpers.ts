@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { ClinicTask, DemoStart, PatientDetail, PatientHome, TemplateKey } from '../shared/types.ts';
 import { createApp } from '../server/app.ts';
+import type { AlertHost } from '../server/context.ts';
 import type { LlmConfig } from '../server/config.ts';
 import { createPool } from '../server/db.ts';
 
@@ -14,9 +15,9 @@ export interface Reply<T = any> {
 }
 
 /** One app with its own pool. Requests go through `fetch`, as they do in production. */
-export function startApp(llm: LlmConfig | null = null) {
+export function startApp(llm: LlmConfig | null = null, alerts?: AlertHost) {
   const pool: pg.Pool = createPool(TEST_DATABASE_URL);
-  const app = createApp({ pool, config: { databaseUrl: TEST_DATABASE_URL, secret: 'test', llm } });
+  const app = createApp({ pool, config: { databaseUrl: TEST_DATABASE_URL, secret: 'test', llm }, ...(alerts ? { alerts } : {}) });
 
   async function call<T = any>(token: string | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply<T>> {
     const response = await app.fetch(new Request(`http://test${path}`, {

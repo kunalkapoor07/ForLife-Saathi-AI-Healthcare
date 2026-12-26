@@ -115,6 +115,10 @@ Built with AI coding agents. MIT licence.
 
 The operations API integration test covers multi-clinic isolation, registration, portal authorization, approved-task scheduling, idempotence, retries, callbacks, archiving and staff revocation.
 
+## Alerts for urgent messages
+
+Staff turn alerts on in **Settings**, once for each browser that should ring. During clinic hours everyone with alerts on is rung. After hours it is the person named there, and a second person if nobody opens the message in time. Nothing needs to be configured: the key pair is made on first use. On Vercel the later check runs through Vercel Queues (`api/alert-check.mjs`, `vercel.json`); on a plain Node server it is a timer, and any open staff screen also starts a check that was missed. An iPhone needs Saathi on its Home Screen first.
+
 ## Phase 1: persistent accounts and clinic directory
 
 Use **/signup** to create a clinic administrator account with a username and password. A private workspace and initial clinic are created. Sign in at **/login**; the admin can open the clinic as a coordinator, create other clinics, invite doctors/coordinators, manage fictional patient records and create single-use patient invitations. Patient and staff invitations are bound to the clinic and valid for seven days. Patients open an invitation link, or enter the clinic code, and then create an account or sign in; see [clinic memberships](docs/DATABASE.md#clinic-memberships). **/recover** consumes the single-use recovery code displayed at enrollment and rotates it; all prior login sessions are revoked. Account sessions are twelve hours, tokens are hashed in the database and passwords use salted scrypt. Persistent workspaces are excluded from demo cleanup. Existing expiring demos remain separate and use **/demo-login** for legacy staff codes.
