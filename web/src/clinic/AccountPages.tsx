@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { staffSignedIn } from '../lib/session.ts';
 import { LANG_NAME, UI_LANGS } from '../../../shared/i18n.ts';
 import { clinicPasswordRules, usernamePattern } from '../../../shared/signup.ts';
 import { inviteInputPattern, normalizePatientInvite } from '../../../shared/patientInvite.ts';
@@ -42,6 +43,11 @@ export function AccountPages(){
  useEffect(()=>{
    if(!recover&&linkInvite&&patientLoginToken()) go(patientInvitePath(linkInvite),true);
  },[linkInvite,recover]);
+ // Opened from the home screen icon: people who are still signed in go straight to their own pages.
+ useEffect(()=>{
+   if(new URLSearchParams(location.search).get('app')!=='1') return;
+   if(patientLoginToken()) go('/p',true); else if(staffSignedIn()) go('/clinic',true);
+ },[]);
  const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const [name,setName]=useState(''),[phone,setPhone]=useState('');
  const [invite,setInvite]=useState(''),[permission,setPermission]=useState(false);
