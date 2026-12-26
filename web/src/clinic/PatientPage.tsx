@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ClinicTask, PatientDetail, PatientLinks, StaffRole, TransitionOption } from '../../../shared/types.ts';
-import { relDays, stamp } from '../lib/dates.ts';
+import { longDate, relDays, stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { rememberPatientLink } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
@@ -8,10 +8,11 @@ import { copyText, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
+import { StepSheet } from './WorkSheets.tsx';
 import { VaccinePanel } from './Vaccines.tsx';
 import { auditAction, auditText, HELP, LANG_EN, LIVES, MOVE, OUTCOME, STATE } from './words.ts';
 
-type Open = { kind: 'call' | 'message' | 'edit'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
+type Open = { kind: 'step'; task: ClinicTask } | { kind: 'call' | 'message' | 'edit'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
 
 export function PatientPage({ id }: { id: string }) {
   const { api, tick, demo, role, say } = useClinic();
@@ -61,7 +62,7 @@ export function PatientPage({ id }: { id: string }) {
           <h2 className="mt-0 mb-2 text-xl">Open tasks ({openTasks.length})</h2>
           {openTasks.length === 0 && <p>No open tasks. Start a new plan after the next visit.</p>}
           <ul className="sheet m-0 list-none p-0">
-            {openTasks.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} onAssign={(a) => void act.run(async () => { await api.patchTask(t.id, { assignee: a }); say(`Given to the ${a}.`); await reload(); })} role={role} />)}
+            {openTasks.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}
           </ul>
 
           {closed.length > 0 && (
@@ -99,17 +100,17 @@ export function PatientPage({ id }: { id: string }) {
 
       {open?.kind === 'call' && <CallSheet task={asRef(open.task)} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={asRef(open.task)} onClose={() => setOpen(null)} />}
+      {open?.kind === 'step' && <StepSheet item={{ key: `task:${open.task.id}`, title: open.task.title, patientName: patient.name, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'edit' && <EditTaskSheet task={open.task} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );
 }
 
-function TaskRow({ task: t, today, role, onOpen, onAssign }: { task: ClinicTask; today: string; role: StaffRole; onOpen: (o: Open) => void; onAssign?: (a: StaffRole) => void }) {
+function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: string; role: StaffRole; onOpen: (o: Open) => void }) {
   const s = STATE[t.state];
   const closed = ['confirmed', 'cancelled'].includes(t.state);
   const late = !!t.dueOn && t.dueOn < today && !closed;
-  const to = t.assignee === 'doctor' ? 'coordinator' : 'doctor';
   const primary = t.allowed.find((o) => ['confirmed', 'reviewed'].includes(o.to)) ?? t.allowed.find((o) => o.to === 'arranged');
   const others = t.allowed.filter((o) => o !== primary);
   return (
@@ -124,6 +125,7 @@ function TaskRow({ task: t, today, role, onOpen, onAssign }: { task: ClinicTask;
         {t.state === 'needs_help' && t.helpReason && <p className="mt-1 mb-0"><strong>{HELP[t.helpReason]}.</strong> {t.helpNote && `“${t.helpNote}”`}</p>}
         {t.sourceQuote && <p className="mt-1 mb-0 text-soft">From the note: “{t.sourceQuote}”</p>}
         {t.doctorNote && <p className="mt-1 mb-0">Note to patient: {t.doctorNote}</p>}
+        {t.owner && !closed && <p className="mt-1 mb-0">Next step: <strong>{t.owner.name}</strong>, {longDate(t.owner.nextOn)}</p>}
         {t.contacts[0] && <p className="mt-1 mb-0 text-soft">Last contact {stamp(t.contacts[0].at)}: {OUTCOME[t.contacts[0].outcome].toLowerCase()}{t.contacts[0].note ? ` (${t.contacts[0].note})` : ''}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {primary && <button className={`btn ${primary.to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} onClick={() => onOpen({ kind: 'move', task: t, option: primary })}>{MOVE[primary.to]}</button>}
@@ -136,7 +138,7 @@ function TaskRow({ task: t, today, role, onOpen, onAssign }: { task: ClinicTask;
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'call', task: t })}>Log a contact</button>}
                 {others.map((o) => <button key={o.to} className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: o })}>{MOVE[o.to]}</button>)}
                 {role === 'doctor' && !closed && <button className="btn" onClick={() => onOpen({ kind: 'edit', task: t })}>Change task or date</button>}
-                {onAssign && !closed && <button className="btn" onClick={() => onAssign(to)}>Give to {to}</button>}
+                {!closed && <button className="btn" onClick={() => onOpen({ kind: 'step', task: t })}>{t.owner ? 'Change owner' : 'Name an owner'}</button>}
               </div>
             </details>
           )}

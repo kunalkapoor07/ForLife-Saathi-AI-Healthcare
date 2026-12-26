@@ -75,7 +75,7 @@ ForLife runs the service, so a clinic can be healthy and rarely log in (hypothes
 - **Denominator:** all weeks since onboarding for every clinic that was onboarded, including clinics that stopped. Exclude weeks the clinic was closed.
 - **Cleared** means a known outcome, or a next step with a name and a date. It counts whether ForLife or the clinic did it.
 - **Drifting clinic:** fails for 3 weeks in a row. Someone visits. Nobody sends a "we miss you" message.
-- **Source:** plans and audit log. `activeDays` in the API is supporting information only. The API does not return retained clinic-weeks yet.
+- **Source:** `GET /api/clinic/review` for one clinic and `GET /api/workspace/review` for all clinics of a workspace. Working days come from the clinic's hours, or Monday to Saturday. A task the patient declined is an outcome, so it does not count as an exception. If staff move a due date, the task counts from the new date. `activeDays` is supporting information only.
 
 **Why not daily use:** our base case gives about 4.2 exceptions a week per clinic. A new one appears on only half of working days. If ForLife handles 70% of them, the clinic sees about 1.2 a week. A daily habit (something new on 80% of days) would need about 46 plans a month. Plan for a twice-weekly review plus urgent alerts. (ANALYSIS on assumed inputs)
 

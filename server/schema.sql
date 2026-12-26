@@ -624,3 +624,34 @@ create table if not exists vaccine_decisions (
   foreign key (staff_id, clinic_id) references staff (id, clinic_id) on delete cascade
 );
 create index if not exists vaccine_decisions_patient_idx on vaccine_decisions (clinic_id, patient_id) where undone_at is null;
+
+-- Who takes the next step on one worklist item, and by when. A new choice adds a row, so the weekly review can see when it was made.
+create table if not exists work_steps (
+  id         bigint generated always as identity primary key,
+  clinic_id  uuid not null,
+  patient_id uuid not null,
+  item_key   text not null check (item_key ~ '^(task|message|plan|callback|visit):[0-9a-f-]{36}$'),
+  owner_id   uuid not null,
+  next_on    date not null,
+  set_by     uuid not null,
+  at         timestamptz not null,
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade,
+  foreign key (owner_id, clinic_id) references staff (id, clinic_id) on delete cascade,
+  foreign key (set_by, clinic_id) references staff (id, clinic_id) on delete cascade
+);
+create index if not exists work_steps_item_idx on work_steps (clinic_id, item_key, id desc);
+
+-- A missed visit stays on the worklist until it is booked again or closed. Visits missed before these columns existed do not come back.
+alter table appointments add column if not exists missed_at timestamptz;
+alter table appointments add column if not exists missed_reason text;
+alter table appointments add column if not exists missed_closed_at timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid='appointments'::regclass and conname='appointment_missed_reason') then
+    alter table appointments add constraint appointment_missed_reason
+      check (missed_reason in ('forgot','transport','unwell','cost','not_wanted','not_reached','other'));
+  end if;
+end $$;
+
+-- When a clinic started. Unknown for clinics made before this column existed.
+alter table clinics add column if not exists created_at timestamptz;
+alter table clinics alter column created_at set default now();

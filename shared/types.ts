@@ -125,10 +125,16 @@ export type WorklistReason =
   | 'not_opened' // P4 approved 2+ days ago, patient has not said it is clear
   | 'callback_requested' // P2 patient asked the clinic to call
   | 'reminder_unanswered' // P3 reminder tries ended without reaching them
+  | 'visit_missed' // P3 a booked visit was missed; ask why and book again
   | 'recently_contacted' // P5 late or due soon, but someone reached them today
   | 'no_date'; // P5 approved without a due date
 
-export type WorklistType = 'task' | 'message' | 'plan' | 'callback';
+export type WorklistType = 'task' | 'message' | 'plan' | 'callback' | 'visit';
+export const MISSED_REASONS = ['forgot', 'transport', 'unwell', 'cost', 'not_wanted', 'not_reached', 'other'] as const;
+export type MissedReason = (typeof MISSED_REASONS)[number];
+/** The named person who takes the next step on a work item, and the day it is planned for. */
+export interface WorkOwner { id: string; name: string; role: StaffRole; nextOn: IsoDate }
+export interface StaffName { id: string; name: string; role: StaffRole }
 /** Why a callback is open. The last three come from a simulated reminder call. */
 export type CallbackReason = 'requested' | 'change_visit' | 'needs_help' | 'no_answer' | 'wrong_number';
 export interface OpenCallback { id: string; reason: CallbackReason; reasonText: string; at: IsoTime }
@@ -147,10 +153,11 @@ export type NextAction =
   | 'review' // doctor reads the report
   | 'close' // confirm after the review
   | 'approve_plan'
+  | 'rebook' // ask why the visit was missed, then book again
   | 'set_date';
 
 export interface WorklistItem {
-  /** Stable key for lists: "task:<id>", "message:<id>", "plan:<id>" or "callback:<id>". */
+  /** Stable key for lists: "task:<id>", "message:<id>", "plan:<id>", "callback:<id>" or "visit:<id>". */
   key: string;
   type: WorklistType;
   /** Set for type 'task', and for messages that are about one task. */
@@ -181,6 +188,10 @@ export interface WorklistItem {
   /** Active caregiver the patient agreed to share with, if any. */
   familyContact?: { name: string; relation: string };
   assignee: StaffRole;
+  /** Missing while nobody is named. */
+  owner?: WorkOwner;
+  /** For type 'visit'. */
+  missedVisit?: { id: string; reason: MissedReason | null };
   lastContactAt: IsoTime | null;
   lastContactOutcome: ContactOutcome | null;
 }
@@ -232,6 +243,8 @@ export interface ClinicTask {
   state: TaskState;
   dueOn: IsoDate | null;
   assignee: StaffRole;
+  /** Set when the whole patient is loaded and someone is named. */
+  owner?: WorkOwner;
   doctorNote: string | null;
   sourceQuote: string | null;
   sourceStart: number | null;
@@ -491,6 +504,38 @@ export interface PatientDetail {
   caregivers: Caregiver[];
   audit: AuditEntry[];
 }
+
+export interface ClinicWeek {
+  /** Monday and Sunday. */
+  from: IsoDate;
+  to: IsoDate;
+  /** Patients whose plan the doctor approved. */
+  recommended: number;
+  opened: number;
+  cleared: number;
+  /** Items whose two working days ended this week, and how many of them were cleared in time. */
+  due: number;
+  onTime: number;
+  /** 'closed': the clinic had no working day that week. */
+  result: 'running' | 'kept' | 'missed' | 'closed';
+}
+
+export interface ReviewItem { key: string; patientId: string; patientName: string; title: string; reasonText: string; openedOn: IsoDate; owner?: WorkOwner }
+
+export interface ClinicReview {
+  today: IsoDate;
+  /** Newest first. */
+  weeks: ClinicWeek[];
+  drifting: boolean;
+  /** Not acted on within two working days, or the planned date has passed. Longest wait first. */
+  stuck: ReviewItem[];
+  /** Newer items that nobody is named for yet. */
+  unowned: ReviewItem[];
+  owners: Array<{ name: string; items: number }>;
+}
+
+/** What a workspace admin sees: counts only, no patients. */
+export interface ClinicFollowUp { id: string; name: string; weeks: ClinicWeek[]; drifting: boolean; open: number; stuck: number }
 
 export type VaccineKey = Extract<TemplateKey, 'flu_vaccine' | 'pneumococcal_vaccine' | 'shingles_vaccine'>;
 

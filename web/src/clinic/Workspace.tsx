@@ -6,6 +6,7 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
 import { ClinicFields,emptyClinic,type ClinicInput } from './AccountPages.tsx';
 import { AccountProfile } from './AccountProfile.tsx';
+import { ClinicsFollowUp } from './ClinicsFollowUp.tsx';
 import { PhoneVerification } from './PhoneVerification.tsx';
 
 type Clinic={id:string;name:string;patients:number;phone:string;email:string;address:string;hours:string;registration_number:string;phone_verified:boolean};
@@ -66,6 +67,7 @@ export function Workspace(){
         {persistent&&<><p className="m-0">{c.email} · {c.address||'No address'} · {c.hours||'Hours not set'}</p><PhoneVerification token={token} clinicId={c.id} clinicPhone={c.phone} clinicVerified={c.phone_verified} onVerified={()=>void reload()}/><div className="flex gap-2 mb-3"><button className="btn btn-pen" onClick={()=>run(async()=>{const d=await call<DemoSession>('POST','/api/accounts/admin/clinic/'+c.id+'/open',token,{});adoptStaffSession(d);go('/clinic');})}>Manage patients</button><button className="btn" onClick={()=>{setEditing(c.id);setForm({name:c.name,phone:c.phone,email:c.email,address:c.address,hours:c.hours,registrationNumber:c.registration_number});window.scrollTo(0,0);}}>Edit clinic</button></div></>}
         {directory.data?.staff.filter(s=>s.clinic_id===c.id).map(s=><div key={s.id} className="flex items-center justify-between gap-3 border-t border-line py-2"><span>{s.name} · {s.role}</span>{s.enabled?<button className="btn" disabled={action.busy} onClick={()=>run(async()=>{await call('POST',base+'/staff/'+s.id+'/revoke',token,{});await reload();})}>Revoke access</button>:<span>Revoked / expired</span>}</div>)}</section>)}
       {directory.data?.clinics.length===0&&<p>No clinics yet. Create your first clinic above.</p>}
+      <ClinicsFollowUp token={token}/>
       {persistent&&<section><h2>Account activity</h2><button className="btn" onClick={()=>void history.reload()}>Refresh activity</button><ul className="list-none p-0">{history.data?.events.map((e,i)=><li key={i} className="border-b border-line py-2">{e.action.replaceAll('.',' ').replaceAll('_',' ')} · {new Date(e.at).toLocaleString()}</li>)}</ul></section>}
     </>}
   </main></>;
