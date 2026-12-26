@@ -61,6 +61,14 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await expect(page.getByRole('main')).toBeFocused();
   await expect(page).toHaveURL(dashboardUrl);
 
+  // Large text is the default for new patients, so it keeps two tiles side by side on phones too.
+  await page.getByRole('button', { name: `A+ ${ui('en', 'textSizeLarge')}` }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-size', 'large');
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectTwoColumns(page);
+  }
+
   await page.getByRole('button', { name: 'My appointments', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
@@ -80,6 +88,9 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.locator('html')).toHaveAttribute('data-size', 'xlarge');
     await expectOneColumn(page);
+    await page.getByRole('button', { name: `A+ ${ui(language, 'textSizeLarge')}` }).click();
+    await expectTwoColumns(page);
+    await page.getByRole('button', { name: `A++ ${ui(language, 'textSizeLargest')}` }).click();
     current = language;
   }
   // Where there is room for two, larger text keeps two.

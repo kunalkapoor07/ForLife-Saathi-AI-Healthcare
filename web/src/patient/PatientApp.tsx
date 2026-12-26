@@ -142,10 +142,10 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
           <SizeControl size={p.size} onChange={p.setSize} t={t} />
         </div>
         {load.error && <div className="mt-4"><PatientError error={load.error} t={t} onRetry={() => void reload()} /></div>}
-        {view !== 'home' && (
-          <button className="btn btn-xl mt-4 px-4" onClick={() => toHome()}><Icon name="back" />{t('back')}</button>
-        )}
-        {showcase&&<a className="btn mt-4" href="/clinic"><Icon name="back"/> {patientWords(lang).demo}</a>}
+        {(view !== 'home' || showcase) && <div className="mt-4 flex flex-wrap items-center gap-3">
+          {view !== 'home' && <button className="btn btn-xl px-4" onClick={() => toHome()}><Icon name="back" />{t('back')}</button>}
+          {showcase && <a className="btn min-h-11" href="/clinic"><Icon name="clinic"/> {patientWords(lang).demo}</a>}
+        </div>}
         {view === 'home' && <>
           {dashboard ? <PatientOverview ctx={ctx} open={open} /> : <>
             <Home ctx={ctx} notice={notice} setNotice={setNotice} open={open} />
@@ -230,17 +230,18 @@ function patientDate(day:string,slot:string,lang:PatientCtx['lang']){
  const locale={en:'en-IN',hi:'hi-IN',kn:'kn-IN'}[lang];
  return new Intl.DateTimeFormat(locale,{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(day+'T'+slot+':00+05:30'));
 }
-function PatientOverview({ctx,open}:{ctx:PatientCtx;open:(v:View)=>void}){
+function PatientOverview({ctx,open}:{ctx:PatientCtx;open:(v:View,recordId?:string)=>void}){
  const {home,lang,t}=ctx,w=patientWords(lang);
  const load=useLoad(()=>ctx.api.appointments(),[ctx.api]);
  const next=load.data?.appointments.filter(a=>a.status==='booked'&&a.day>=home.today).sort((a,b)=>a.day.localeCompare(b.day))[0];
- const count=home.tasks.filter(a=>a.step==='to_do'||a.step==='arranged').length;
- const hasOpenTasks=count>0;
+ const openTasks=home.tasks.filter(a=>a.step==='to_do'||a.step==='arranged').sort((a,b)=>(a.dueOn??'9999').localeCompare(b.dueOn??'9999'));
+ const nextTask=openTasks[0];
  const action=(view:View,icon:IconName,label:string,primary=false)=> <button className={`patient-action ${primary?'primary':''}`} onClick={()=>open(view)}><Icon name={icon} size={30}/>{label}</button>;
  return <><div className="patient-overview-header"><div className="patient-welcome"><h1 className="mt-0 mb-1 text-[1.5rem]">{w.hello}, {home.patient.name}</h1><p className="m-0">{home.clinic.name}</p></div>
- <section className="patient-next rounded-2xl border-2 border-line bg-white p-4"><h2 className="mt-0 mb-1 flex items-center gap-2 text-[1.1rem]"><Icon name="calendar" size={22}/>{w.next}</h2>{load.error?<PatientError error={load.error} t={t} onRetry={()=>void load.reload()}/>:!load.data?<p role="status">{w.loading}</p>:next?<><p className="m-0 font-bold">{patientDate(next.day,next.slot,lang)}</p><p className="m-0 text-soft">{w.purposes[next.purpose]}</p></>:<p className="m-0">{w.none}</p>}</section></div>
+ <section className="patient-next rounded-2xl border-2 border-line bg-white p-4"><h2 className="mt-0 mb-1 flex items-center gap-2 text-[1.1rem]"><Icon name="calendar" size={22}/>{w.next}</h2>{load.error?<PatientError error={load.error} t={t} onRetry={()=>void load.reload()}/>:!load.data?<p role="status">{w.loading}</p>:next?<><p className="m-0 font-bold">{patientDate(next.day,next.slot,lang)}</p><p className="m-0 text-soft">{w.purposes[next.purpose]}</p></>:<p className="m-0">{w.none}</p>}</section>
+ {nextTask&&<button className="patient-next-task" onClick={()=>open('care',nextTask.id)}><span>{t(nextTask.overdue?'nextLate':'next')}</span><strong>{nextTask.doctorTitle||nextTask.title}</strong>{nextTask.dueText&&<span>{nextTask.dueText}</span>}</button>}</div>
  <div className="patient-tiles">{action('care','list',w.care,true)}{action('appointments','calendar',w.appointments)}{action('reminders','bell',reminderTitle(lang))}{action('timeline','later',timelineTitle(lang))}{action('ask','mic',t('askSaathi'))}{action('reports','file',t('reports'))}{action('settings','settings',w.settings)}<ClinicContact ctx={ctx} className="patient-action" size={30}/></div>
- {hasOpenTasks?<p className="text-soft mt-2">{w.pending}: <strong>{count}</strong></p>:''}</>;
+ {openTasks.length>0&&<p className="text-soft mt-2">{w.pending}: <strong>{openTasks.length}</strong></p>}</>;
 }
 function PatientAppointments({ctx,recordId}:{ctx:PatientCtx;recordId:string|undefined}){
  const {lang,t,home}=ctx,w=patientWords(lang),load=useLoad(()=>ctx.api.appointments(),[ctx.api]);
