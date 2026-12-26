@@ -48,6 +48,11 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 | `GET`, `PUT /api/clinic/operations/schedule` `{hours, closedDays}` | Opening hours and closed days. Booking warns outside them and never refuses |
 | `GET /api/clinic/patients` | All patients with task counts |
 | `GET /api/clinic/patients/:id` | One patient: plans, tasks, reports, questions, consents, family, history |
+| `GET /api/clinic/vaccines` | Patients with a vaccine to discuss. Started courses first, then the next booked visit |
+| `GET /api/clinic/patients/:id/vaccines` | One patient's vaccines to discuss (reason, source, last dose), those already on a plan, and past decisions |
+| `POST /api/clinic/patients/:id/vaccines/plan` `{vaccine}` D | Puts it on the open draft, or a new one. The patient sees it only after approval. 409 when it is already on a plan |
+| `POST /api/clinic/patients/:id/vaccines/decide` `{vaccine, reason, givenOn?, note?}` D | Records an earlier dose (`already_given`, with its date) or takes the vaccine off the list: `complete` and `not_suitable` for good, `patient_declined` for a year, `later` for 3 months |
+| `POST /api/clinic/vaccine-decisions/:id/undo` D | Takes a decision back |
 | `POST /api/clinic/patients/:id/plan/draft` `{noteText}` | Drafts tasks from a note. 403 `feature_off` when `plan_drafter` is off |
 | `POST /api/clinic/patients/:id/plans` `{noteText?}` | An empty draft, filled by hand. Works with every AI switch off |
 | `POST /api/clinic/plans/:id/tasks` `{templateKey, title?, dueOn?, doctorNote?}` | Adds one task to a draft |
