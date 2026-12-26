@@ -164,6 +164,10 @@ export async function buildHome(db: Db, session: HomeSession, lang: Lang): Promi
 
 export async function setVoiceConsent(tx: pg.PoolClient, session: HomeSession, granted: boolean): Promise<ConsentResult> {
   const caregiverId = session.caregiver?.id ?? null;
+  // Serialize consent writes for this patient, even when the viewer's first
+  // consent row does not exist yet. Concurrent grants must not leave duplicate
+  // active permission rows, and a revocation must observe earlier grants.
+  await tx.query('select id from patients where clinic_id = $1 and id = $2 for update', [session.clinicId, session.patientId]);
   await one(
     tx,
     `update consents set revoked_at = $4 where patient_id = $1 and clinic_id = $2 and purpose = 'voice'

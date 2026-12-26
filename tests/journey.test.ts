@@ -218,6 +218,24 @@ describe('questions', () => {
     expect((await call<Worklist>(box.coordinator, 'GET', '/api/clinic/worklist')).body.items.some((i) => i.messageId === reply.body.messageId)).toBe(false);
   });
 
+  it('serializes concurrent voice grants and allows the patient to withdraw them', async () => {
+    const fixture = await demo();
+    const patient = fixture.patient('Lakshmi');
+    const set = (granted: boolean) => call(patient.patientToken, 'POST', '/api/p/consent', { purpose: 'voice', granted });
+    const grants = await Promise.all(Array.from({ length: 5 }, () => set(true)));
+    expect(grants.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    const count = async () => Number((await pool.query(
+      `select count(*) from consents where patient_id = $1 and purpose = 'voice' and caregiver_id is null and revoked_at is null`,
+      [patient.id],
+    )).rows[0].count);
+    expect(await count()).toBe(1);
+    expect((await fixture.home(patient.patientToken)).consents.voice).toBe(true);
+    expect((await set(false)).status).toBe(200);
+    expect(await count()).toBe(0);
+    expect((await fixture.home(patient.patientToken)).consents.voice).toBe(false);
+    expect((await ask(patient.patientToken, 'when is my test', { via: 'voice' })).body.error.code).toBe('consent_required');
+  });
+
   it('answers an emergency even with questions off and no voice consent', async () => {
     const token = box.patient('Lakshmi').patientToken;
     expect((await ask(token, 'when is my test', { via: 'voice' })).body.error.code).toBe('consent_required');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { UiKey } from '../../../shared/i18n.ts';
 import { EDUCATION_QUESTIONS, isEducationFollowup } from '../../../server/ai/knowledge.ts';
 import type { AskEvidence, AskKnowledgeTopic, AskResult, PatientTask, SafetyAnswer } from '../../../shared/types.ts';
@@ -56,7 +56,8 @@ function rememberChat(scope: string, turns: Turn[]) {
 
 /** Self-harm gets the calm panel. The number is a second check: only the fixed self-harm reply names Tele-MANAS. */
 const isSelfHarm = (r: AskResult) => r.intent === 'self_harm' || r.answer.includes('14416');
-const playLocally = (r: AskResult) => !r.evidence?.every((source) => source.kind === 'health_reference');
+// Private or unknown provenance must stay on-device, including an empty evidence list.
+const playLocally = (r: AskResult) => !(r.evidence?.length && r.evidence.every((source) => source.kind === 'health_reference'));
 
 export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   ctx: PatientCtx; focusTask?: PatientTask; onSent: (n: Notice) => void; onOpenRecord?: (destination: Destination, recordId?: string) => void;
@@ -76,9 +77,13 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   const [tapped, setTapped] = useState<{ messageId: string; sign: SafetyAnswer; open: boolean; failed: boolean } | null>(null);
   const [voiceNotice, setVoiceNotice] = useState(false);
   const [voiceOk, setVoiceOk] = useState(home.consents.voice);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [revokePending, setRevokePending] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState<UiKey | null>(null);
+  const voiceRequest = useRef<object | null>(null);
   const [flow, setFlow] = useState<{ flow: Flow; task: PatientTask; preset?: 'transport' | 'cost' } | null>(null);
   const [choosing, setChoosing] = useState<Flow | null>(null);
-  const mic = useMic(lang, setHeard);
+  const mic = useMic(lang, setHeard, scope, home.qaEnabled);
   const answerRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -89,7 +94,19 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   const result = latest?.result;
   const previousTopic = result && !result.handoff && !result.urgent ? result.knowledge?.topic : undefined;
 
-  useEffect(() => setVoiceOk(home.consents.voice), [ctx.token, home.consents.voice]);
+  useEffect(() => {
+    setVoiceOk(home.consents.voice);
+    if (!home.consents.voice) { mic.cancel(); setHeard(null); }
+  }, [ctx.token, home.consents.voice, mic.cancel]);
+  // Invalidate consent replies on teardown or a new viewer/language. The mic
+  // lifecycle also checks its current scope before starting or reporting audio.
+  useLayoutEffect(() => {
+    voiceRequest.current = null;
+    setVoiceBusy(false);
+    setRevokePending(false);
+    setVoiceMessage(null);
+    return () => { voiceRequest.current = null; };
+  }, [scope, lang, home.qaEnabled]);
   useEffect(() => {
     setSourceHint(false);
     if (chat && chat.scope !== scope) clearChat();
@@ -108,6 +125,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
 
   async function send(question: Question) {
     if (request.current) return;
+    mic.cancel();
     setSourceHint(false);
     const current = new AbortController();
     request.current = current;
@@ -148,6 +166,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   }
 
   function newChat() {
+    mic.cancel();
     clearChat();
     setTurns([]);
     setSourceHint(false);
@@ -188,8 +207,47 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   const closeUrgent = () => { setUrgent(null); void reload(); };
   const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) void ask(text.trim(), 'text'); };
   async function allowVoice() {
+    if (voiceRequest.current) return;
     setVoiceNotice(false);
-    try { await api.voiceConsent(true); setVoiceOk(true); mic.start(); } catch (e) { setAsked(null); setError(toFailure(e)); }
+    setVoiceBusy(true);
+    setVoiceMessage(null);
+    const pending = {};
+    voiceRequest.current = pending;
+    try {
+      await api.voiceConsent(true);
+      if (voiceRequest.current !== pending) return;
+      setVoiceOk(true);
+      setRevokePending(false);
+      mic.start();
+    } catch (e) {
+      if (voiceRequest.current === pending) { setAsked(null); setError(toFailure(e)); }
+    } finally {
+      if (voiceRequest.current === pending) { voiceRequest.current = null; setVoiceBusy(false); }
+    }
+  }
+  async function revokeVoice() {
+    if (voiceRequest.current) return;
+    // Stop locally immediately even if the consent API is unavailable. Never
+    // report successful withdrawal until the server acknowledges it.
+    mic.cancel();
+    setHeard(null);
+    setVoiceOk(false);
+    setVoiceBusy(true);
+    setRevokePending(true);
+    setVoiceMessage(null);
+    const pending = {};
+    voiceRequest.current = pending;
+    try {
+      await api.voiceConsent(false);
+      if (voiceRequest.current !== pending) return;
+      setRevokePending(false);
+      setVoiceMessage('voiceRevoked');
+      void reload();
+    } catch {
+      if (voiceRequest.current === pending) setVoiceMessage('voiceRevokeFailed');
+    } finally {
+      if (voiceRequest.current === pending) { voiceRequest.current = null; setVoiceBusy(false); }
+    }
   }
 
   const action = result?.suggestedAction;
@@ -226,6 +284,8 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
       <h1 className="mt-5 mb-1 text-[1.5rem]">{t('askTitle')} <span className="tag align-middle text-[1rem]" data-tone="late">{t('trial')}</span></h1>
       <p className="mt-0 mb-3">{t('askSub')}</p>
       <p className="mt-0 mb-5 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('trialNote')}</p>
+      {(voiceOk || revokePending) && <button type="button" className="btn btn-xl mb-3 w-full" disabled={voiceBusy} onClick={() => void revokeVoice()}>{t(revokePending ? 'voiceRetryRevoke' : 'voiceRevoke')}</button>}
+      {voiceMessage && <p role="status" className="mb-3 rounded-lg bg-wash p-3 text-ink">{t(voiceMessage)}</p>}
 
       <div aria-live="polite">
         {busy && <p className="rounded-xl bg-wash p-4 font-semibold">{t('askThinking')}…</p>}
@@ -281,7 +341,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
           <div className="grid gap-3">
             <button className="btn btn-xl btn-pen" onClick={() => void ask(heard, 'voice')}><Icon name="check" />{t('askHeardRight')}</button>
             <button className="btn btn-xl" onClick={() => { setText(heard.slice(0, 1000)); setHeard(null); requestAnimationFrame(() => composerRef.current?.focus()); }}>{healthCopy.edit}</button>
-            <button className="btn btn-xl" onClick={() => { setHeard(null); mic.start(); }}><Icon name="mic" />{t('askHeardWrong')}</button>
+            <button className="btn btn-xl" onClick={() => { setHeard(null); if (voiceOk && !revokePending) mic.start(); }}><Icon name="mic" />{t('askHeardWrong')}</button>
             <button className="btn btn-xl btn-plain" onClick={() => setHeard(null)}>{t('cancel')}</button>
           </div>
         </section>
@@ -290,7 +350,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
           {mic.supported && (
             <button
               className={`btn btn-xl min-h-[104px] w-full text-[1.3rem] ${mic.state === 'listening' ? 'btn-help listening' : 'btn-pen'}`}
-              disabled={busy}
+              disabled={busy || voiceBusy || revokePending}
               onClick={() => (mic.state === 'listening' ? mic.stop() : voiceOk ? mic.start() : setVoiceNotice(true))}
             >
               <Icon name={mic.state === 'listening' ? 'stop' : 'mic'} />
@@ -329,7 +389,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         <PatientSheet title={t('voiceNoticeTitle')} lang={lang} backLabel={t('voiceNoticeNo')} onClose={() => setVoiceNotice(false)}>
           <p className="mt-0">{t('voiceNoticeBody')}</p>
           <div className="grid gap-3">
-            <button className="btn btn-xl btn-pen" onClick={() => void allowVoice()}>{t('voiceNoticeYes')}</button>
+            <button className="btn btn-xl btn-pen" disabled={voiceBusy} onClick={() => void allowVoice()}>{t('voiceNoticeYes')}</button>
           </div>
         </PatientSheet>
       )}
