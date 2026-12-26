@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
 import { audit } from '../audit.ts';
-import { doctorOf, staffOf } from '../auth.ts';
+import { doctorOf, hashToken, staffOf } from '../auth.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { many, one, withTx } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
+import { takeToken } from '../rateLimit.ts';
 import { idParam, readBody, zUuid } from '../validate.ts';
-import { identityAudit } from './accounts.ts';
+import { identityAudit, newResetCode, ONLY_THIS_CLINIC } from './accounts.ts';
 
 export function patientAccessRoutes({ pool }: Services) {
   const app = new Hono<AppEnv>();
@@ -20,6 +21,15 @@ export function patientAccessRoutes({ pool }: Services) {
       await tx.query('insert into clinic_patient_invite_codes(clinic_id) values($1) on conflict(clinic_id) do nothing', [staff.clinicId]);
       return one<{code:string}>(tx, 'select code from clinic_patient_invite_codes where clinic_id=$1', [staff.clinicId]);
     }));
+  });
+
+  /** For the Overview and Notifications. Every staff member may see that someone is waiting; only a doctor sees who. */
+  app.get('/requests/count', async c => {
+    const staff = staffOf(c.get('session'));
+    const row = await one<{pending:number}>(pool, `select count(*)::int as pending
+      from patient_clinic_requests r join accounts a on a.id=r.account_id
+      where r.clinic_id=$1 and r.status='pending' and a.role='patient' and a.disabled_at is null`, [staff.clinicId]);
+    return c.json({ pending: row!.pending });
   });
 
   app.get('/requests', async c => {
@@ -74,6 +84,32 @@ export function patientAccessRoutes({ pool }: Services) {
       const clinic=await one<{sandbox_id:string}>(tx,'select sandbox_id from clinics where id=$1',[doctor.clinicId]);
       await identityAudit(tx,clinic!.sandbox_id,target.account_id,patient?'patient.clinic_approved':'patient.clinic_declined');
       return {status};
+    }));
+  });
+
+  /** A one-time code for a patient who lost their password and their saved recovery code. The clinic never sees the password. */
+  app.post('/patients/:id/reset-code', async c => {
+    const doctor = doctorOf(c.get('session'));
+    const patientId = idParam(c);
+    await readBody(c,z.strictObject({}));
+    return c.json(await withTx(pool, async tx => {
+      const target=await one<{account_id:string}>(tx,
+        'select account_id from patient_clinic_links where patient_id=$1 and clinic_id=$2 and revoked_at is null',[patientId,doctor.clinicId]);
+      if (!target) throw notFound('Connected patient account');
+      if (!await takeToken(tx,'reset-code:'+patientId,5,3600)) throw new AppError('rate_limited','Too many codes for this patient. Try again later.');
+      const account=await one<{username:string}>(tx,"select username from accounts where id=$1 and role='patient' and disabled_at is null for update",[target.account_id]);
+      if (!account) throw notFound('Connected patient account');
+      if (!await one(tx,`select a.id from accounts a where a.id=$1 and ${ONLY_THIS_CLINIC}`,[target.account_id,doctor.clinicId])) {
+        throw new AppError('conflict','This account is also used at another clinic, so one clinic cannot reset it. The patient needs their saved recovery code.');
+      }
+      const code=newResetCode();
+      await tx.query(`insert into account_reset_codes(account_id,clinic_id,code_hash,issued_by,expires_at) values($1,$2,$3,$4,now()+interval '1 hour')
+        on conflict(account_id) do update set clinic_id=excluded.clinic_id,code_hash=excluded.code_hash,issued_by=excluded.issued_by,expires_at=excluded.expires_at`,
+        [target.account_id,doctor.clinicId,hashToken(code),doctor.staffId]);
+      await audit(tx,doctor,'patient.reset_code_issued',{patientId});
+      const clinic=await one<{sandbox_id:string}>(tx,'select sandbox_id from clinics where id=$1',[doctor.clinicId]);
+      await identityAudit(tx,clinic!.sandbox_id,target.account_id,'patient.reset_code_issued');
+      return {username:account.username,code:code.slice(0,5)+'-'+code.slice(5)};
     }));
   });
 
