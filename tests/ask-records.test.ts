@@ -101,8 +101,7 @@ describe('Ask Saathi evidence', () => {
     const [task] = (await box.home(patientToken)).tasks;
     expect(task!.templateKey).toBe('bone_density_test');
     const cases = [
-      ['en', 'What is asthma?'], ['en', 'What is cholesterol?'], ['en', 'What is anaemia?'], ['en', 'What is creatinine?'],
-      ['en', 'What is thyroid?'], ['en', 'What is bone cancer?'], ['en', 'What is an MRI test?'], ['en', 'Tell me about asthma'],
+      ['en', 'What is asthma?'], ['en', 'What is anaemia?'], ['en', 'What is bone cancer?'], ['en', 'What is an MRI test?'], ['en', 'Tell me about asthma'],
       ['hi', 'अस्थमा क्या है?'], ['en', 'asthma kya hai'], ['kn', 'ಅಸ್ತಮಾ ಎಂದರೇನು?'],
     ] as const;
     for (const [lang, question] of cases) {

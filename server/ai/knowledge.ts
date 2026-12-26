@@ -1,4 +1,4 @@
-import type { AskKnowledgeTopic, Lang } from '../../shared/types.ts';
+import type { AskKnowledgeTopic, Lang, TemplateKey } from '../../shared/types.ts';
 
 // Small curated retrieval corpus: concise general education only, not diagnosis.
 // Sources are provider-authored public health pages; no unvalidated generated advice.
@@ -43,6 +43,56 @@ export const EXTRA_HEALTH_INFO = {
     hi: 'दस्त में मल पतला या पानी जैसा हो जाता है। इससे शरीर में पानी की कमी हो सकती है। वयस्क थोड़ा-थोड़ा पानी पी सकते हैं, यदि डॉक्टर ने तरल सीमित न किया हो। परेशानी बनी रहे, पानी न टिके या खून आए तो शीघ्र चिकित्सा लें।',
     kn: 'ಅತಿಸಾರ ಎಂದರೆ ಸಡಿಲ ಅಥವಾ ನೀರಿನಂತಹ ಮಲ ವಿಸರ್ಜನೆ. ದ್ರವ ನಷ್ಟದಿಂದ ನಿರ್ಜಲೀಕರಣ ಆಗಬಹುದು. ವೈದ್ಯರು ದ್ರವ ಸೇವನೆಗೆ ಮಿತಿ ಹಾಕದಿದ್ದರೆ ವಯಸ್ಕರು ಸ್ವಲ್ಪ ಸ್ವಲ್ಪ ನೀರು ಕುಡಿಯಬಹುದು. ಲಕ್ಷಣಗಳು ಮುಂದುವರಿದರೆ, ದ್ರವ ಉಳಿಯದಿದ್ದರೆ ಅಥವಾ ರಕ್ತ ಕಂಡುಬಂದರೆ ಬೇಗ ವೈದ್ಯಕೀಯ ನೆರವು ಪಡೆಯಿರಿ.',
   },
+  cholesterol: {
+    en: 'Cholesterol is a fatty substance in the blood. A cholesterol blood test can show the total amount, HDL, which is often called good cholesterol, and non-HDL, which is the rest. Your doctor looks at the result together with the rest of your health.',
+    hi: 'कोलेस्ट्रॉल खून में पाया जाने वाला वसा जैसा पदार्थ है। इसकी खून की जाँच कुल मात्रा, HDL (जिसे अक्सर अच्छा कोलेस्ट्रॉल कहते हैं) और बाकी यानी नॉन-HDL बता सकती है। डॉक्टर नतीजे को आपकी बाकी सेहत के साथ मिलाकर देखते हैं।',
+    kn: 'ಕೊಲೆಸ್ಟ್ರಾಲ್ ರಕ್ತದಲ್ಲಿರುವ ಕೊಬ್ಬಿನಂತಹ ವಸ್ತು. ಇದರ ರಕ್ತ ಪರೀಕ್ಷೆ ಒಟ್ಟು ಪ್ರಮಾಣ, HDL (ಇದನ್ನು ಒಳ್ಳೆಯ ಕೊಲೆಸ್ಟ್ರಾಲ್ ಎನ್ನುತ್ತಾರೆ) ಮತ್ತು ಉಳಿದ ನಾನ್-HDL ಅನ್ನು ತೋರಿಸಬಹುದು. ವೈದ್ಯರು ಫಲಿತಾಂಶವನ್ನು ನಿಮ್ಮ ಒಟ್ಟು ಆರೋಗ್ಯದೊಂದಿಗೆ ನೋಡುತ್ತಾರೆ.',
+  },
+  kidney_test: {
+    en: 'A kidney blood test measures creatinine, a waste product made by the muscles. Healthy kidneys filter it out of the blood. Doctors use the test to check how the kidneys are working, and often use the result to work out a number called eGFR.',
+    hi: 'किडनी की खून की जाँच क्रिएटिनिन नापती है, जो मांसपेशियों से बनने वाला बेकार पदार्थ है। स्वस्थ किडनी इसे खून से छान देती है। डॉक्टर इससे देखते हैं कि किडनी कैसे काम कर रही है, और अक्सर इससे eGFR नाम का अंक निकालते हैं।',
+    kn: 'ಕಿಡ್ನಿ ರಕ್ತ ಪರೀಕ್ಷೆಯು ಕ್ರಿಯಾಟಿನಿನ್ ಅನ್ನು ಅಳೆಯುತ್ತದೆ. ಇದು ಸ್ನಾಯುಗಳಿಂದ ಉಂಟಾಗುವ ತ್ಯಾಜ್ಯ. ಆರೋಗ್ಯವಂತ ಕಿಡ್ನಿಗಳು ಇದನ್ನು ರಕ್ತದಿಂದ ಸೋಸುತ್ತವೆ. ಕಿಡ್ನಿಗಳು ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತಿವೆ ಎಂದು ನೋಡಲು ವೈದ್ಯರು ಇದನ್ನು ಬಳಸುತ್ತಾರೆ, ಮತ್ತು ಇದರಿಂದ eGFR ಎಂಬ ಸಂಖ್ಯೆಯನ್ನು ಲೆಕ್ಕ ಹಾಕುತ್ತಾರೆ.',
+  },
+  cbc: {
+    en: 'A CBC, or complete blood count, is a blood test that counts red cells, white cells and platelets. It also measures haemoglobin, which carries oxygen. Your doctor reads these numbers together, not one at a time.',
+    hi: 'CBC यानी खून की पूरी जाँच में लाल कोशिकाएँ, सफ़ेद कोशिकाएँ और प्लेटलेट गिने जाते हैं। इसमें हीमोग्लोबिन भी नापा जाता है, जो ऑक्सीजन ले जाता है। डॉक्टर इन सब अंकों को साथ में देखते हैं, अलग-अलग नहीं।',
+    kn: 'CBC ಅಂದರೆ ಸಂಪೂರ್ಣ ರಕ್ತ ಪರೀಕ್ಷೆ. ಇದರಲ್ಲಿ ಕೆಂಪು ಕಣ, ಬಿಳಿ ಕಣ ಮತ್ತು ಪ್ಲೇಟ್‌ಲೆಟ್‌ಗಳನ್ನು ಎಣಿಸುತ್ತಾರೆ. ಆಮ್ಲಜನಕ ಸಾಗಿಸುವ ಹಿಮೋಗ್ಲೋಬಿನ್ ಅನ್ನೂ ಅಳೆಯುತ್ತಾರೆ. ವೈದ್ಯರು ಈ ಸಂಖ್ಯೆಗಳನ್ನು ಒಟ್ಟಿಗೆ ನೋಡುತ್ತಾರೆ.',
+  },
+  thyroid_test: {
+    en: 'The thyroid is a small gland in the front of the neck. Its hormones control how the body uses energy. The usual blood test measures TSH, a signal from the brain that tells the thyroid how much hormone to make.',
+    hi: 'थायरॉइड गर्दन के सामने की एक छोटी ग्रंथि है। इसके हार्मोन तय करते हैं कि शरीर ऊर्जा का इस्तेमाल कैसे करे। आम तौर पर खून की जाँच TSH नापती है। यह दिमाग से आने वाला संकेत है जो थायरॉइड को बताता है कि कितना हार्मोन बनाना है।',
+    kn: 'ಥೈರಾಯ್ಡ್ ಕುತ್ತಿಗೆಯ ಮುಂಭಾಗದಲ್ಲಿರುವ ಚಿಕ್ಕ ಗ್ರಂಥಿ. ದೇಹ ಶಕ್ತಿಯನ್ನು ಹೇಗೆ ಬಳಸಬೇಕು ಎಂಬುದನ್ನು ಇದರ ಹಾರ್ಮೋನುಗಳು ನಿಯಂತ್ರಿಸುತ್ತವೆ. ಸಾಮಾನ್ಯ ರಕ್ತ ಪರೀಕ್ಷೆ TSH ಅನ್ನು ಅಳೆಯುತ್ತದೆ. ಎಷ್ಟು ಹಾರ್ಮೋನ್ ಬೇಕು ಎಂದು ಥೈರಾಯ್ಡ್‌ಗೆ ತಿಳಿಸುವ ಮೆದುಳಿನ ಸಂಕೇತ ಇದು.',
+  },
+  urine_acr: {
+    en: 'This urine test compares two things: albumin, a protein, and creatinine, a waste product. Albumin in the urine can be an early sign that the kidneys need attention. Doctors often use it for people with diabetes or high blood pressure, even when they feel well.',
+    hi: 'पेशाब की यह जाँच दो चीज़ों की तुलना करती है: एल्ब्यूमिन नाम का प्रोटीन और क्रिएटिनिन नाम का बेकार पदार्थ। पेशाब में एल्ब्यूमिन इस बात का शुरुआती संकेत हो सकता है कि किडनी पर ध्यान देने की ज़रूरत है। मधुमेह या ज़्यादा बीपी वालों के लिए डॉक्टर इसे अक्सर कराते हैं, भले ही वे ठीक महसूस करें।',
+    kn: 'ಈ ಮೂತ್ರ ಪರೀಕ್ಷೆ ಎರಡು ವಸ್ತುಗಳನ್ನು ಹೋಲಿಸುತ್ತದೆ: ಅಲ್ಬುಮಿನ್ ಎಂಬ ಪ್ರೋಟೀನ್ ಮತ್ತು ಕ್ರಿಯಾಟಿನಿನ್ ಎಂಬ ತ್ಯಾಜ್ಯ. ಮೂತ್ರದಲ್ಲಿ ಅಲ್ಬುಮಿನ್ ಇದ್ದರೆ ಕಿಡ್ನಿಗೆ ಗಮನ ಬೇಕು ಎಂಬುದರ ಆರಂಭಿಕ ಸೂಚನೆ ಆಗಿರಬಹುದು. ಮಧುಮೇಹ ಅಥವಾ ಅಧಿಕ ಬಿಪಿ ಇರುವವರಿಗೆ, ಚೆನ್ನಾಗಿದ್ದರೂ, ವೈದ್ಯರು ಇದನ್ನು ಮಾಡಿಸುತ್ತಾರೆ.',
+  },
+  ecg: {
+    en: 'An ECG records the electrical signals of the heart, including its rate and rhythm. Small sticky patches on the chest, arms and legs are joined to a machine. It is usually quick and painless.',
+    hi: 'ECG दिल के विद्युत संकेत दर्ज करता है, जैसे धड़कन की गति और लय। छाती, हाथ और पैरों पर छोटे चिपकने वाले पैच लगाकर मशीन से जोड़े जाते हैं। यह आम तौर पर जल्दी हो जाता है और दर्द नहीं होता।',
+    kn: 'ECG ಹೃದಯದ ವಿದ್ಯುತ್ ಸಂಕೇತಗಳನ್ನು, ಅಂದರೆ ಬಡಿತದ ವೇಗ ಮತ್ತು ಲಯವನ್ನು ದಾಖಲಿಸುತ್ತದೆ. ಎದೆ, ಕೈ ಮತ್ತು ಕಾಲುಗಳಿಗೆ ಚಿಕ್ಕ ಅಂಟು ಪಟ್ಟಿಗಳನ್ನು ಹಚ್ಚಿ ಯಂತ್ರಕ್ಕೆ ಜೋಡಿಸುತ್ತಾರೆ. ಇದು ಸಾಮಾನ್ಯವಾಗಿ ಬೇಗ ಮುಗಿಯುತ್ತದೆ ಮತ್ತು ನೋವಾಗುವುದಿಲ್ಲ.',
+  },
+  bone_density: {
+    en: 'A DEXA scan uses low-dose X-rays to measure how dense the bones are. It is quick and painless, and the dose is much lower than a standard X-ray. It is mainly used to check for osteoporosis, which makes bones easier to break.',
+    hi: 'DEXA स्कैन कम मात्रा वाले एक्स-रे से हड्डियों का घनत्व नापता है। यह जल्दी हो जाता है, दर्द नहीं होता, और इसमें किरणें सामान्य एक्स-रे से बहुत कम होती हैं। इसका मुख्य काम ऑस्टियोपोरोसिस देखना है, जिसमें हड्डियाँ आसानी से टूट सकती हैं।',
+    kn: 'DEXA ಸ್ಕ್ಯಾನ್ ಕಡಿಮೆ ಪ್ರಮಾಣದ ಎಕ್ಸ್‌ರೇ ಬಳಸಿ ಮೂಳೆಗಳ ಸಾಂದ್ರತೆಯನ್ನು ಅಳೆಯುತ್ತದೆ. ಇದು ಬೇಗ ಮುಗಿಯುತ್ತದೆ, ನೋವಾಗುವುದಿಲ್ಲ, ಮತ್ತು ಕಿರಣಗಳು ಸಾಮಾನ್ಯ ಎಕ್ಸ್‌ರೇಗಿಂತ ತುಂಬಾ ಕಡಿಮೆ. ಮೂಳೆಗಳು ಸುಲಭವಾಗಿ ಮುರಿಯುವ ಆಸ್ಟಿಯೋಪೊರೋಸಿಸ್ ಇದೆಯೇ ಎಂದು ನೋಡಲು ಇದನ್ನು ಮುಖ್ಯವಾಗಿ ಬಳಸುತ್ತಾರೆ.',
+  },
+  blood_sugar: {
+    en: 'A blood sugar test measures the glucose in your blood at the time of the test. It is used to check for diabetes and to follow it. A fasting test and a random test are done differently, so ask the clinic which one you have.',
+    hi: 'शुगर की जाँच बताती है कि जाँच के समय खून में कितना ग्लूकोज़ है। इससे मधुमेह का पता लगाया जाता है और उस पर नज़र रखी जाती है। खाली पेट वाली और किसी भी समय वाली जाँच अलग होती हैं, इसलिए क्लिनिक से पूछें कि आपकी कौन सी है।',
+    kn: 'ಶುಗರ್ ಪರೀಕ್ಷೆಯು ಆ ಸಮಯದಲ್ಲಿ ರಕ್ತದಲ್ಲಿರುವ ಗ್ಲೂಕೋಸ್ ಅನ್ನು ಅಳೆಯುತ್ತದೆ. ಮಧುಮೇಹವನ್ನು ಪತ್ತೆಮಾಡಲು ಮತ್ತು ಗಮನಿಸಲು ಇದನ್ನು ಬಳಸುತ್ತಾರೆ. ಖಾಲಿ ಹೊಟ್ಟೆಯ ಪರೀಕ್ಷೆ ಮತ್ತು ಯಾವುದೇ ಸಮಯದ ಪರೀಕ್ಷೆ ಬೇರೆ ಬೇರೆ, ಆದ್ದರಿಂದ ನಿಮ್ಮದು ಯಾವುದು ಎಂದು ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  },
+  eye_check: {
+    en: 'Diabetic eye screening looks for changes that diabetes can cause at the back of the eye. These can harm sight if they are not treated. You read letters on a chart, and then photos of the back of your eyes are taken.',
+    hi: 'मधुमेह वालों की आँखों की जाँच में आँख के पीछे के वे बदलाव देखे जाते हैं जो मधुमेह से हो सकते हैं। इलाज न हो तो इनसे नज़र को नुकसान हो सकता है। आप चार्ट पर अक्षर पढ़ते हैं और फिर आँखों के पिछले हिस्से की फ़ोटो ली जाती है।',
+    kn: 'ಮಧುಮೇಹ ಇರುವವರ ಕಣ್ಣಿನ ಪರೀಕ್ಷೆಯಲ್ಲಿ ಕಣ್ಣಿನ ಹಿಂಭಾಗದಲ್ಲಿ ಮಧುಮೇಹದಿಂದ ಆಗಬಹುದಾದ ಬದಲಾವಣೆಗಳನ್ನು ನೋಡುತ್ತಾರೆ. ಚಿಕಿತ್ಸೆ ಇಲ್ಲದಿದ್ದರೆ ಇವು ದೃಷ್ಟಿಗೆ ಹಾನಿ ಮಾಡಬಹುದು. ನೀವು ಚಾರ್ಟ್‌ನಲ್ಲಿ ಅಕ್ಷರ ಓದುತ್ತೀರಿ, ನಂತರ ಕಣ್ಣಿನ ಹಿಂಭಾಗದ ಫೋಟೋ ತೆಗೆಯುತ್ತಾರೆ.',
+  },
+  foot_check: {
+    en: 'A diabetic foot check looks at the skin of the feet, the blood flow and the feeling in them. You take off your shoes and socks, and the clinician looks at your whole foot, also between the toes.',
+    hi: 'मधुमेह वालों के पैरों की जाँच में पैरों की त्वचा, खून का बहाव और छूने का एहसास देखा जाता है। आप जूते और मोज़े उतारते हैं, और पूरा पैर देखा जाता है, उँगलियों के बीच भी।',
+    kn: 'ಮಧುಮೇಹ ಇರುವವರ ಪಾದಗಳ ಪರೀಕ್ಷೆಯಲ್ಲಿ ಪಾದದ ಚರ್ಮ, ರಕ್ತದ ಹರಿವು ಮತ್ತು ಸ್ಪರ್ಶ ತಿಳಿಯುತ್ತದೆಯೇ ಎಂದು ನೋಡುತ್ತಾರೆ. ಚಪ್ಪಲಿ ಮತ್ತು ಕಾಲುಚೀಲ ತೆಗೆಯಬೇಕು. ಬೆರಳುಗಳ ನಡುವೆ ಸೇರಿ ಪೂರ್ತಿ ಪಾದವನ್ನು ನೋಡುತ್ತಾರೆ.',
+  },
 } as const;
 
 export const HEALTH_SOURCES = {
@@ -57,12 +107,28 @@ export const HEALTH_SOURCES = {
   vaccination: { name: 'NHS – Vaccination', url: 'https://www.nhs.uk/vaccinations/why-vaccination-is-important-and-the-safest-way-to-protect-yourself/' },
   headache: { name: 'NHS – Headaches', url: 'https://www.nhs.uk/symptoms/headaches/' },
   diarrhea: { name: 'NHS – Diarrhoea and vomiting', url: 'https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/' },
+  cholesterol: { name: 'NHS – Cholesterol levels', url: 'https://www.nhs.uk/conditions/high-cholesterol/cholesterol-levels/' },
+  kidney_test: { name: 'MedlinePlus – Creatinine test', url: 'https://medlineplus.gov/lab-tests/creatinine-test/' },
+  cbc: { name: 'MedlinePlus – CBC blood test', url: 'https://medlineplus.gov/ency/article/003642.htm' },
+  thyroid_test: { name: 'MedlinePlus – TSH test', url: 'https://medlineplus.gov/lab-tests/tsh-thyroid-stimulating-hormone-test/' },
+  urine_acr: { name: 'MedlinePlus – Microalbumin creatinine ratio', url: 'https://medlineplus.gov/lab-tests/microalbumin-creatinine-ratio/' },
+  ecg: { name: 'NHS – Electrocardiogram (ECG)', url: 'https://www.nhs.uk/tests-and-treatments/electrocardiogram/' },
+  bone_density: { name: 'NHS – Bone density scan (DEXA scan)', url: 'https://www.nhs.uk/tests-and-treatments/dexa-scan/' },
+  blood_sugar: { name: 'MedlinePlus – Blood glucose test', url: 'https://medlineplus.gov/lab-tests/blood-glucose-test/' },
+  eye_check: { name: 'NHS – Diabetic eye screening', url: 'https://www.nhs.uk/tests-and-treatments/diabetic-eye-screening/' },
+  foot_check: { name: 'Diabetes UK – Annual foot check', url: 'https://www.diabetes.org.uk/about-diabetes/looking-after-diabetes/complications/feet/what-can-i-expect-at-my-annual-foot-check' },
 } as const satisfies Record<AskKnowledgeTopic, { name: string; url: string }>;
 
 export function healthReferences(topics: readonly AskKnowledgeTopic[]) {
   // The cold passage also describes coughs, so it cites both pages. A set avoids repeats.
   return [...new Set(topics.flatMap<{ name: string; url: string }>((topic) => topic === 'cold_cough' ? [HEALTH_SOURCES.cold_cough, HEALTH_SOURCES.cough] : [HEALTH_SOURCES[topic]]))];
 }
+
+/** A patient who has one of these on their plan hears about their own task, not the general card. */
+export const TOPIC_TASKS: Partial<Record<AskKnowledgeTopic, TemplateKey>> = {
+  cholesterol: 'lipid_test', kidney_test: 'kidney_test', cbc: 'cbc_test', thyroid_test: 'thyroid_test', urine_acr: 'urine_acr_test',
+  ecg: 'ecg_test', bone_density: 'bone_density_test', blood_sugar: 'fasting_sugar_test', eye_check: 'eye_check', foot_check: 'foot_check',
+};
 
 export type KnowledgeTopic = AskKnowledgeTopic;
 export type KnowledgeLanguage = Lang;
@@ -78,6 +144,16 @@ const ALIASES: Record<KnowledgeTopic, readonly string[]> = {
   vaccination: ['vaccination','vaccine','vaccines','a vaccine','टीका','टीकाकरण','वैक्सीन','teeka','tika','ಲಸಿಕೆ','ಲಸಿಕಾಕರಣ'],
   headache: ['headache','a headache','सिरदर्द','सिर दर्द','sir dard','sirdard','ತಲೆನೋವು'],
   diarrhea: ['diarrhoea','diarrhea','loose stools','दस्त','loose motion','dast','ಅತಿಸಾರ'],
+  cholesterol: ['cholesterol','cholesterol test','cholesterol blood test','lipid test','lipid profile','कोलेस्ट्रॉल','कोलेस्ट्रॉल की जाँच','कोलेस्ट्रॉल की जांच','कोलेस्ट्रॉल टेस्ट','ಕೊಲೆಸ್ಟ್ರಾಲ್','ಕೊಲೆಸ್ಟ್ರಾಲ್ ಪರೀಕ್ಷೆ'],
+  kidney_test: ['kidney test','kidney blood test','kidney function test','creatinine','creatinine test','egfr','किडनी टेस्ट','किडनी की जाँच','किडनी की जांच','किडनी की खून की जाँच','क्रिएटिनिन','ಕಿಡ್ನಿ ಪರೀಕ್ಷೆ','ಕಿಡ್ನಿ ರಕ್ತ ಪರೀಕ್ಷೆ','ಕ್ರಿಯಾಟಿನಿನ್'],
+  cbc: ['cbc','cbc test','cbc blood test','complete blood count','full blood count','full blood count test','खून की पूरी जाँच','खून की पूरी जांच','सीबीसी','सीबीसी टेस्ट','ಸಂಪೂರ್ಣ ರಕ್ತ ಪರೀಕ್ಷೆ','ಸಿಬಿಸಿ'],
+  thyroid_test: ['thyroid','the thyroid','thyroid test','thyroid blood test','tsh','tsh test','थायरॉइड','थायराइड','थायरॉइड की जाँच','थायरॉइड की जांच','थायराइड टेस्ट','ಥೈರಾಯ್ಡ್','ಥೈರಾಯ್ಡ್ ಪರೀಕ್ಷೆ'],
+  urine_acr: ['urine test','acr','acr test','urine acr','urine acr test','urine protein test','urine albumin test','पेशाब की जाँच','पेशाब की जांच','पेशाब में प्रोटीन की जाँच','peshab ki jaanch','peshab ki janch','ಮೂತ್ರ ಪರೀಕ್ಷೆ','ಮೂತ್ರದ ಪರೀಕ್ಷೆ'],
+  ecg: ['ecg','an ecg','ecg test','ekg','electrocardiogram','heart tracing','ईसीजी','ईसीजी टेस्ट','ईसीजी जाँच','ಇಸಿಜಿ','ಇಸಿಜಿ ಪರೀಕ್ಷೆ'],
+  bone_density: ['dexa','dexa scan','a dexa scan','bone scan','a bone scan','bone density','bone density test','bone density scan','bone strength scan','हड्डी की जाँच','हड्डी की जांच','हड्डी की मज़बूती की जाँच','डेक्सा स्कैन','ಮೂಳೆ ಸ್ಕ್ಯಾನ್','ಮೂಳೆ ಪರೀಕ್ಷೆ','ಮೂಳೆ ಬಲದ ಸ್ಕ್ಯಾನ್'],
+  blood_sugar: ['blood sugar test','sugar test','a sugar test','glucose test','blood glucose test','fasting sugar test','शुगर टेस्ट','शुगर की जाँच','शुगर की जांच','खून में शुगर की जाँच','sugar ki jaanch','sugar ki janch','ಶುಗರ್ ಪರೀಕ್ಷೆ','ರಕ್ತದ ಶುಗರ್ ಪರೀಕ್ಷೆ','ಸಕ್ಕರೆ ಪರೀಕ್ಷೆ'],
+  eye_check: ['eye screening','diabetic eye screening','diabetic eye test','diabetic eye check','मधुमेह में आँखों की जाँच','ಮಧುಮೇಹದ ಕಣ್ಣಿನ ಪರೀಕ್ಷೆ'],
+  foot_check: ['foot check','a foot check','diabetic foot check','foot screening','मधुमेह में पैरों की जाँच','ಮಧುಮೇಹದ ಪಾದಗಳ ಪರೀಕ್ಷೆ'],
 };
 
 const TOPIC_INDEX = new Map(Object.entries(ALIASES).flatMap(([topic, terms]) =>
@@ -102,6 +178,16 @@ export const EDUCATION_QUESTIONS = {
   vaccination: { en: 'How is vaccine safety checked?', hi: 'टीके की सुरक्षा कैसे जाँची जाती है?', kn: 'ಲಸಿಕೆಯ ಸುರಕ್ಷತೆಯನ್ನು ಹೇಗೆ ಪರಿಶೀಲಿಸುತ್ತಾರೆ?' },
   headache: { en: 'What goes in a headache diary?', hi: 'सिरदर्द की डायरी में क्या लिखें?', kn: 'ತಲೆನೋವಿನ ದಿನಚರಿಯಲ್ಲಿ ಏನು ಬರೆಯಬೇಕು?' },
   diarrhea: { en: 'Why does fluid loss matter in diarrhoea?', hi: 'दस्त में शरीर से तरल कम होना क्यों मायने रखता है?', kn: 'ಅತಿಸಾರದಲ್ಲಿ ದ್ರವದ ಕೊರತೆ ಏಕೆ ಮುಖ್ಯ?' },
+  cholesterol: { en: 'What does a cholesterol test show?', hi: 'कोलेस्ट्रॉल की जाँच क्या बताती है?', kn: 'ಕೊಲೆಸ್ಟ್ರಾಲ್ ಪರೀಕ್ಷೆ ಏನು ತೋರಿಸುತ್ತದೆ?' },
+  kidney_test: { en: 'What can change a creatinine result?', hi: 'क्रिएटिनिन का नतीजा किन बातों से बदल सकता है?', kn: 'ಕ್ರಿಯಾಟಿನಿನ್ ಫಲಿತಾಂಶ ಯಾವುದರಿಂದ ಬದಲಾಗಬಹುದು?' },
+  cbc: { en: 'How is a CBC done?', hi: 'CBC जाँच कैसे होती है?', kn: 'CBC ಪರೀಕ್ಷೆ ಹೇಗೆ ಮಾಡುತ್ತಾರೆ?' },
+  thyroid_test: { en: 'What happens after a TSH test?', hi: 'TSH जाँच के बाद क्या होता है?', kn: 'TSH ಪರೀಕ್ಷೆಯ ನಂತರ ಏನಾಗುತ್ತದೆ?' },
+  urine_acr: { en: 'How is the urine sample collected?', hi: 'पेशाब का नमूना कैसे लिया जाता है?', kn: 'ಮೂತ್ರದ ಮಾದರಿ ಹೇಗೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತಾರೆ?' },
+  ecg: { en: 'What happens during an ECG?', hi: 'ECG के दौरान क्या होता है?', kn: 'ECG ಸಮಯದಲ್ಲಿ ಏನಾಗುತ್ತದೆ?' },
+  bone_density: { en: 'What happens during a DEXA scan?', hi: 'DEXA स्कैन के दौरान क्या होता है?', kn: 'DEXA ಸ್ಕ್ಯಾನ್ ಸಮಯದಲ್ಲಿ ಏನಾಗುತ್ತದೆ?' },
+  blood_sugar: { en: 'What is the difference between fasting and random sugar tests?', hi: 'खाली पेट और किसी भी समय की शुगर जाँच में क्या अंतर है?', kn: 'ಖಾಲಿ ಹೊಟ್ಟೆ ಮತ್ತು ಯಾವುದೇ ಸಮಯದ ಶುಗರ್ ಪರೀಕ್ಷೆಗೆ ಏನು ವ್ಯತ್ಯಾಸ?' },
+  eye_check: { en: 'Can I drive after diabetic eye screening?', hi: 'क्या आँखों की जाँच के बाद गाड़ी चला सकते हैं?', kn: 'ಕಣ್ಣಿನ ಪರೀಕ್ಷೆಯ ನಂತರ ವಾಹನ ಓಡಿಸಬಹುದೇ?' },
+  foot_check: { en: 'What does the clinician test at a foot check?', hi: 'पैरों की जाँच में क्या-क्या देखा जाता है?', kn: 'ಪಾದಗಳ ಪರೀಕ್ಷೆಯಲ್ಲಿ ಏನೇನು ನೋಡುತ್ತಾರೆ?' },
 } satisfies Record<KnowledgeTopic, Record<KnowledgeLanguage, string>>;
 
 const DETAIL_TOPICS = new Map(
@@ -143,7 +229,7 @@ export function retrieveEvidence(question: string): Retrieval | null {
   const kannadaEnding = KANNADA_MEANING_ENDINGS.find((ending) => q.endsWith(ending));
   const term = english?.[1] ?? meaning?.[1] ?? indian?.[1] ?? measure?.[1] ?? testKind?.[1] ?? (kannadaEnding ? q.slice(0, -kannadaEnding.length) : undefined);
   if (!term) return null;
-  const topic = TOPIC_INDEX.get(term.trim());
+  const topic = TOPIC_INDEX.get(term.trim()) ?? TOPIC_INDEX.get(term.trim().replace(/^(?:a|an|the) /u, ''));
   return topic ? { topics: [topic], detail: !!measure || asksForEducationDetail(topic, q) } : null;
 }
 
@@ -217,6 +303,56 @@ const DETAILS: Record<KnowledgeTopic, Record<KnowledgeLanguage,string>> = {
     en:'Fluid loss is important to monitor. If drinking is difficult, medical advice can help prevent dehydration; a pharmacist may recommend a suitable oral rehydration product.',
     hi:'शरीर से तरल की कमी पर ध्यान देना जरूरी है। पीने में कठिनाई हो तो चिकित्सा सलाह लें; फार्मासिस्ट उचित मौखिक पुनर्जलीकरण उत्पाद बता सकते हैं।',
     kn:'ದ್ರವ ನಷ್ಟವನ್ನು ಗಮನಿಸುವುದು ಮುಖ್ಯ. ಕುಡಿಯಲು ಕಷ್ಟವಾದರೆ ವೈದ್ಯಕೀಯ ಸಲಹೆ ಪಡೆಯಿರಿ; ಔಷಧಗಾರ ಸೂಕ್ತ ಮೌಖಿಕ ಪುನರ್ಜಲೀಕರಣ ಉತ್ಪನ್ನ ಸೂಚಿಸಬಹುದು.',
+  },
+  cholesterol: {
+    en: 'Non-HDL is the total minus HDL. You may be given only the total, so you can ask your doctor or nurse for the separate HDL and non-HDL results. Follow your clinic’s instructions about eating before the test.',
+    hi: 'कुल मात्रा में से HDL घटाने पर नॉन-HDL मिलता है। कभी-कभी सिर्फ़ कुल मात्रा बताई जाती है, इसलिए आप डॉक्टर या नर्स से HDL और नॉन-HDL अलग से पूछ सकते हैं। जाँच से पहले खाने के बारे में क्लिनिक के निर्देश मानें।',
+    kn: 'ಒಟ್ಟು ಪ್ರಮಾಣದಿಂದ HDL ಕಳೆದರೆ ನಾನ್-HDL ಸಿಗುತ್ತದೆ. ಕೆಲವೊಮ್ಮೆ ಒಟ್ಟು ಪ್ರಮಾಣವನ್ನು ಮಾತ್ರ ಹೇಳುತ್ತಾರೆ, ಆದ್ದರಿಂದ HDL ಮತ್ತು ನಾನ್-HDL ಫಲಿತಾಂಶಗಳನ್ನು ವೈದ್ಯರು ಅಥವಾ ನರ್ಸ್ ಬಳಿ ಕೇಳಬಹುದು. ಪರೀಕ್ಷೆಗೆ ಮುಂಚೆ ಊಟದ ಬಗ್ಗೆ ಕ್ಲಿನಿಕ್ ಸೂಚನೆ ಪಾಲಿಸಿ.',
+  },
+  kidney_test: {
+    en: 'Muscle mass, food, age and activity can all change creatinine, so one number does not tell the whole story. The sample is usually taken from a vein in the arm. Ask your clinic how to prepare.',
+    hi: 'मांसपेशियाँ, खाना, उम्र और शारीरिक मेहनत, इन सबसे क्रिएटिनिन बदल सकता है, इसलिए एक अंक से पूरी बात पता नहीं चलती। नमूना आम तौर पर बाँह की नस से लिया जाता है। तैयारी के बारे में क्लिनिक से पूछें।',
+    kn: 'ಸ್ನಾಯುಗಳು, ಆಹಾರ, ವಯಸ್ಸು ಮತ್ತು ದೈಹಿಕ ಚಟುವಟಿಕೆಯಿಂದ ಕ್ರಿಯಾಟಿನಿನ್ ಬದಲಾಗಬಹುದು, ಆದ್ದರಿಂದ ಒಂದು ಸಂಖ್ಯೆ ಪೂರ್ಣ ವಿಷಯ ಹೇಳುವುದಿಲ್ಲ. ಸಾಮಾನ್ಯವಾಗಿ ತೋಳಿನ ರಕ್ತನಾಳದಿಂದ ಮಾದರಿ ತೆಗೆದುಕೊಳ್ಳುತ್ತಾರೆ. ತಯಾರಿ ಬಗ್ಗೆ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  },
+  cbc: {
+    en: 'A blood sample is taken with a needle, which can sting or leave a small bruise. This test usually needs no special preparation. Doctors use it to look into symptoms, to follow some long-term conditions, and during some treatments.',
+    hi: 'सुई से खून का नमूना लिया जाता है। थोड़ी चुभन या छोटा नीला निशान हो सकता है। इस जाँच के लिए आम तौर पर कोई ख़ास तैयारी नहीं चाहिए। डॉक्टर इसे लक्षण समझने, लंबे समय की कुछ बीमारियों पर नज़र रखने और कुछ इलाज के दौरान कराते हैं।',
+    kn: 'ಸೂಜಿಯಿಂದ ರಕ್ತದ ಮಾದರಿ ತೆಗೆದುಕೊಳ್ಳುತ್ತಾರೆ. ಸ್ವಲ್ಪ ಚುಚ್ಚಿದಂತೆ ಅನಿಸಬಹುದು ಅಥವಾ ಚಿಕ್ಕ ಕಲೆ ಆಗಬಹುದು. ಈ ಪರೀಕ್ಷೆಗೆ ಸಾಮಾನ್ಯವಾಗಿ ವಿಶೇಷ ತಯಾರಿ ಬೇಕಿಲ್ಲ. ಲಕ್ಷಣಗಳನ್ನು ತಿಳಿಯಲು, ಕೆಲವು ದೀರ್ಘಕಾಲದ ಕಾಯಿಲೆಗಳನ್ನು ಗಮನಿಸಲು ಮತ್ತು ಕೆಲವು ಚಿಕಿತ್ಸೆಗಳ ಸಮಯದಲ್ಲಿ ವೈದ್ಯರು ಇದನ್ನು ಮಾಡಿಸುತ್ತಾರೆ.',
+  },
+  thyroid_test: {
+    en: 'TSH can show that the thyroid may be making too much or too little hormone, but not why. If the result is outside the range, the doctor may ask for other tests such as T4 or T3. Do not stop any medicine before the test unless your doctor tells you to.',
+    hi: 'TSH से पता चल सकता है कि थायरॉइड ज़्यादा या कम हार्मोन बना रहा है, पर इसका कारण नहीं। नतीजा सीमा से बाहर हो तो डॉक्टर T4 या T3 जैसी दूसरी जाँच करा सकते हैं। डॉक्टर के कहे बिना जाँच से पहले कोई दवा बंद न करें।',
+    kn: 'ಥೈರಾಯ್ಡ್ ಹೆಚ್ಚು ಅಥವಾ ಕಡಿಮೆ ಹಾರ್ಮೋನ್ ಮಾಡುತ್ತಿರಬಹುದು ಎಂದು TSH ತೋರಿಸಬಹುದು, ಆದರೆ ಕಾರಣ ತಿಳಿಸುವುದಿಲ್ಲ. ಫಲಿತಾಂಶ ಮಿತಿಯ ಹೊರಗಿದ್ದರೆ ವೈದ್ಯರು T4 ಅಥವಾ T3 ಮುಂತಾದ ಬೇರೆ ಪರೀಕ್ಷೆ ಹೇಳಬಹುದು. ವೈದ್ಯರು ಹೇಳದೆ ಪರೀಕ್ಷೆಗೆ ಮುಂಚೆ ಯಾವ ಔಷಧವನ್ನೂ ನಿಲ್ಲಿಸಬೇಡಿ.',
+  },
+  urine_acr: {
+    en: 'The clinic may ask for one sample at any time, an early morning sample from home, or all the urine from one day. Hard exercise the day before can change the result. Ask the clinic which sample they need.',
+    hi: 'क्लिनिक किसी भी समय का एक नमूना, घर से सुबह का नमूना या पूरे एक दिन का पेशाब माँग सकता है। एक दिन पहले भारी कसरत से नतीजा बदल सकता है। क्लिनिक से पूछें कि कौन सा नमूना चाहिए।',
+    kn: 'ಕ್ಲಿನಿಕ್ ಯಾವುದೇ ಸಮಯದ ಒಂದು ಮಾದರಿ, ಮನೆಯಿಂದ ಬೆಳಗಿನ ಮಾದರಿ ಅಥವಾ ಒಂದು ದಿನದ ಪೂರ್ತಿ ಮೂತ್ರ ಕೇಳಬಹುದು. ಹಿಂದಿನ ದಿನ ಕಠಿಣ ವ್ಯಾಯಾಮ ಮಾಡಿದರೆ ಫಲಿತಾಂಶ ಬದಲಾಗಬಹುದು. ಯಾವ ಮಾದರಿ ಬೇಕು ಎಂದು ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  },
+  ecg: {
+    en: 'For a resting ECG you lie still for a few minutes while the signals are recorded. Taking the patches off can feel like pulling off a plaster. Some people are asked to wear a small recorder for a day or more, or to have an ECG while walking.',
+    hi: 'आराम वाले ECG में आप कुछ मिनट बिना हिले लेटते हैं और संकेत दर्ज होते हैं। पैच हटाते समय पट्टी खींचने जैसा लग सकता है। कुछ लोगों को एक दिन या ज़्यादा समय तक छोटी मशीन पहननी होती है, या चलते हुए ECG कराना होता है।',
+    kn: 'ವಿಶ್ರಾಂತಿ ECG ಗೆ ಕೆಲವು ನಿಮಿಷ ಅಲುಗಾಡದೆ ಮಲಗಬೇಕು. ಪಟ್ಟಿ ತೆಗೆಯುವಾಗ ಬ್ಯಾಂಡೇಜ್ ಎಳೆದಂತೆ ಅನಿಸಬಹುದು. ಕೆಲವರಿಗೆ ಒಂದು ದಿನ ಅಥವಾ ಹೆಚ್ಚು ಕಾಲ ಚಿಕ್ಕ ಯಂತ್ರ ಧರಿಸಲು, ಅಥವಾ ನಡೆಯುತ್ತಾ ECG ಮಾಡಿಸಲು ಹೇಳುತ್ತಾರೆ.',
+  },
+  bone_density: {
+    en: 'You lie on your back on a flat table and keep still while a scanning arm passes over you. It usually takes 10 to 20 minutes. You may need to take off clothes with metal zips, hooks or buckles, and you can go home afterwards.',
+    hi: 'आप एक सपाट मेज़ पर पीठ के बल लेटते हैं और बिना हिले रहते हैं, और मशीन का हिस्सा ऊपर से गुज़रता है। इसमें आम तौर पर 10 से 20 मिनट लगते हैं। धातु की चेन, हुक या बकल वाले कपड़े उतारने पड़ सकते हैं। इसके बाद आप घर जा सकते हैं।',
+    kn: 'ಸಮತಟ್ಟಾದ ಮೇಜಿನ ಮೇಲೆ ಬೆನ್ನ ಮೇಲೆ ಅಲುಗಾಡದೆ ಮಲಗಬೇಕು. ಯಂತ್ರದ ಭಾಗ ನಿಮ್ಮ ಮೇಲೆ ಚಲಿಸುತ್ತದೆ. ಸಾಮಾನ್ಯವಾಗಿ 10 ರಿಂದ 20 ನಿಮಿಷ ಬೇಕು. ಲೋಹದ ಜಿಪ್, ಹುಕ್ ಅಥವಾ ಬಕಲ್ ಇರುವ ಬಟ್ಟೆ ತೆಗೆಯಬೇಕಾಗಬಹುದು. ನಂತರ ಮನೆಗೆ ಹೋಗಬಹುದು.',
+  },
+  blood_sugar: {
+    en: 'A fasting test is taken after at least 8 hours without food or drink, except water. A random test can be taken at any time, even after eating. Only fast if your clinic tells you to, and ask them first if you take medicine for diabetes.',
+    hi: 'खाली पेट वाली जाँच कम से कम 8 घंटे बिना कुछ खाए-पिए होती है, सिर्फ़ पानी पी सकते हैं। दूसरी जाँच किसी भी समय हो सकती है, खाने के बाद भी। क्लिनिक कहे तभी खाली पेट रहें, और मधुमेह की दवा लेते हों तो पहले उनसे पूछें।',
+    kn: 'ಖಾಲಿ ಹೊಟ್ಟೆಯ ಪರೀಕ್ಷೆಗೆ ಕನಿಷ್ಠ 8 ಗಂಟೆ ಏನೂ ತಿನ್ನಬಾರದು, ಕುಡಿಯಬಾರದು, ನೀರು ಮಾತ್ರ ಸರಿ. ಇನ್ನೊಂದು ಪರೀಕ್ಷೆಯನ್ನು ಊಟದ ನಂತರವೂ ಮಾಡಬಹುದು. ಕ್ಲಿನಿಕ್ ಹೇಳಿದರೆ ಮಾತ್ರ ಉಪವಾಸ ಮಾಡಿ, ಮಧುಮೇಹದ ಔಷಧ ತೆಗೆದುಕೊಳ್ಳುತ್ತಿದ್ದರೆ ಮೊದಲು ಅವರನ್ನು ಕೇಳಿ.',
+  },
+  eye_check: {
+    en: 'Eye drops are used to widen the pupils, and they may sting briefly. Sight can stay blurry for a few hours, so do not drive afterwards. Ask someone to take you home, and bring your glasses and sunglasses.',
+    hi: 'पुतली फैलाने के लिए आँख में बूँदें डाली जाती हैं, जो थोड़ी देर चुभ सकती हैं। कुछ घंटे धुंधला दिख सकता है, इसलिए बाद में गाड़ी न चलाएँ। घर ले जाने के लिए किसी को साथ रखें, और अपना चश्मा व धूप का चश्मा लाएँ।',
+    kn: 'ಕಣ್ಣಿನ ಪಾಪೆ ಅಗಲವಾಗಲು ಹನಿ ಹಾಕುತ್ತಾರೆ, ಸ್ವಲ್ಪ ಹೊತ್ತು ಉರಿಯಬಹುದು. ಕೆಲವು ಗಂಟೆ ಮಂಜಾಗಿ ಕಾಣಬಹುದು, ಆದ್ದರಿಂದ ನಂತರ ವಾಹನ ಓಡಿಸಬೇಡಿ. ಮನೆಗೆ ಕರೆದೊಯ್ಯಲು ಯಾರನ್ನಾದರೂ ಕೇಳಿ, ನಿಮ್ಮ ಕನ್ನಡಕ ಮತ್ತು ತಂಪು ಕನ್ನಡಕ ತನ್ನಿ.',
+  },
+  foot_check: {
+    en: 'They feel the pulses in your feet and use a tuning fork and a thin thread to test feeling. They also ask about cuts, blisters, past foot problems and pain when walking. Then they tell you whether your risk of a foot problem is low, moderate or high.',
+    hi: 'वे पैरों की नब्ज़ देखते हैं और एक खास काँटे तथा पतले धागे से छूने का एहसास जाँचते हैं। वे कट, छाले, पुरानी परेशानी और चलने पर दर्द के बारे में भी पूछते हैं। फिर बताते हैं कि पैरों की परेशानी का खतरा कम, मध्यम या ज़्यादा है।',
+    kn: 'ಪಾದದ ನಾಡಿ ನೋಡುತ್ತಾರೆ, ಮತ್ತು ವಿಶೇಷ ಉಪಕರಣ ಹಾಗೂ ತೆಳುವಾದ ದಾರದಿಂದ ಸ್ಪರ್ಶವನ್ನು ಪರೀಕ್ಷಿಸುತ್ತಾರೆ. ಗಾಯ, ಗುಳ್ಳೆ, ಹಿಂದಿನ ತೊಂದರೆ ಮತ್ತು ನಡೆಯುವಾಗ ನೋವಿನ ಬಗ್ಗೆ ಕೇಳುತ್ತಾರೆ. ನಂತರ ಪಾದದ ತೊಂದರೆಯ ಅಪಾಯ ಕಡಿಮೆ, ಮಧ್ಯಮ ಅಥವಾ ಹೆಚ್ಚು ಎಂದು ಹೇಳುತ್ತಾರೆ.',
   },
 };
 export function asksForEducationDetail(topic: KnowledgeTopic, question: string): boolean {
