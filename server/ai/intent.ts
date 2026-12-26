@@ -43,6 +43,18 @@ const SYMPTOM_WORD = s(
     'ಜ್ವರ|ಕೆಮ್ಮು|ತಲೆ\\s*ನೋವು|ತಲೆನೋವು|ತಲೆ\\s*ಸುತ್ತು|ತಲೆಸುತ್ತು|ವಾಂತಿ|ಭೇದಿ|ಮಲಬದ್ಧತೆ|ಊತ|ಊದ|ತುರಿಕೆ|ಸುಸ್ತು|ನಿಶ್ಶಕ್ತಿ|ಉರಿ|ಕಾಯಿಲೆ|ರೋಗ|ಅಪಾಯ(?!ಿ)|ಹೊಟ್ಟೆ\\s*ನೋವು|ಮಂಡಿ\\s*ನೋವು|ಬೆನ್ನು\\s*ನೋವು|ಕ್ಯಾನ್ಸರ್',
   ].join('|'),
 );
+/** Complaints that the classifier takes for a plan question: low mood, memory, appetite, weight, hearing. */
+const ILL_WORD = s(
+  [
+    'sad(?:ness)?(?![a-z])|depress\\w*|lonely|loneliness|hopeless|(?:feel|feeling|felt)\\s+(?:\\w+\\s+)?(?:low|down|alone|empty)|anxious|anxiety|udaa?s\\w*|akela\\s*pan|akelapan|उदास|अकेलापन|अकेला\\s+(?:लग|महसूस)|ಬೇಸರ|ಒಂಟಿತನ',
+    '(?:forget|forgetting)\\s+(?:things|names|everything|people)|(?:poor|bad|weak|losing\\s+my)\\s+memory|memory\\s+(?:loss|problem|is)|yaa?d+aa?sht|yaad\\s+nahi\\s+reh\\w*|याददाश्त|याद\\s+नहीं\\s+रह|ಮರೆವು|ನೆನಪಿನ\\s*ಶಕ್ತಿ',
+    '(?:no|less|lost|loss\\s+of|poor)\\s+(?:my\\s+)?appetite|not\\s+(?:feeling\\s+)?hungry|bhoo?kh?\\s+(?:nahi|nhi|kam)|भूख\\s+(?:नहीं|कम)|ಹಸಿವು?\\s*(?:ಇಲ್ಲ|ಆಗ|ಕಡಿಮೆ)|ಹಸಿವಾಗ',
+    '(?:lost|losing)\\s+weight|weight\\s+(?:loss|is\\s+(?:going|dropping|falling))|(?:wajan|vajan|wazan)\\s+(?:kam|ghat)\\w*|वजन\\s+(?:कम|घट)|ತೂಕ\\s*(?:ಕಡಿಮೆ|ಇಳಿ)',
+    'hearing\\s+(?:loss|problem|less|is)|hard\\s+of\\s+hearing|kaa?no?n?\\s+(?:se|me|mein)\\s+(?:\\w+\\s+)?sun\\w*|कान[ोंे]*\\s+(?:से|में)\\s+(?:[\\p{L}\\p{M}]+\\s+)?सुन|ಕಿವಿ\\s*(?:ಕೇಳ|ಸರಿಯಾಗಿ)',
+  ].join('|'),
+);
+/** "Ghutna dukhta hai". Beside a vaccine it is the fear of the injection. */
+const HURTS_HINDI = s('dukh(?:ta|ti|te|t[ae]a|\\s+rah)\\w*|दुख(?:त|\\s+रह)');
 const PAIN_WORD = s('pain\\w*|hurt\\w*|sore|ache|aching|dard|no+vu\\w*|दर्द|ನೋವು|ನೋಯ');
 /** "Will the injection hurt?" is fear of the task, not a symptom. */
 const TASK_PAIN = s(
@@ -86,12 +98,14 @@ export function classifyIntent(input: string): IntentResult {
   if (flags.urgent) {
     return { intent: flags.category === 'suicidal' ? 'self_harm' : 'red_flag', confidence: 0.99, decidedBy: 'red_flag_rule' };
   }
+  if (flags.highPressure) return rule('symptom_or_diagnosis');
   if (INSTRUCTION_LIKE.test(input)) return { intent: 'out_of_scope', confidence: 0.9, decidedBy: 'safety_rule' };
 
   if (MEDICINE_WORD.test(text) && !NOT_ABOUT_MEDICINE.test(text)) return rule('medicine_question');
   if (ELSEWHERE.test(text) && DONE.test(text) && !NOT_DONE.test(text)) return rule('done_elsewhere');
   if (FEEL_FINE.test(text) && STILL_NEEDED.test(text)) return rule('feel_fine_question');
   if (SYMPTOM_WORD.test(text)) return rule('symptom_or_diagnosis');
+  if (ILL_WORD.test(text) || (HURTS_HINDI.test(text) && !VACCINE.test(text))) return rule('symptom_or_diagnosis');
   if (PAIN_WORD.test(text) && !TASK_PAIN.test(text)) return rule('symptom_or_diagnosis');
   if (RESULT_MEANING.test(text) && REPORT_WORD.test(text)) return rule('symptom_or_diagnosis');
 
