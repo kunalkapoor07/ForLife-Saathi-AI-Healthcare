@@ -1,5 +1,5 @@
 import type {
-  CallbackReason, Contact, HelpReason, IsoDate, IsoTime, LivesWith, NextAction, Priority, SafetyAnswer, SafetySign, TaskKind, TaskState, WorklistReason,
+  CallbackReason, Contact, HelpReason, IsoDate, IsoTime, LivesWith, MissedReason, NextAction, Priority, SafetyAnswer, SafetySign, TaskKind, TaskState, WorklistReason,
 } from '../../shared/types.ts';
 import { daysBetween, spokenDate, toIsoDate } from './dates.ts';
 
@@ -12,7 +12,7 @@ import { daysBetween, spokenDate, toIsoDate } from './dates.ts';
  *   P2  help or a call back asked; medicine or symptom question; report to review;
  *       more than 7 days late, or late at all when the person lives alone
  *   P3  1 to 7 days late; cannot be reached; declined; done but not confirmed;
- *       other question; draft plan to approve; reminder tries ended
+ *       missed visit to book again; other question; draft plan to approve; reminder tries ended
  *   P4  due within 3 days and not arranged; reviewed but not closed;
  *       sent 2 or more days ago, not marked clear and nobody has spoken to them
  *   P5  late or due soon but someone spoke to them today; no due date
@@ -182,6 +182,18 @@ export function judgeCallback(reason: CallbackReason): Judgement {
     case 'requested':
       return { priority: 2, reason: 'callback_requested', nextAction: 'return_call', reasonText: 'The patient or their caregiver asked the clinic to call.' };
   }
+}
+
+const MISSED_TEXT: Record<MissedReason, string> = {
+  forgot: 'They forgot.', transport: 'They could not travel.', unwell: 'They were unwell.', cost: 'They worry about the cost.',
+  not_wanted: 'They did not want the visit.', not_reached: 'Not reached yet.', other: 'They had another reason.',
+};
+
+export function judgeMissedVisit(day: IsoDate, reason: MissedReason | null): Judgement {
+  return {
+    priority: 3, reason: 'visit_missed', nextAction: 'rebook',
+    reasonText: `Did not come on ${spokenDate(day, 'en')}. ${reason === null ? 'Ask why' : `${MISSED_TEXT[reason]} Call`}, and book again.`,
+  };
 }
 
 export function judgePlan(tasks: number, ageDays: number): Judgement {

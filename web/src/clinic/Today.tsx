@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {call} from '../lib/http.ts';
-import type { ContactOutcome, NextAction, StaffRole, TaskState, WorklistItem } from '../../../shared/types.ts';
+import type { ContactOutcome, NextAction, TaskState, WorklistItem } from '../../../shared/types.ts';
 import { longDate, relDays, stamp, weekday } from '../lib/dates.ts';
 import { go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
+import { MissedSheet, StepSheet } from './WorkSheets.tsx';
 import { GROUPS, groupOf, HELP, LANG_EN, LIVES, OUTCOME, type Group } from './words.ts';
 
 type Open =
@@ -17,6 +18,8 @@ type Open =
   | { kind: 'move'; item: WorklistItem; to: TaskState; noteRequired?: boolean; heading?: string; hint?: string }
   | { kind: 'answer'; item: WorklistItem }
   | { kind: 'callback'; item: WorklistItem }
+  | { kind: 'missed'; item: WorklistItem }
+  | { kind: 'step'; item: WorklistItem }
   | { kind: 'date'; item: WorklistItem };
 
 const NEXT: Record<NextAction, string> = {
@@ -32,6 +35,7 @@ const NEXT: Record<NextAction, string> = {
   close: 'Close the task',
   approve_plan: 'Check and approve plan',
   set_date: 'Set a date',
+  rebook: 'Ask why and book again',
 };
 /** A group shows this many items until someone opens it. */
 const FOLD = 3;
@@ -59,14 +63,13 @@ export function Today() {
   const linkedFilter: FollowUpFilter = requested === 'urgent' || requested === 'callbacks' ? requested : 'all';
   const linkedItem = query.get('item');
   const [filter, setFilter] = useState<FollowUpFilter>(linkedFilter);
-  const [whose, setWhose] = useState<'all' | StaffRole>('all');
+  const [whose, setWhose] = useState('all');
   const [search, setSearch] = useState('');
   useEffect(() => setFilter(linkedFilter), [linkedFilter]);
   // A notification opens the one work item it is about.
   const linkedRow = useRef<HTMLLIElement>(null);
   const loaded = data !== null;
   useEffect(() => { linkedRow.current?.focus(); }, [linkedItem, loaded]);
-  const act = useAction();
   const [unfolded, setUnfolded] = useState<Group[]>([]);
 
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <p role="status">Loading today’s list…</p>;
@@ -79,7 +82,7 @@ export function Today() {
       const matchesFilter = filter === 'all' || group === filter || (filter === 'callbacks' && item.callback !== undefined) || (filter === 'assistance' && (group === 'urgent' || group === 'help'));
       if (linkedItem) return item.key === linkedItem;
       const searchable = `${item.patientName} ${item.title}`.toLocaleLowerCase();
-      return matchesFilter && (whose === 'all' || item.assignee === whose) && searchWords.every((word) => searchable.includes(word));
+      return matchesFilter && (whose === 'all' || (whose === 'nobody' ? !item.owner : item.assignee === whose || item.owner?.id === whose)) && searchWords.every((word) => searchable.includes(word));
     })
     .sort((a, b) => {
       const groupA = groupOf(a);
@@ -94,6 +97,7 @@ export function Today() {
       const dueB = b.dueOn ?? '9999-12-31';
       return dueA.localeCompare(dueB);
     });
+  const owners = [...new Map(data.items.flatMap((item) => (item.owner ? [[item.owner.id, item.owner.name] as const] : [])))];
   const urgent = data.items.filter((item) => groupOf(item) === 'urgent').length;
   const assistance = urgent + data.items.filter((item) => groupOf(item) === 'help').length;
   const isFiltered = linkedItem !== null || filter !== 'all' || whose !== 'all' || searchWords.length > 0;
@@ -116,6 +120,7 @@ export function Today() {
       case 'close': return setOpen({ kind: 'move', item: i, to: 'confirmed', heading: 'Close the task?', hint: 'The doctor has read the report. Closing it counts it as finished.' });
       case 'set_date': return setOpen({ kind: 'date', item: i });
       case 'arrange': return setOpen({ kind: 'call', item: i, prefer: 'arranged' });
+      case 'rebook': return setOpen({ kind: 'missed', item: i });
       case 'return_call': return setOpen({ kind: 'callback', item: i });
       case 'answer': case 'call_now': return i.messageId ? setOpen({ kind: 'answer', item: i }) : setOpen({ kind: 'call', item: i });
       default:
@@ -123,10 +128,6 @@ export function Today() {
         return i.taskId && i.state && ['approved', 'understood', 'arranged', 'needs_help'].includes(i.state) ? go(`${p}/call?task=${i.taskId}`) : setOpen({ kind: 'call', item: i });
     }
   }
-  const assign = (i: WorklistItem) => {
-    const to: StaffRole = i.assignee === 'doctor' ? 'coordinator' : 'doctor';
-    void act.run(async () => { await api.patchTask(i.taskId!, { assignee: to }); say(`Given to the ${to}.`); await reload(); });
-  };
 
   return (
     <>
@@ -151,12 +152,11 @@ export function Today() {
         <div className="clinic-filter-form">
           <label className="clinic-search"><span>Search follow-ups</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient name or task" onChange={(event) => { leaveItem(); setSearch(event.target.value); }} /></span></label>
           <label>Filter<select className="field" value={filter} onChange={(event) => { leaveItem(); setFilter(event.target.value as FollowUpFilter); }}><option value="all">All priorities</option><option value="assistance">All assistance</option><option value="callbacks">Callbacks</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.id === 'late' ? 'Overdue' : group.title}</option>)}</select></label>
-          <label>Show<select className="field" value={whose} onChange={(event) => { leaveItem(); setWhose(event.target.value as 'all' | StaffRole); }}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option></select></label>
+          <label>Show<select className="field" value={whose} onChange={(event) => { leaveItem(); setWhose(event.target.value); }}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option><option value="nobody">no owner yet</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         </div>
         <div className="clinic-filter-status"><p role="status">{items.length} of {data.items.length} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}</div>
       </section>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="The list may be out of date" />}
-      {act.error && <ErrorNote error={act.error} />}
 
       {items.length === 0 && (
         <div className="sheet mt-8 max-w-[640px] p-6">
@@ -181,7 +181,7 @@ export function Today() {
               <ul className="m-0 list-none bg-white p-0">
                 {(folded ? rows.slice(0, FOLD) : rows).map((i) => (
                   <li key={i.key} data-testid="work-row" {...(i.key === linkedItem ? { ref: linkedRow, tabIndex: -1 } : {})} className="clinic-work-row grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-4 md:grid-cols-[58px_minmax(0,1fr)_minmax(200px,31%)] md:px-4">
-                    {i.type !== 'task' ? <span className={`grid h-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${g.id === 'urgent' ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={g.id === 'urgent' ? 'alert' : i.type === 'plan' ? 'list' : i.type === 'callback' ? 'phone' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={i.daysOverdue > 0 ? 'late' : 'plain'} />}
+                    {i.type !== 'task' ? <span className={`grid h-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${g.id === 'urgent' ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={g.id === 'urgent' ? 'alert' : i.type === 'plan' ? 'list' : i.type === 'callback' ? 'phone' : i.type === 'visit' ? 'calendar' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={i.daysOverdue > 0 ? 'late' : 'plain'} />}
                     <div className="min-w-0">
                       <p className="m-0 flex flex-wrap items-baseline gap-x-3">
                         <Link to={`/clinic/patients/${i.patientId}`} className="text-lg font-bold">{i.patientName}</Link>
@@ -192,6 +192,7 @@ export function Today() {
                       {i.callback && <p className="m-0">{i.type !== 'callback' && <><strong>Call back wanted.</strong> {i.callback.reasonText} </>}<span className="text-[0.95rem] text-soft">{stamp(i.callback.at)}</span></p>}
                       {i.helpNote && <p className="m-0">“{i.helpNote}”</p>}
                       {i.lastContactAt && <p className="m-0 text-[0.95rem] text-soft">Last contact {stamp(i.lastContactAt)}{i.lastContactOutcome ? `: ${OUTCOME[i.lastContactOutcome].toLowerCase()}` : ''}.</p>}
+                      {i.owner && <p className="m-0 text-[0.95rem]">Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <span className="tag ml-2" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span>}</p>}
                     </div>
                     <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
                       {DOCTOR_ONLY.includes(actionOf(i)) && role !== 'doctor' ? (
@@ -206,9 +207,9 @@ export function Today() {
                         <div className="flex flex-wrap justify-center">
                           {i.nextAction !== 'arrange' && <button className="btn btn-plain px-1.5 text-[0.9rem]" onClick={() => setOpen({ kind: 'call', item: i })}>Log contact</button>}
                           <button className="btn btn-plain px-1.5 text-[0.9rem]" onClick={() => setOpen({ kind: 'message', item: i })}>WhatsApp</button>
-                          <button className="btn btn-plain px-1.5 text-[0.9rem]" disabled={act.busy} onClick={() => assign(i)}>Give to {i.assignee === 'doctor' ? 'coordinator' : 'doctor'}</button>
                         </div>
                       )}
+                      <button className="btn btn-plain px-1.5 text-[0.9rem]" aria-label={`${i.owner ? 'Change owner' : 'Name an owner'}: ${i.patientName}, ${i.title}`} onClick={() => setOpen({ kind: 'step', item: i })}>{i.owner ? 'Change owner' : 'Name an owner'}</button>
                     </div>
                   </li>
                 ))}
@@ -222,6 +223,8 @@ export function Today() {
       {open?.kind === 'call' && <CallSheet task={ref(open.item)} {...(open.prefer ? { prefer: open.prefer } : {})} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={ref(open.item)} onClose={() => setOpen(null)} />}
       {open?.kind === 'move' && <MoveSheet taskId={open.item.taskId!} title={`${open.item.title}, ${open.item.patientName}`} to={open.to} noteRequired={open.noteRequired ?? false} {...(open.heading ? { heading: open.heading } : {})} {...(open.hint ? { hint: open.hint } : {})} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'missed' && <MissedSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'step' && <StepSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'date' && <EditTaskSheet task={{ id: open.item.taskId!, title: open.item.title, dueOn: open.item.dueOn, doctorNote: null }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'callback' && <CallbackSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'answer' && <AnswerSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
