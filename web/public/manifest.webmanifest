@@ -1,0 +1,16 @@
+{
+  "name": "ForLife Saathi (prototype)",
+  "short_name": "ForLife Saathi",
+  "description": "Your care plan and clinic, in plain words. Prototype with synthetic data.",
+  "id": "/login",
+  "start_url": "/login?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f4f9",
+  "theme_color": "#1d3b82",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
