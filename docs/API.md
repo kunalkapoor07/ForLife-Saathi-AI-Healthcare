@@ -44,7 +44,8 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 |---|---|
 | `GET /api/clinic/worklist` | Items in order, each with a reason, a sentence and one next action. An open callback sits on the call staff already have to make for that patient (`callback`), or is an item of type `callback` |
 | `POST /api/clinic/operations/callbacks/:id/resolve` | Marks a callback handled. Logging a call or visit that reached the patient, or closing their question, does it too |
-| `PATCH /api/clinic/operations/appointments/:id` | Moves a visit, or records `completed`, `cancelled` or `no_show`. With `revision`, a visit that someone else moved gives 409. `no_show` needs the visit time to have passed, `completed` needs its day to have come |
+| `PATCH /api/clinic/operations/appointments/:id` | Moves a visit, or records `completed`, `cancelled` or `no_show`. With `revision`, a visit that someone else moved gives 409. `no_show` needs the visit time to have passed, `completed` needs its day to have come A visit has a length in `minutes` (10 to 90, 30 if left out), and visits that overlap for the same doctor or patient give 409 |
+| `GET`, `PUT /api/clinic/operations/schedule` `{hours, closedDays}` | Opening hours and closed days. Booking warns outside them and never refuses |
 | `GET /api/clinic/patients` | All patients with task counts |
 | `GET /api/clinic/patients/:id` | One patient: plans, tasks, reports, questions, consents, family, history |
 | `POST /api/clinic/patients/:id/plan/draft` `{noteText}` | Drafts tasks from a note. 403 `feature_off` when `plan_drafter` is off |
@@ -79,7 +80,8 @@ The browser reads an imported PDF, JPEG or PNG on the device (`web/src/clinic/re
 | `POST /api/p/ask` `{text, lang, via, taskId?, previousTopic?, previousMessageId?}` | Answers from the approved plan, a released report, a booked appointment or a reviewed health topic, or passes the question to the clinic. Never changes a task |
 | `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent. Family access is view only unless `canAct` is sent |
 | `PATCH /api/p/caregivers/:id` `{canAct?, scheduleAccess?}` | Patient only: gives or takes back one right. Applies to a link that is already open |
-| `POST /api/p/caregivers/:id/link` | Patient only: a new link for the same person. Their earlier links stop at once |
+| `POST /api/p/caregivers/:id/link` `{linkDays?}` | Patient only: a new link for the same person. Their earlier links stop at once. `linkDays` is 7 or 30; without it the link lasts 24 hours. A demo link ends with its demo |
+| `POST /api/p/operations/appointments/:id/reply` `{reply}` | `coming` or `change`, before the visit starts. `change` asks staff to call and keeps the visit booked. A caregiver needs both rights |
 
 Each sourced answer to a question carries `evidence`: health pages with a name and address, or the care task, report or appointment it came from, with its date. "What is …" questions with no reviewed source and no matching task go to the clinic.
 
