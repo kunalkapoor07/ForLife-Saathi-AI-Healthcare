@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
-import { ASK_KNOWLEDGE_TOPICS } from '../../shared/types.ts';
+import { ASK_KNOWLEDGE_TOPICS, LINK_DAYS } from '../../shared/types.ts';
 import { homeOf, requireRole } from '../auth.ts';
 import type { AppEnv, HomeSession, Services, Session } from '../context.ts';
 import { one, withTx } from '../db.ts';
@@ -76,6 +76,7 @@ export function patientRoutes(services: Services) {
       relation: z.string().trim().min(1, 'cannot be empty').max(40, 'can be at most 40 characters').optional(),
       canAct: z.boolean().default(false),
       scheduleAccess: z.boolean().default(false),
+      linkDays: z.literal(LINK_DAYS).optional(),
     }));
     if (body.purpose === 'voice') return c.json(await withTx(pool, (tx) => setVoiceConsent(tx, session, body.granted)));
 
@@ -83,7 +84,7 @@ export function patientRoutes(services: Services) {
     if (!body.granted) return c.json(await withTx(pool, (tx) => revokeCaregivers(tx, session, body.caregiverId)));
     const { caregiverName: name, relation } = body;
     if (!name || !relation) throw new AppError('bad_request', 'caregiverName and relation are needed.');
-    return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct, scheduleAccess: body.scheduleAccess })), 201);
+    return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct, scheduleAccess: body.scheduleAccess, linkDays: body.linkDays })), 201);
   });
 
   app.patch('/caregivers/:id', async (c) => {
@@ -97,8 +98,8 @@ export function patientRoutes(services: Services) {
   app.post('/caregivers/:id/link', async (c) => {
     const session = patientOf(c.get('session'));
     const id = idParam(c);
-    await readBody(c, z.strictObject({}));
-    return c.json(await withTx(pool, (tx) => renewCaregiverLink(tx, session, id)), 201);
+    const { linkDays } = await readBody(c, z.strictObject({ linkDays: z.literal(LINK_DAYS).optional() }));
+    return c.json(await withTx(pool, (tx) => renewCaregiverLink(tx, session, id, linkDays)), 201);
   });
 
   return app;
