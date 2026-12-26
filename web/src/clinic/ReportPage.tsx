@@ -24,6 +24,8 @@ export function ReportPage({ id }: { id: string }) {
   const [draft, setDraft] = useState<ReportDraft | null>(null);
   const [source, setSource] = useState('');
   const [words, setWords] = useState<Localized>({ en: '', hi: '', kn: '' });
+  /** The other two languages start folded, but never while one of them still needs words. */
+  const [othersOpen, setOthersOpen] = useState(false);
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -47,6 +49,7 @@ export function ReportPage({ id }: { id: string }) {
     if (r) {
       setDraft({ reportId: r.id, values: r.values, draftExplanation: r.draftExplanation, warnings: r.warnings });
       setWords(r.draftExplanation);
+      setOthersOpen(missingWords(r.draftExplanation));
       setSource(r.text);
       setKind(r.kind);
     }
@@ -92,6 +95,7 @@ export function ReportPage({ id }: { id: string }) {
     const r = draft ? await api.correctReport(draft.reportId, body) : await api.report(id, { ...body, ...(taskId ? { taskId } : {}) });
     setDraft(r);
     setWords(r.draftExplanation);
+    setOthersOpen(missingWords(r.draftExplanation));
     setSource(text.trim());
     setChecked(false);
     setEditing(false);
@@ -120,7 +124,12 @@ export function ReportPage({ id }: { id: string }) {
     go(`/clinic/patients/${id}`);
     setTimeout(() => say('Draft discarded.'), 0);
   });
-  const langs = [patient.language, ...(['en', 'hi', 'kn'] as Lang[]).filter((l) => l !== patient.language)];
+  const others = (['en', 'hi', 'kn'] as Lang[]).filter((l) => l !== patient.language);
+  const explanation = (l: Lang) => (
+    <label key={l} className="block font-semibold">{LANG_NAME[l]}{l === patient.language ? ' (patient’s language)' : ''}
+      <textarea lang={l} className="field mt-1 text-[1.05rem] font-normal" rows={8} maxLength={3000} value={words[l]} onChange={(e) => setWords({ ...words, [l]: e.target.value })} readOnly={role !== 'doctor'} />
+    </label>
+  );
   const ready = words.en.trim() && words.hi.trim() && words.kn.trim();
 
   return (
@@ -190,13 +199,12 @@ export function ReportPage({ id }: { id: string }) {
 
           <h2 className="mt-7 mb-1 text-xl">What the patient will read and hear</h2>
           <p className="mt-0">{patient.name} reads the {LANG_EN[patient.language]} version. If you change one language, change the others too.</p>
-          <div className="grid gap-4 lg:grid-cols-3">
-            {langs.map((l) => (
-              <label key={l} className="font-semibold">{LANG_NAME[l]}{l === patient.language ? ' (patient’s language)' : ''}
-                <textarea lang={l} className="field mt-1 text-[1.05rem] font-normal" rows={8} maxLength={3000} value={words[l]} onChange={(e) => setWords({ ...words, [l]: e.target.value })} readOnly={role !== 'doctor'} />
-              </label>
-            ))}
-          </div>
+          {explanation(patient.language)}
+          <details className="mt-3" open={othersOpen} onToggle={(e) => setOthersOpen(e.currentTarget.open)}>
+            <summary className="min-h-11 py-2 font-semibold text-pen">{others.map((l) => LANG_EN[l]).join(' and ')} versions</summary>
+            <p className="mt-0">The patient sees these if they change the language. Check them too.</p>
+            <div className="grid gap-4 lg:grid-cols-2">{others.map(explanation)}</div>
+          </details>
           {role === 'doctor' ? (
             <>
               <label className="mt-4 block font-semibold">Your own note (optional, shown as written)<textarea className="field mt-1 font-normal" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
@@ -215,15 +223,30 @@ export function ReportPage({ id }: { id: string }) {
   );
 }
 
+const missingWords = (words: Localized) => Object.values(words).some((text) => !text.trim());
+
 function rangeText(v: ReportValue) {
   if (v.refLow === null && v.refHigh === null) return 'None printed';
   if (v.refLow === null) return `up to ${v.refHigh}`;
   if (v.refHigh === null) return `${v.refLow} or more`;
   return `${v.refLow} to ${v.refHigh}`;
 }
+const flagTone = (v: ReportValue) => v.flag === 'within' ? 'done' : v.flag === 'unknown' ? 'quiet' : 'late';
+/** A phone gets one card for each value, so that "Compared" is never off the screen. */
 function ValuesTable({ values }: { values: ReportValue[] }) {
-  return (
-    <div className="sheet mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Values read from the report">
+  return (<>
+    <ul aria-label="Values read from the report" className="mt-4 mb-0 grid list-none gap-3 p-0 md:hidden">
+      {values.map((v) => (
+        <li key={v.key + v.sourceQuote} className="sheet p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2"><strong>{v.name}</strong><span className="tag" data-tone={flagTone(v)}>{RANGE[v.flag]}</span></div>
+          {v.confidence < 0.7 && <p className="m-0 text-sm font-semibold text-marigold-ink">Not sure. Please check.</p>}
+          <p className="my-1 text-xl font-bold tabular-nums">{v.comparator ?? ''}{v.value} <span className="text-base font-normal">{v.unit ?? '(no unit)'}</span></p>
+          <p className="m-0 text-sm">Printed range: {rangeText(v)}</p>
+          <p className="mt-1 mb-0 text-sm text-soft break-words">Line in the report: {v.sourceQuote.replace(/\s+/g, ' ')}</p>
+        </li>
+      ))}
+    </ul>
+    <div className="sheet mt-4 hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Values read from the report">
       <table className="w-full min-w-[640px] border-collapse text-left">
         <thead><tr className="border-b-2 border-pen">{['Test', 'Result', 'Range printed on the report', 'Compared', 'Line in the report'].map((h) => <th key={h} scope="col" className="px-4 py-2">{h}</th>)}</tr></thead>
         <tbody>
@@ -232,12 +255,12 @@ function ValuesTable({ values }: { values: ReportValue[] }) {
               <th scope="row" className="px-4 py-3">{v.name}{v.confidence < 0.7 && <span className="block text-sm font-semibold text-marigold-ink">Not sure. Please check.</span>}</th>
               <td className="px-4 py-3 text-lg font-bold tabular-nums">{v.comparator ?? ''}{v.value} <span className="text-base font-normal">{v.unit ?? '(no unit)'}</span></td>
               <td className="px-4 py-3 tabular-nums">{rangeText(v)}</td>
-              <td className="px-4 py-3"><span className="tag" data-tone={v.flag === 'within' ? 'done' : v.flag === 'unknown' ? 'quiet' : 'late'}>{RANGE[v.flag]}</span></td>
+              <td className="px-4 py-3"><span className="tag" data-tone={flagTone(v)}>{RANGE[v.flag]}</span></td>
               <td className="px-4 py-3 text-sm">{v.sourceQuote.replace(/\s+/g, ' ')}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
-  );
+  </>);
 }

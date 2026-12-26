@@ -18,7 +18,7 @@ import { checkRedFlags } from './redflags.ts';
 export interface IntentResult {
   intent: Intent;
   confidence: number;
-  decidedBy: 'red_flag_rule' | 'safety_rule' | 'classifier' | 'abstained';
+  decidedBy: 'red_flag_rule' | 'safety_rule' | 'phrase_rule' | 'classifier' | 'abstained';
 }
 
 /** The classifier may raise the alarm by itself only when it is fairly sure. */
@@ -28,7 +28,7 @@ const L = '(?<![\\p{L}\\p{M}\\p{N}])';
 const s = (source: string) => new RegExp(`${L}(?:${source})`, 'u');
 
 const MEDICINE_WORD = s(
-  'medicine|medicines|medication|pharmac\\w*|chemist|medical\\s+(?:shop|store)|मेडिकल\\s+(?:स्टोर|दुकान|शॉप)|ಮೆಡಿಕಲ್|tablets?|capsules?|pills?|syrup|dose|dosage|insulin|metformin|glycomet|telma|amlo\\w*|atorva\\w*|aspirin|ecosprin|thyronorm|crocin|dolo|paracetamol|pain\\s?killers?|antibiotics?|dawa\\w*|dava\\w*|dawai\\w*|goli\\w*|goliya\\w*|दवा|दवाई|दवाइ|गोली|गोलियां|गोलियाँ|खुराक|इंसुलिन|ಔಷಧ|ಮಾತ್ರೆ|ಗುಳಿಗೆ|ಇನ್ಸುಲಿನ್|ಡೋಸ್',
+  'medicine|medicines|medication|pharmac\\w*|chemist|medical\\s+(?:shop|store)|मेडिकल\\s+(?:स्टोर|दुकान|शॉप)|ಮೆಡಿಕಲ್|tablets?|capsules?|pills?|syrup|dose|dosage|insulin|metformin|glycomet|telma|amlo\\w*|atorva\\w*|aspirin|ecosprin|thyronorm|crocin|dolo|paracetamol|pain\\s?killers?|antibiotics?|maatre\\w*|matre\\w*|gulige\\w*|aushadh\\w*|oushadh\\w*|dawa\\w*|dava\\w*|dawai\\w*|goli\\w*|goliya\\w*|दवा|दवाई|दवाइ|गोली|गोलियां|गोलियाँ|खुराक|इंसुलिन|ಔಷಧ|ಮಾತ್ರೆ|ಗುಳಿಗೆ|ಇನ್ಸುಲಿನ್|ಡೋಸ್',
 );
 /** "Bring your medicines" style questions are still about medicines; only shop and file words are not. */
 const NOT_ABOUT_MEDICINE = s('vaccine\\s+dose|dose\\s+of\\s+(?:the\\s+)?vaccine|टीके\\s+की\\s+खुराक|ಲಸಿಕೆ\\w*\\s*ಡೋಸ್');
@@ -38,10 +38,12 @@ const SYMPTOM_WORD = s(
     'fever|cough\\w*|cold\\s+and|headaches?|head\\s+is|dizz\\w*|giddy|giddiness|vomit\\w*|nausea|loose\\s+motions?|diarrh\\w*|constipat\\w*|swelling|swollen|rash|itch\\w*|weakness|tired\\s+all|burning|cramps?|numbness|sugar\\s+(?:is\\s+)?(?:high|low)|bp\\s+(?:is\\s+)?(?:high|low)|infection|cancer|tumou?r|diabetes|disease|dangerous|serious',
     'bukhaa?r|khaa?ns\\w*|sir\\s*(?:me\\s+)?dard|sar\\s*(?:me\\s+)?dard|chakk?ar|ulti|ultiyan|dast|kabz|soo?j\\w*|suj\\w*|dukh\\s+rah\\w*|khujli|kamzori|kamjori|thakaa?n|jalan|bimaa?ri|beemaa?ri|khatarnaa?k|ghut?ne\\w*\\s+me|pet\\s+(?:me\\s+)?dard|kamar\\s+(?:me\\s+)?dard',
     'बुखार|खांसी|खाँसी|सिरदर्द|सिर\\s+(?:में\\s+)?दर्द|चक्कर|उल्टी|दस्त|कब्ज|सूज|दुख\\s+रह|खुजली|कमजोरी|थकान|जलन|बीमारी|खतरनाक|पेट\\s+(?:में\\s+)?दर्द|घुटन[ेों]*\\s+(?:में\\s+)?दर्द|कमर\\s+(?:में\\s+)?दर्द|कैंसर',
+    // Kannada in Latin letters
+    'jwara|jvara|kemmu|vaa?nthi|vaa?nti|bhedi|(?:th?ale|hotte|mandi|bennu)\\s*no+vu|th?ale\\s*suttu|susth?u|uu?tha',
     'ಜ್ವರ|ಕೆಮ್ಮು|ತಲೆ\\s*ನೋವು|ತಲೆನೋವು|ತಲೆ\\s*ಸುತ್ತು|ತಲೆಸುತ್ತು|ವಾಂತಿ|ಭೇದಿ|ಮಲಬದ್ಧತೆ|ಊತ|ಊದ|ತುರಿಕೆ|ಸುಸ್ತು|ನಿಶ್ಶಕ್ತಿ|ಉರಿ|ಕಾಯಿಲೆ|ರೋಗ|ಅಪಾಯ(?!ಿ)|ಹೊಟ್ಟೆ\\s*ನೋವು|ಮಂಡಿ\\s*ನೋವು|ಬೆನ್ನು\\s*ನೋವು|ಕ್ಯಾನ್ಸರ್',
   ].join('|'),
 );
-const PAIN_WORD = s('pain\\w*|hurt\\w*|sore|ache|aching|dard|दर्द|ನೋವು|ನೋಯ');
+const PAIN_WORD = s('pain\\w*|hurt\\w*|sore|ache|aching|dard|no+vu\\w*|दर्द|ನೋವು|ನೋಯ');
 /** "Will the injection hurt?" is fear of the task, not a symptom. */
 const TASK_PAIN = s(
   '(?:will|does|is|do)\\s+(?:it|the|this|that|they)|will\\s+be|painful|hoga|hogi|hota\\s+hai|karega|होगा|होगी|होता\\s+है|करेगा|ಆಗುತ್ತಾ|ಆಗುತ್ತದೆಯೇ|ಆಗುತ್ತಾ|ಆಗತ್ತಾ|ಬರುತ್ತಾ|ಆಗುವುದೇ',
@@ -65,6 +67,17 @@ const DONE = s(
 );
 const NOT_DONE = s('not|nahi|nhi|nahin|नहीं|ಇಲ್ಲ|ಆಗಿಲ್ಲ|can\\s+i|kya\\s+main|kya\\s+mai|should\\s+i|ಮಾಡಿಸಬಹುದ|sakt|सकत');
 
+/** Kannada typed in Latin letters. Whole questions only: the classifier was not trained on these. */
+const KN_TASK = '(?:test|pareekshe|parikshe|lasike|vaccine|injection|checkup|scan|sample)';
+const LATIN_KANNADA: Array<[Intent, RegExp]> = [
+  ['when_due', new RegExp(`^(?:nanna |nann |nan )?(?:mundina )?(?:\\w+ )?${KN_TASK} (?:yavaga|yaavaga|yavag|yaavag)(?: (?:ide|idhe|madisabeku|maadisabeku|madsbeku|madbeku|maadabeku))?$`, 'u')],
+  ['when_due', /^(?:idannu |idanna |idu )?(?:yavaga|yaavaga|yavag) (?:maa?disa?beku|maa?da?beku)$/u],
+  ['task_list', /^(?:naanu|nanu|naan|nan) (?:enu|yenu|yen|en|enenu|yenenu) (?:maa?da?beku|maa?disa?beku)$/u],
+  ['how_prepare', /^(?:naanu |nanu )?(?:hege|hegey) (?:tayaa?ri|tayaa?r|ready) ?(?:aa?gabeku|aa?gbeku|maa?da?beku)$/u],
+  ['task_detail', new RegExp(`^(?:idu|ee ${KN_TASK}|i ${KN_TASK}|${KN_TASK}) (?:yake|yaake|eke|yaak) (?:beku|maa?disa?beku)$`, 'u')],
+  ['report_status', /^(?:nanna |nann )?report (?:bandideya|bandidya|bantha|banta|bandide|ready ideya|ready idya)$/u],
+];
+
 export function classifyIntent(input: string): IntentResult {
   const text = normalise(input);
   const rule = (intent: Intent): IntentResult => ({ intent, confidence: 0.95, decidedBy: 'safety_rule' });
@@ -81,6 +94,9 @@ export function classifyIntent(input: string): IntentResult {
   if (SYMPTOM_WORD.test(text)) return rule('symptom_or_diagnosis');
   if (PAIN_WORD.test(text) && !TASK_PAIN.test(text)) return rule('symptom_or_diagnosis');
   if (RESULT_MEANING.test(text) && REPORT_WORD.test(text)) return rule('symptom_or_diagnosis');
+
+  const phrase = LATIN_KANNADA.find(([, pattern]) => pattern.test(text));
+  if (phrase) return { intent: phrase[0], confidence: 0.95, decidedBy: 'phrase_rule' };
 
   const guesses = guessIntent(input);
   const best = guesses[0];

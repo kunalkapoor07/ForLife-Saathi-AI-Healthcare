@@ -22,7 +22,14 @@ const RECORD_PROMPTS = {
   kn: { care: 'ವೈದ್ಯರು ಅನುಮೋದಿಸಿದ ಆರೈಕೆ ಯೋಜನೆ', reports: 'ವೈದ್ಯರು ಹಂಚಿಕೊಂಡ ವರದಿ', appointments: 'ನಿಗದಿತ ಭೇಟಿ', next: 'ನನ್ನ ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ?', report: 'ನನ್ನ ವರದಿಯನ್ನು ಓದಿ', history: 'ಇತ್ತೀಚಿನ ಉತ್ತರಗಳು ಈ ತೆರೆದ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತವೆ. ಅಳಿಸಲು “ಹೊಸ ಸಂಭಾಷಣೆ ಆರಂಭಿಸಿ” ಆಯ್ಕೆಮಾಡಿ.' },
 } as const;
 
-const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare', 'q_why', 'q_transport', 'q_report'];
+const READY: UiKey[] = ['q_task_list', 'q_when', 'q_prepare'];
+const READY_LATER: UiKey[] = ['q_why', 'q_transport', 'q_report'];
+const MORE_QUESTIONS = { en: 'More questions', hi: 'और सवाल', kn: 'ಇನ್ನಷ್ಟು ಪ್ರಶ್ನೆಗಳು' };
+const CLINIC_PROMPTS = {
+  en: ['When is the clinic open?', 'Can someone come with me?'],
+  hi: ['क्लिनिक कब खुलता है?', 'क्या कोई मेरे साथ आ सकता है?'],
+  kn: ['ಕ್ಲಿನಿಕ್ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ?', 'ಯಾರಾದರೂ ನನ್ನ ಜೊತೆ ಬರಬಹುದೇ?'],
+};
 const MORE_IN_SOURCE = {
   en: 'Open the source for more on this topic, or ask a different question.',
   hi: 'इस विषय पर और जानने के लिए स्रोत खोलें या कोई दूसरा सवाल पूछें।',
@@ -61,6 +68,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
   const [turns, setTurns] = useState<Turn[]>(() => chat?.scope === scope ? chat.turns : []);
   const [error, setError] = useState<ApiFailure | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moreQuestions, setMoreQuestions] = useState(false);
   const [sourceHint, setSourceHint] = useState(false);
   const [urgent, setUrgent] = useState<AskResult | null>(null);
   const [voiceNotice, setVoiceNotice] = useState(false);
@@ -268,10 +276,17 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
             {(home.role === 'patient' || home.viewer?.scheduleAccess) &&
               <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.next, 'text')}>{recordCopy.next}</button>
             }
-            {home.role === 'patient' && <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.report, 'text')}>{recordCopy.report}</button>}
+            {!moreQuestions && <button className="btn btn-xl btn-plain" aria-expanded={false} onClick={() => setMoreQuestions(true)}>{MORE_QUESTIONS[lang]}<Icon name="next" /></button>}
+            {moreQuestions && <>
+              {READY_LATER.map((k) => <button key={k} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(t(k), 'text')}>{t(k)}</button>)}
+              {home.role === 'patient' && <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.report, 'text')}>{recordCopy.report}</button>}
+              {CLINIC_PROMPTS[lang].map((q) => <button key={q} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(q, 'text')}>{q}</button>)}
+            </>}
           </div>
+          {moreQuestions && <>
           <h2 className="mt-8 mb-3 text-[1.1rem]">{healthCopy.title}</h2>
           <div className="grid gap-3">{healthCopy.questions.map((q) => <button key={q} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(q, 'text')}>{q}</button>)}</div>
+          </>}
         </>
       )}
 

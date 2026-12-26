@@ -87,7 +87,7 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   await page.goto(`/clinic/patients/${id}/report`);
   await page.getByRole('button', { name: /Blood count/ }).click();
   await page.getByRole('button', { name: 'Read values and draft' }).click();
-  await page.getByRole('table').waitFor();
+  await page.getByRole('button', { name: 'Edit report text' }).waitFor();
   await check(false);
 
   await page.goto('/clinic');
