@@ -19,6 +19,7 @@ erDiagram
   tasks |o--o{ reports : answered_by
   patients ||--o{ messages : asks
   patients ||--o{ vaccine_decisions : has
+  staff ||--o{ work_steps : owns
   clinics ||--o{ audit_log : keeps
 
   sandboxes { uuid id PK  text ip_hash  int clock_offset_days  timestamptz expires_at }
@@ -34,6 +35,7 @@ erDiagram
   contacts { uuid id PK  uuid task_id FK  text channel  text outcome }
   reports { uuid id PK  uuid patient_id FK  uuid task_id FK  jsonb parsed  text status  jsonb explanation }
   messages { uuid id PK  uuid patient_id FK  text body  text intent  bool handoff  bool urgent  text safety_sign }
+  work_steps { bigint id PK  text item_key  uuid owner_id FK  date next_on  timestamptz at }
   vaccine_decisions { uuid id PK  uuid patient_id FK  text vaccine  text reason  date given_on  date until_on  timestamptz undone_at }
   audit_log { bigint id PK  uuid clinic_id FK  text action  jsonb detail }
 ```

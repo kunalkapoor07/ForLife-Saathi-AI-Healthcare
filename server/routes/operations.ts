@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { adminWorkspace, clinicForm, identityAudit, issueInvite, patientPhoneSchema, phoneSchema } from './accounts.ts';
 import { audit } from '../audit.ts';
-import type { CallbackReason, VisitReply } from '../../shared/types.ts';
+import { MISSED_REASONS, type CallbackReason, type VisitReply } from '../../shared/types.ts';
+import { workspaceReview } from '../services/review.ts';
 import { timingSafeEqual } from 'node:crypto';
 import * as z from 'zod';
 import { guessIntent, THRESHOLD } from '../ai/classifier.ts';
@@ -113,6 +114,10 @@ export function workspaceRoutes({pool,config}:Services) {
     const staff=await many(pool,`select s.id,s.clinic_id,s.name,s.role,(a.staff_id is not null or (ac.id is not null and ac.disabled_at is null) or exists(select 1 from account_invites i where i.staff_id=s.id and i.used_at is null and i.expires_at>now())) as enabled
       from staff s join clinics cl on cl.id=s.clinic_id left join staff_access a on a.staff_id=s.id left join accounts ac on ac.staff_id=s.id where cl.sandbox_id=$1 and not exists(select 1 from admin_clinic_staff m where m.staff_id=s.id) order by s.name`,[w.id]);
     return c.json({clinics,staff,persistent:w.persistent});
+  });
+  app.get('/review',async c=>{
+    const w=await adminWorkspace(pool,c.req.header('authorization'));
+    return c.json({clinics:await workspaceReview(pool,w.id)});
   });
   app.post('/clinics',async c=>{
     const w=await adminWorkspace(pool,c.req.header('authorization'));
@@ -267,6 +272,8 @@ export function operationsRoutes({pool}:Services) {
       if(total!.n>=2000) throw new AppError('rate_limited','Maximum 2,000 appointments per prototype clinic.');
       const a=await one<{id:string}>(tx,'insert into appointments(clinic_id,patient_id,day,slot,purpose,doctor_id,minutes) values($1,$2,$3,$4,$5,$6,$7) on conflict do nothing returning id',[s.clinicId,b.patientId,b.day,b.slot,b.purpose,b.doctorId??null,minutes]);
       if(!a) throw new AppError('conflict','This time is no longer available.');
+      // The missed visit is booked again.
+      await tx.query("update appointments set missed_closed_at=$3 where patient_id=$1 and clinic_id=$2 and status='no_show' and missed_at is not null and missed_closed_at is null",[b.patientId,s.clinicId,s.now]);
       await audit(tx,s,'appointment.booked',{patientId:b.patientId});
       await schedule(tx,s.clinicId,s.today,s.now);
       return a;
@@ -288,6 +295,10 @@ export function operationsRoutes({pool}:Services) {
         if(b.status==='no_show'&&!a.has_started) throw new AppError('conflict','Mark a no-show after the scheduled visit time.');
         if(b.status==='completed'&&a.day>s.today) throw new AppError('conflict','Mark a visit completed on or after its day.');
         await tx.query('update appointments set status=$3,updated_at=now() where id=$1 and clinic_id=$2',[id,s.clinicId,b.status]);
+        // A missed visit becomes work, unless the patient already has another one coming.
+        if(b.status==='no_show') await tx.query(`update appointments a set missed_at=$3,missed_closed_at=case when exists(select 1 from appointments n
+          where n.patient_id=a.patient_id and n.clinic_id=a.clinic_id and n.status='booked' and n.day+n.slot>($3::timestamptz at time zone 'Asia/Kolkata')) then $3::timestamptz end
+          where a.id=$1 and a.clinic_id=$2`,[id,s.clinicId,s.now]);
       }
       else{
         if(b.day<s.today) throw new AppError('bad_request','Choose today or a future date.');
@@ -303,6 +314,16 @@ export function operationsRoutes({pool}:Services) {
       }
       await audit(tx,s,'appointment.'+('status' in b?b.status:'rescheduled'),{patientId:a.patient_id},change);
       await schedule(tx,s.clinicId,s.today,s.now);
+    });
+    return c.json({ok:true});
+  });
+  app.post('/appointments/:id/missed',async c=>{
+    const s=staffOf(c.get('session')),id=idParam(c),b=await readBody(c,z.strictObject({reason:z.enum(MISSED_REASONS),close:z.boolean().optional()}));
+    await withTx(pool,async tx=>{
+      const a=await one<{patient_id:string}>(tx,`update appointments set missed_reason=$3,missed_closed_at=case when $4 then $5::timestamptz end
+        where id=$1 and clinic_id=$2 and status='no_show' and missed_at is not null and missed_closed_at is null returning patient_id`,[id,s.clinicId,b.reason,b.close===true,s.now]);
+      if(!a) throw notFound('This missed visit');
+      await audit(tx,s,'appointment.missed_reason',{patientId:a.patient_id},{reason:b.reason,...(b.close?{closed:true}:{})});
     });
     return c.json({ok:true});
   });
@@ -412,7 +433,7 @@ export function operationsRoutes({pool}:Services) {
       await tx.query('insert into reminder_attempts(job_id,attempt,outcome,classification,status,at) values($1,$2,$3,$4,$5,$6)',[id,j.attempts+1,b.outcome,classification,status,s.now]);
       await audit(tx,s,'reminder.simulated',{patientId:j.patient_id},{outcome:b.outcome,status});
       if(b.outcome==='stop'){ await tx.query('update patients set reminder_consent=false where id=$1 and clinic_id=$2',[j.patient_id,s.clinicId]); await schedule(tx,s.clinicId,s.today,s.now); }
-      if(status==='handoff') await openCallback(tx,s.clinicId,j.patient_id,b.outcome as CallbackReason);
+      if(status==='handoff') await openCallback(tx,s.clinicId,j.patient_id,b.outcome as CallbackReason,s.now);
       return {status,mode:'simulation',classification};
     }));
   });
@@ -443,10 +464,10 @@ export function patientOperationsRoutes({pool}:Services) {
       if(visit.reply===b.reply) return;
       await tx.query('update appointments set patient_reply=$2,patient_reply_at=$3 where id=$1',[id,b.reply,s.now]);
       await audit(tx,s,'appointment.reply',{patientId:s.patientId},{reply:b.reply});
-      if(b.reply==='change') await openCallback(tx,s.clinicId,s.patientId,'change_visit');
+      if(b.reply==='change') await openCallback(tx,s.clinicId,s.patientId,'change_visit',s.now);
       // They are coming after all, so nobody needs to call about a change unless another visit still asks for one.
-      else await tx.query(`update callback_requests set resolved_at=now() where patient_id=$1 and clinic_id=$2 and resolved_at is null and reason='change_visit'
-        and not exists(select 1 from appointments where patient_id=$1 and clinic_id=$2 and status='booked' and patient_reply='change')`,[s.patientId,s.clinicId]);
+      else await tx.query(`update callback_requests set resolved_at=$3 where patient_id=$1 and clinic_id=$2 and resolved_at is null and reason='change_visit'
+        and not exists(select 1 from appointments where patient_id=$1 and clinic_id=$2 and status='booked' and patient_reply='change')`,[s.patientId,s.clinicId,s.now]);
     });
     return c.json({ok:true});
   });
@@ -485,7 +506,7 @@ export function patientOperationsRoutes({pool}:Services) {
   app.post('/callback',async c=>{
     const s=homeOf(c.get('session')); await readBody(c,z.strictObject({}));
     if(s.role==='caregiver'&&!s.caregiver?.canAct) throw new AppError('forbidden','The patient has not granted permission to request callbacks.');
-    await openCallback(pool,s.clinicId,s.patientId,'requested');
+    await openCallback(pool,s.clinicId,s.patientId,'requested',s.now);
     return c.json({ok:true});
   });
   return app;

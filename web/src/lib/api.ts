@@ -1,9 +1,9 @@
 import type { ClinicSchedule } from '../../../shared/appointments.ts';
 import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus, LinkDays, VisitReply } from '../../../shared/types.ts';
 import type {
-  ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
-  HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
-  ReportDraft, ImportWarning, PatientVaccines, ReportKind, SafetyAnswer, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, VaccineKey, VaccineListRow, VaccineReason, Worklist,
+  ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicReview, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
+  HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, MissedReason, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
+  ReportDraft, ImportWarning, PatientVaccines, ReportKind, SafetyAnswer, StaffName, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, VaccineKey, VaccineListRow, VaccineReason, Worklist,
 } from '../../../shared/types.ts';
 import { ApiFailure, call } from './http.ts';
 
@@ -23,6 +23,10 @@ export function clinicApi(token: string) {
   return {
     me: () => c<Me>('GET', '/me'),
     worklist: () => c<Worklist>('GET', '/clinic/worklist'),
+    review: () => c<ClinicReview>('GET', '/clinic/review'),
+    staff: () => c<{ staff: StaffName[] }>('GET', '/clinic/staff'),
+    setStep: (key: string, ownerId: string, nextOn: string) => c<{ ok: true }>('POST', '/clinic/work/step', { key, ownerId, nextOn }),
+    missedVisit: (id: string, reason: MissedReason, close: boolean) => c<{ ok: true }>('POST', `/clinic/operations/appointments/${enc(id)}/missed`, { reason, ...(close ? { close } : {}) }),
     appointments: () => c<{appointments:Appointment[]}>('GET','/clinic/operations/appointments'),
     doctors: () => c<{doctors:{id:string;name:string}[]}>('GET','/clinic/operations/doctors'),
     resolveCallback: (id:string) => c<{ok:true}>('POST','/clinic/operations/callbacks/'+enc(id)+'/resolve',{}),
