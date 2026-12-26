@@ -1,8 +1,9 @@
-import type { CallbackReason, Contact, HelpReason, Intent, Lang, LivesWith, NextAction, SafetyAnswer, Worklist, WorklistItem } from '../../shared/types.ts';
+import type { AppointmentPurpose, CallbackReason, Contact, HelpReason, Intent, IsoDate, Lang, LivesWith, MissedReason, NextAction, SafetyAnswer, Worklist, WorklistItem } from '../../shared/types.ts';
 import type { StaffSession } from '../context.ts';
 import { many, type Db } from '../db.ts';
 import { daysBetween, toIsoDate } from '../domain/dates.ts';
-import { compareItems, judgeCallback, judgeMessage, judgePlan, judgeTask } from '../domain/worklist.ts';
+import { compareItems, judgeCallback, judgeMessage, judgeMissedVisit, judgePlan, judgeTask } from '../domain/worklist.ts';
+import { currentSteps } from './workSteps.ts';
 import { CONTACTS_SQL, staffTitle, type TaskRow } from './tasks.ts';
 
 interface PatientColumns {
@@ -20,6 +21,8 @@ const FAMILY_SQL = `(select jsonb_build_object('name', g.name, 'relation', g.rel
   where g.patient_id = p.id and g.revoked_at is null order by g.created_at desc limit 1)`;
 const PATIENT_SQL = `p.id as patient_id, p.name as patient_name, p.phone, p.age, p.language, p.lives_with, ${FAMILY_SQL} as family`;
 
+const VISIT: Record<AppointmentPurpose, string> = { follow_up: 'follow-up visit', consultation: 'consultation', report_review: 'report review', other: 'visit' };
+
 /** These end with staff speaking to the patient, which also answers an open callback. */
 const CALLS: NextAction[] = ['call_now', 'call', 'try_other_time', 'arrange', 'answer'];
 
@@ -35,7 +38,7 @@ const person = (r: PatientColumns) => ({
 
 export async function buildWorklist(db: Db, session: StaffSession): Promise<Worklist> {
   const { clinicId, today } = session;
-  const [tasks, messages, plans, callbacks] = await Promise.all([
+  const [tasks, messages, plans, callbacks, visits, steps] = await Promise.all([
     many<TaskRow & PatientColumns & { contacts: Contact[] }>(
       db,
       `select t.*, ${PATIENT_SQL}, ${CONTACTS_SQL} as contacts
@@ -65,6 +68,14 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
        where r.clinic_id = $1 and not p.archived and r.resolved_at is null`,
       [clinicId],
     ),
+    many<PatientColumns & { id: string; day: IsoDate; purpose: AppointmentPurpose; missed_reason: MissedReason | null }>(
+      db,
+      `select a.id, a.day, a.purpose, a.missed_reason, ${PATIENT_SQL}
+       from appointments a join patients p on p.id = a.patient_id and p.clinic_id = a.clinic_id
+       where a.clinic_id = $1 and not p.archived and a.status = 'no_show' and a.missed_at is not null and a.missed_closed_at is null`,
+      [clinicId],
+    ),
+    currentSteps(db, clinicId),
   ]);
 
   const items: WorklistItem[] = [];
@@ -113,6 +124,15 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
     });
   }
 
+  for (const visit of visits) {
+    items.push({
+      key: `visit:${visit.id}`, type: 'visit', taskId: null, missedVisit: { id: visit.id, reason: visit.missed_reason }, ...person(visit),
+      title: `Missed ${VISIT[visit.purpose]}`, kind: null, state: null, dueOn: visit.day, daysOverdue: 0,
+      ...judgeMissedVisit(visit.day, visit.missed_reason),
+      assignee: 'coordinator', lastContactAt: null, lastContactOutcome: null,
+    });
+  }
+
   // One call can settle both, so a callback joins the call already on the list. Only without one is it an item of its own.
   items.sort(compareItems);
   for (const row of callbacks) {
@@ -131,11 +151,16 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
     });
   }
 
+  for (const item of items) {
+    const owner = steps.get(item.key);
+    if (owner) Object.assign(item, { owner, assignee: owner.role });
+  }
+
   items.sort(compareItems);
   const count = (test: (i: WorklistItem) => boolean) => items.filter(test).length;
   return {
     today,
-    // For messages, plans and callbacks the date was only used for sorting: they are not "due".
+    // For messages, plans, callbacks and visits the date was only used for sorting: they are not "due".
     items: items.map((i) => (i.type === 'task' ? i : { ...i, dueOn: null })),
     counts: {
       urgent: count((i) => i.priority === 1),

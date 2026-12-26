@@ -21,6 +21,7 @@ import { ReportPage } from './ReportPage.tsx';
 import { Switches } from './Switches.tsx';
 import { AccountProfile } from './AccountProfile.tsx';
 import { PhoneVerification } from './PhoneVerification.tsx';
+import { Review } from './Review.tsx';
 import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
 import { VaccineList } from './Vaccines.tsx';
@@ -31,11 +32,12 @@ const NAV:{to:string;label:string;icon:IconName}[] = [
   { to: '/clinic/patients', label: 'Patients', icon: 'people' },
   { to: '/clinic/appointments', label: 'Appointments', icon: 'calendar' },
   { to: '/clinic/reminders', label: 'Reminders', icon: 'bell' },
+  { to: '/clinic/review', label: 'Weekly review', icon: 'check' },
   { to: '/clinic/numbers', label: 'Analytics', icon: 'file' },
   { to: '/clinic/settings', label: 'Settings', icon: 'settings' },
 ];
 /** Lists that change while staff watch them. Pages where people write are left alone. */
-const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines'];
+const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines', '/clinic/review'];
 const REFRESH_MS = 30_000;
 
 export function ClinicApp() {
@@ -104,6 +106,7 @@ function Shell() {
     if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}</section><Switches/></>;
 
     if (parts[0] === 'reminders') return <Reminders />;
+    if (parts[0] === 'review') return <Review />;
     if (parts[0] === 'numbers') return <Numbers />;
     if (parts[0] === 'patients' && !parts[1]) return <Patients />;
     if (parts[0] === 'patients' && parts[1] === 'vaccines') return <VaccineList />;

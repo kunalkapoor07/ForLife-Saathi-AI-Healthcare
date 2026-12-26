@@ -20,10 +20,13 @@ import { addManualTask, approvePlan, assertPatient, discardDraft, saveDraft } fr
 import { addReport, correctReport, discardReport, patientReports, releaseReport } from '../services/reports.ts';
 import { addContact, clinicTask, clinicTasks, lockTask, moveTask } from '../services/tasks.ts';
 import { decideVaccine, patientVaccines, planVaccine, undoVaccineDecision, vaccineList } from '../services/vaccines.ts';
+import { clinicReview } from '../services/review.ts';
+import { currentSteps, setStep, staffNames } from '../services/workSteps.ts';
 import { buildWorklist } from '../services/worklist.ts';
 import { check, idParam, readBody, zDate, zHelpReason, zLang, zNote, zTemplateKey, zTitle, zUuid } from '../validate.ts';
 
 const zNoteText = z.string().max(4000, 'can be at most 4,000 characters');
+const zItemKey = z.string().regex(/^(task|message|plan|callback|visit):[0-9a-f-]{36}$/, 'is not a work item');
 const zVaccine = z.enum(VACCINES);
 const zExplanation = z.string().trim().min(1, 'cannot be empty').max(5000, 'can be at most 5,000 characters');
 
@@ -36,6 +39,14 @@ export function clinicRoutes(services: Services) {
   // Reading ------------------------------------------------------------------
 
   app.get('/worklist', async (c) => c.json(await buildWorklist(pool, staffOf(c.get('session')))));
+  app.get('/review', async (c) => c.json(await clinicReview(pool, staffOf(c.get('session')))));
+  app.get('/staff', async (c) => c.json({ staff: await staffNames(pool, staffOf(c.get('session')).clinicId) }));
+  app.post('/work/step', async (c) => {
+    const session = staffOf(c.get('session'));
+    const body = await readBody(c, z.strictObject({ key: zItemKey, ownerId: zUuid, nextOn: zDate }));
+    await withTx(pool, (tx) => setStep(tx, session, body));
+    return c.json({ ok: true }, 201);
+  });
   app.get('/metrics', async (c) => {
     const session = staffOf(c.get('session'));
     const start = c.req.query('from');
@@ -383,7 +394,7 @@ async function patientDetail(db: Db, session: StaffSession, patientId: string): 
   if (!patient) throw notFound('This patient');
   const scope = [patientId, session.clinicId];
   const iso = (d: Date | null) => d?.toISOString() ?? null;
-  const [plans, tasks, reports, messages, consents, caregivers, history] = await Promise.all([
+  const [plans, tasks, reports, messages, consents, caregivers, history, steps] = await Promise.all([
     many<{ id: string; status: Plan['status']; engine: Plan['engine']; note_text: string; created_at: Date; creator: string; approved_at: Date | null; approver: string | null }>(
       db,
       `select pl.*, a.name as creator, b.name as approver from plans pl
@@ -402,6 +413,7 @@ async function patientDetail(db: Db, session: StaffSession, patientId: string): 
     many<{ id: string; at: Date; actor_role: AuditEntry['actorRole']; actor_name: string; action: string; task_id: string | null; detail: AuditEntry['detail'] }>(
       db, 'select * from audit_log where patient_id = $1 and clinic_id = $2 order by at desc, id desc limit 200', scope,
     ),
+    currentSteps(db, session.clinicId),
   ]);
   return {
     today: session.today,
@@ -410,7 +422,7 @@ async function patientDetail(db: Db, session: StaffSession, patientId: string): 
       id: p.id, status: p.status, engine: p.engine, noteText: p.note_text, createdAt: p.created_at.toISOString(), createdBy: p.creator,
       approvedAt: iso(p.approved_at), approvedBy: p.approver,
     })),
-    tasks,
+    tasks: tasks.map((t) => { const owner = steps.get(`task:${t.id}`); return owner ? { ...t, owner } : t; }),
     reports,
     messages: messages.map((m) => ({
       id: m.id, text: m.body, lang: m.lang, via: m.via, from: m.caregiver_id ? 'caregiver' : 'patient', intent: m.intent, handoff: m.handoff,

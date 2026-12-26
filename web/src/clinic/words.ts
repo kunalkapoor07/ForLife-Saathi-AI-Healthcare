@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, UnmatchedWhy, VaccineReason, WorklistItem,
+  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, MissedReason, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, UnmatchedWhy, VaccineReason, WorklistItem,
 } from '../../../shared/types.ts';
 
 export const LANG_EN: Record<Lang, string> = { en: 'English', hi: 'Hindi', kn: 'Kannada' };
@@ -68,6 +68,16 @@ export const FLAG: Record<SuggestionFlag, string> = {
 /** With any of these, the doctor has to say yes or no. It is not included by default. */
 export const MUST_DECIDE: SuggestionFlag[] = ['conditional', 'maybe_negated', 'low_confidence', 'due_in_past'];
 
+export const MISSED: Record<MissedReason, string> = {
+  forgot: 'Forgot',
+  transport: 'Could not travel',
+  unwell: 'Was unwell',
+  cost: 'Worried about the cost',
+  not_wanted: 'Does not want the visit',
+  not_reached: 'Could not reach them',
+  other: 'Another reason',
+};
+
 export const VACCINE_REASON: Record<VaccineReason, string> = {
   already_given: 'Already had it',
   complete: 'Course is complete',
@@ -126,7 +136,7 @@ export function groupOf(item: WorklistItem): Group {
     case 'red_flag_message': return 'urgent';
     case 'help_requested': case 'question_for_clinic': case 'callback_requested': return 'help';
     case 'report_to_review': case 'plan_to_approve': return 'doctor';
-    case 'overdue': case 'overdue_long': return 'late';
+    case 'overdue': case 'overdue_long': case 'visit_missed': return 'late';
     case 'unreachable': case 'reminder_unanswered': return 'unreachable';
     case 'declined': return 'declined';
     case 'confirm_done': case 'close_after_review': return 'confirm';
@@ -140,6 +150,7 @@ const ACTION: Record<string, string> = {
   'callback.resolved': 'Callback handled', 'reminder.simulated': 'Reminder call simulated',
   'consent.grant': 'Permission given', 'consent.revoke': 'Permission withdrawn', 'consent.change': 'Permission changed', 'consent.new_link': 'New family link made', 'demo.advance': 'Demo clock moved', 'features.change': 'AI switch changed',
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
+  'work.step': 'Next step given to a person', 'appointment.missed_reason': 'Reason for a missed visit recorded',
   'vaccine.decide': 'Vaccine decision recorded', 'vaccine.undo': 'Vaccine decision undone',
   'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved',
 };
