@@ -131,6 +131,7 @@ create table if not exists plans (
   foreign key (approved_by, clinic_id) references staff (id, clinic_id) on delete cascade
 );
 create index if not exists plans_patient_idx on plans (patient_id, created_at desc);
+create index if not exists plans_day_idx on plans (clinic_id, created_at);
 
 create table if not exists tasks (
   id             uuid primary key default gen_random_uuid(),
@@ -230,6 +231,7 @@ create table if not exists reports (
   foreign key (released_by, clinic_id) references staff (id, clinic_id) on delete cascade
 );
 create index if not exists reports_patient_idx on reports (patient_id, created_at desc);
+create index if not exists reports_day_idx on reports (clinic_id, created_at);
 
 create table if not exists messages (
   id           uuid primary key default gen_random_uuid(),

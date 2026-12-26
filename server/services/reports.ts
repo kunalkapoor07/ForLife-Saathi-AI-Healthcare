@@ -70,7 +70,7 @@ export async function addReport(
   input: ReportInput & { taskId?: string | undefined },
 ): Promise<ReportDraft> {
   await assertPatient(tx, session, patientId);
-  await assertRoom(tx, 'reports', session.clinicId);
+  await assertRoom(tx, 'reports', session, patientId);
   if (input.taskId) {
     const task = await lockTask(tx, session, input.taskId);
     if (task.patient_id !== patientId) throw notFound('This task');
