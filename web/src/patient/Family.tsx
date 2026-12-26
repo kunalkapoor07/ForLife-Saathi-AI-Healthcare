@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { Caregiver } from '../../../shared/types.ts';
+import { LINK_DAYS, type Caregiver, type LinkDays } from '../../../shared/types.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { copyText } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -17,6 +17,7 @@ const WORDS = {
     visitsYes: 'They can see your appointments and reminders.', visitsNo: 'They cannot see your appointments or reminders.',
     allowAct: 'Let them help', stopAct: 'Change to view only', allowVisits: 'Share appointments and reminders', stopVisits: 'Stop sharing appointments and reminders',
     works: 'Their link works until {time}.', ended: 'Their link has ended. Make a new one to let them back in.',
+    howLong: 'How long should the link work?', days: '{n} days', anyone: 'Anyone who has the link can open it. You can stop it at any time.',
     newLink: 'Make a new link', newLinkMeans: 'Making a new link stops the old one.', changed: 'Changed. It applies right away.',
   },
   hi: {
@@ -28,6 +29,7 @@ const WORDS = {
     visitsYes: 'वे आपकी अपॉइंटमेंट और रिमाइंडर देख सकते हैं।', visitsNo: 'वे आपकी अपॉइंटमेंट या रिमाइंडर नहीं देख सकते।',
     allowAct: 'उन्हें मदद करने दें', stopAct: 'केवल देखने तक सीमित करें', allowVisits: 'अपॉइंटमेंट और रिमाइंडर साझा करें', stopVisits: 'अपॉइंटमेंट और रिमाइंडर साझा करना बंद करें',
     works: 'उनका लिंक {time} तक चलेगा।', ended: 'उनका लिंक बंद हो चुका है। उन्हें फिर दिखाने के लिए नया लिंक बनाएँ।',
+    howLong: 'लिंक कितने दिन चले?', days: '{n} दिन', anyone: 'जिसके पास लिंक है, वह इसे खोल सकता है। आप इसे कभी भी बंद कर सकते हैं।',
     newLink: 'नया लिंक बनाएँ', newLinkMeans: 'नया लिंक बनाने पर पुराना लिंक बंद हो जाता है।', changed: 'बदल दिया गया। यह तुरंत लागू है।',
   },
   kn: {
@@ -39,6 +41,7 @@ const WORDS = {
     visitsYes: 'ಅವರು ನಿಮ್ಮ ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನು ನೋಡಬಹುದು.', visitsNo: 'ಅವರು ನಿಮ್ಮ ಭೇಟಿಗಳು ಅಥವಾ ಜ್ಞಾಪನೆಗಳನ್ನು ನೋಡಲಾರರು.',
     allowAct: 'ಅವರಿಗೆ ಸಹಾಯ ಮಾಡಲು ಬಿಡಿ', stopAct: 'ನೋಡಲು ಮಾತ್ರ ಬಿಡಿ', allowVisits: 'ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ', stopVisits: 'ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳ ಹಂಚಿಕೆ ನಿಲ್ಲಿಸಿ',
     works: 'ಅವರ ಲಿಂಕ್ {time} ವರೆಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ.', ended: 'ಅವರ ಲಿಂಕ್ ಮುಗಿದಿದೆ. ಮತ್ತೆ ತೋರಿಸಲು ಹೊಸ ಲಿಂಕ್ ಮಾಡಿ.',
+    howLong: 'ಲಿಂಕ್ ಎಷ್ಟು ದಿನ ಕೆಲಸ ಮಾಡಬೇಕು?', days: '{n} ದಿನ', anyone: 'ಲಿಂಕ್ ಇರುವ ಯಾರಾದರೂ ಅದನ್ನು ತೆರೆಯಬಹುದು. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಲ್ಲಿಸಬಹುದು.',
     newLink: 'ಹೊಸ ಲಿಂಕ್ ಮಾಡಿ', newLinkMeans: 'ಹೊಸ ಲಿಂಕ್ ಮಾಡಿದರೆ ಹಳೆಯ ಲಿಂಕ್ ನಿಲ್ಲುತ್ತದೆ.', changed: 'ಬದಲಾಯಿಸಲಾಗಿದೆ. ಇದು ಈಗಲೇ ಅನ್ವಯಿಸುತ್ತದೆ.',
   },
 };
@@ -54,6 +57,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const [relation, setRelation] = useState<(typeof RELATIONS)[number]>('daughter');
   const [canAct, setCanAct] = useState(false);
   const [scheduleAccess, setScheduleAccess] = useState(false);
+  const [linkDays, setLinkDays] = useState<LinkDays>(7);
   const [fresh, setFresh] = useState<{ id: string; name: string; url: string } | null>(null);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   const [stopping, setStopping] = useState<Caregiver | null>(null);
@@ -67,7 +71,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
     const who = name.trim();
     if (!who) return;
     void act.run(async () => {
-      const r = await api.share(who, relation, canAct, scheduleAccess);
+      const r = await api.share(who, relation, canAct, scheduleAccess, linkDays);
       if (r.caregiver) setFresh({ id: r.caregiver.id, name: who, url: new URL(r.caregiver.link, window.location.origin).href });
       setName('');
       setCanAct(false);
@@ -81,12 +85,26 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const change = (id: string, rights: { canAct?: boolean; scheduleAccess?: boolean }) =>
     act.run(async () => { await api.changeCaregiver(id, rights); setMessage(w.changed); await reload(); });
   const renew = (c: Caregiver) => act.run(async () => {
-    const { link } = await api.renewCaregiverLink(c.id);
+    const { link } = await api.renewCaregiverLink(c.id, linkDays);
     setFresh({ id: c.id, name: c.name, url: new URL(link, window.location.origin).href });
     setMessage('');
     setCopied(null);
     await reload();
   });
+
+  const howLong = (group: string) => (
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="mb-2 p-0 font-bold">{w.howLong}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {LINK_DAYS.map((n) => (
+          <label key={n} className={`flex min-h-14 items-center gap-3 rounded-xl border-2 bg-white px-4 ${linkDays === n ? 'border-pen font-bold' : 'border-edge'}`}>
+            <input type="radio" name={group} className="size-6 flex-none accent-pen" checked={linkDays === n} onChange={() => setLinkDays(n)} />{w.days.replace('{n}', String(n))}
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 mb-0">{w.anyone}</p>
+    </fieldset>
+  );
 
   return (
     <>
@@ -120,6 +138,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
           <div className="grid gap-3">
             <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { canAct: !c.canAct })}>{c.canAct ? w.stopAct : w.allowAct}</button>
             <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { scheduleAccess: !c.scheduleAccess })}>{c.scheduleAccess ? w.stopVisits : w.allowVisits}</button>
+            {howLong(`days-${c.id}`)}
             <button className="btn btn-xl w-full" disabled={act.busy} aria-describedby={`new-link-${c.id}`} onClick={() => void renew(c)}>{w.newLink}</button>
             <p id={`new-link-${c.id}`} className="m-0">{w.newLinkMeans}</p>
             <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
@@ -152,6 +171,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
             <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
             {w.schedule}
           </label>
+          {howLong('days-new')}
           <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim()}>{t('familyShare')}</button>
         </form>
       )}

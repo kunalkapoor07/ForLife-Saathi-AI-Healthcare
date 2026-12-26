@@ -103,6 +103,22 @@ describe('family access', () => {
     expect((await box.home(token)).caregivers.find((c) => c.id === link.id)!.linkExpiresAt).toBeNull();
   });
 
+  it('lets a link work for 7 or 30 days in a real clinic, but never longer than a demo', async () => {
+    const { box, token, link } = await family();
+    const renew = (body: object) => call<NonNullable<ConsentResult['caregiver']>>(token, 'POST', `/api/p/caregivers/${link.id}/link`, body);
+    const days = (at: string) => (Date.parse(at) - Date.now()) / 86_400_000;
+    expect(days((await renew({ linkDays: 30 })).body.expiresAt)).toBeLessThanOrEqual(1);
+    await pool.query("update sandboxes set persistent = true, expires_at = now() + interval '1 year' where id = $1", [box.start.sandboxId]);
+    for (const linkDays of [7, 30]) expect(days((await renew({ linkDays })).body.expiresAt)).toBeCloseTo(linkDays, 1);
+    // A page opened before the choice existed keeps the shorter link.
+    expect(days((await renew({})).body.expiresAt)).toBeCloseTo(1, 1);
+    expect((await renew({ linkDays: 365 })).status).toBe(400);
+    // Stopping still ends a long link at once.
+    const long = (await renew({ linkDays: 30 })).body.token;
+    await call(token, 'POST', '/api/p/consent', { purpose: 'caregiver_share', granted: false, caregiverId: link.id });
+    expect((await call(long, 'GET', '/api/p/home')).status).toBe(401);
+  });
+
   it('keeps one patient away from another patient’s family', async () => {
     const { box, link } = await family();
     const other = box.patient('Lakshmi').patientToken;
