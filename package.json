@@ -16,6 +16,7 @@
     "build:server": "tsx scripts/build.ts",
     "start": "node dist/node.mjs",
     "test": "vitest run --config vitest.config.ts",
+    "test:offline": "node --experimental-strip-types --test tests/offline.node.mjs",
     "e2e": "playwright test --config web/e2e/playwright.config.ts",
     "train": "tsx scripts/train.ts",
     "eval": "tsx eval/run.ts",

@@ -27,6 +27,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - run: npm run test:offline
+      - name: Validate frozen evaluation fixtures
+        run: |
+          python3 eval/validate.py
+          cd eval && sha256sum -c SHA256SUMS
       - run: npm ci
       - run: npm run typecheck
       - run: npm run typecheck:web
