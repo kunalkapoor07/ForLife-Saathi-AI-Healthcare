@@ -42,7 +42,7 @@ export async function saveDraft(
   input: { noteText: string; engine: PlanEngine; tasks: ExtractedTask[]; unmatched: Unmatched[]; warnings: DraftWarning[] },
 ): Promise<DraftResult> {
   await assertPatient(tx, session, patientId);
-  await assertRoom(tx, 'plans', session.clinicId);
+  await assertRoom(tx, 'plans', session, patientId);
   const plan = await one<{ id: string }>(
     tx,
     `insert into plans (clinic_id, patient_id, engine, note_text, created_by, created_at) values ($1, $2, $3, $4, $5, $6) returning id`,
