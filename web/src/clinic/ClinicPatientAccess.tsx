@@ -48,7 +48,8 @@ export function ClinicPatientAccess({ onReviewed }: { onReviewed: () => Promise<
 }
 
 function RequestQueue({token,onReviewed}:{token:string;onReviewed:()=>Promise<void>}){
-  const list=useLoad(()=>call<{requests:ReviewRequest[];records:OpenRecord[]}>('GET','/api/clinic/access/requests',token),[token]);
+  const {tick}=useClinic();
+  const list=useLoad(()=>call<{requests:ReviewRequest[];records:OpenRecord[]}>('GET','/api/clinic/access/requests',token),[token,tick]);
   return <section className="sheet p-4" aria-label="Patient join requests">
     <div className="flex flex-wrap justify-between gap-2">
       <h2 className="m-0">Join requests</h2>

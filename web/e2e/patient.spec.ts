@@ -157,7 +157,7 @@ test('sharing with family takes one form, stopping takes two taps and kills the 
   await page.getByRole('button', { name: en('familyStopYes') }).click();
   await expect(page.getByText(en('familyStopped'))).toBeVisible();
   // The page they already had open closes as soon as they touch it.
-  await family.getByRole('button', { name: 'My care timeline' }).click();
+  await family.getByRole('button', { name: /’s care timeline$/ }).click();
   await expect(family.getByText(en('linkBadTitle'))).toBeVisible();
 });
 

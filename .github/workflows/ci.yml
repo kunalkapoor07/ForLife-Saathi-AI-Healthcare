@@ -41,3 +41,35 @@ jobs:
       - name: The released file matches its checksum
         working-directory: release
         run: sha256sum -c index.mjs.sha256
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: saathi
+          POSTGRES_PASSWORD: saathi
+          POSTGRES_DB: saathi_e2e
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U saathi" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://saathi:saathi@localhost:5432/saathi_e2e
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      # The runner already has Chrome, so nothing is downloaded.
+      E2E_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # A short set: one task from note to confirmed, the patient home, bookings, sign-up and the clinic shell.
+      # Each file starts one demo and the server allows ten an hour, so keep this list short.
+      - name: The main journeys work in a browser
+        run: |
+          node dist/node.mjs &
+          for i in $(seq 1 20); do curl -fs localhost:8787/healthz && break; sleep 1; done
+          npm run e2e -- --trace off golden patient-dashboard clinic-worklist account app-shell
