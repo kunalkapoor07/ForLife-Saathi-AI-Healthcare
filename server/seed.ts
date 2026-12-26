@@ -148,7 +148,7 @@ export async function createSandbox(tx: pg.PoolClient, ipHash: string, showcase=
     tx, `insert into sandboxes (ip_hash, expires_at) values ($1, now() + make_interval(hours => $2)) returning id, expires_at`, [ipHash, SANDBOX_HOURS],
   );
   const clinic = await one<{ id: string }>(
-    tx, `insert into clinics (sandbox_id, name, phone, feature_patient_qa) values ($1, 'Saathi Demo Clinic', '+91 00000 00000', true) returning id`, [sandbox!.id],
+    tx, `insert into clinics (sandbox_id, name, phone, feature_patient_qa, hours, address) values ($1, 'Saathi Demo Clinic', '+91 00000 00000', true, 'Monday to Saturday, 9:00 am to 6:00 pm', '1 Example Road, Bengaluru (made-up address)') returning id`, [sandbox!.id],
   );
   const clinicId = clinic!.id;
   const staff = await many<{ id: string; role: 'doctor' | 'coordinator'; name: string }>(

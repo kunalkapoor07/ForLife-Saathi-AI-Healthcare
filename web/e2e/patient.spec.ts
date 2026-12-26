@@ -54,6 +54,7 @@ test('without internet nothing typed is lost, and retry works', async ({ page, c
 test('health education shows the source, follows up, and starts a fresh chat on mobile', async ({ page }) => {
   await openPatient(page);
   await page.getByRole('button', { name: en('askSaathi') }).click();
+  await page.getByRole('button', { name: 'More questions' }).click();
   await page.getByRole('button', { name: 'What is HbA1c?' }).click();
   await expect(page.getByRole('link', { name: 'Diabetes UK – HbA1c' })).toHaveAttribute('href', 'https://www.diabetes.org.uk/about-diabetes/looking-after-diabetes/hba1c');
   await expect(page.getByText(en('askHandoff'))).toHaveCount(0);
