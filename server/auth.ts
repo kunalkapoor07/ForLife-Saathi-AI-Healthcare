@@ -19,6 +19,8 @@ interface SessionInput {
   caregiverId?: string;
   accountId?: string;
   expiresAt?: Date;
+  /** How long a link works in a real clinic. A demo link always ends with its demo. */
+  linkDays?: number;
 }
 
 /** Creates a session and returns its token. This is the only time it can be read. */
@@ -27,8 +29,8 @@ export async function createSession(db: Db, input: SessionInput): Promise<string
   await one(
     db,
     `insert into sessions (token_hash, clinic_id, role, staff_id, patient_id, caregiver_id, account_id, expires_at)
-     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then least(now()+interval '12 hours',$8::timestamptz) when b.persistent then now()+interval '24 hours' else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
-    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null, input.expiresAt ?? null],
+     select $1,$2,$3,$4,$5,$6,$7,case when $7::uuid is not null then least(now()+interval '12 hours',$8::timestamptz) when b.persistent then now()+make_interval(days=>$9) else null end from clinics cl join sandboxes b on b.id=cl.sandbox_id where cl.id=$2`,
+    [hashToken(token), input.clinicId, input.role, input.staffId ?? null, input.patientId ?? null, input.caregiverId ?? null, input.accountId ?? null, input.expiresAt ?? null, input.linkDays ?? 1],
   );
   return token;
 }

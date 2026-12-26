@@ -1,5 +1,5 @@
 import type { ClinicSchedule } from '../../../shared/appointments.ts';
-import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus, VisitReply } from '../../../shared/types.ts';
+import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStatus, LinkDays, VisitReply } from '../../../shared/types.ts';
 import type {
   ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
@@ -77,10 +77,10 @@ export function patientApi(token: string, onEnded?: () => void) {
     ask: (text: string, lang: Lang, via: 'voice' | 'text', context?: { taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string }) =>
       c<AskResult>('POST', '/ask', { text, lang, via, ...context }),
     voiceConsent: (granted: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'voice', granted }),
-    share: (caregiverName: string, relation: string, canAct: boolean, scheduleAccess: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct, scheduleAccess }),
+    share: (caregiverName: string, relation: string, canAct: boolean, scheduleAccess: boolean, linkDays: LinkDays) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct, scheduleAccess, linkDays }),
     unshare: (caregiverId: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: false, caregiverId }),
     changeCaregiver: (caregiverId: string, rights: { canAct?: boolean; scheduleAccess?: boolean }) => c<Caregiver>('PATCH', `/caregivers/${enc(caregiverId)}`, rights),
-    renewCaregiverLink: (caregiverId: string) => c<NonNullable<ConsentResult['caregiver']>>('POST', `/caregivers/${enc(caregiverId)}/link`, {}),
+    renewCaregiverLink: (caregiverId: string, linkDays: LinkDays) => c<NonNullable<ConsentResult['caregiver']>>('POST', `/caregivers/${enc(caregiverId)}/link`, { linkDays }),
   };
 }
 export type PatientApi = ReturnType<typeof patientApi>;

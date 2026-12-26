@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type {
   Caregiver, ConsentResult, HelpReason, IsoDate, Lang, Localized, PatientHome, PatientReport, PatientStep, PatientTask,
-  ReportKind, TaskKind, TaskState,
+  ReportKind, TaskKind, TaskState, LinkDays,
 } from '../../shared/types.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
 import { audit } from '../audit.ts';
@@ -182,7 +182,7 @@ export async function setVoiceConsent(tx: pg.PoolClient, session: HomeSession, g
 const MAX_CAREGIVERS = 5;
 
 export async function addCaregiver(
-  tx: pg.PoolClient, session: HomeSession, input: { name: string; relation: string; canAct: boolean; scheduleAccess: boolean },
+  tx: pg.PoolClient, session: HomeSession, input: { name: string; relation: string; canAct: boolean; scheduleAccess: boolean; linkDays?: LinkDays | undefined },
 ): Promise<ConsentResult> {
   await tx.query('select id from patients where clinic_id = $1 and id = $2 for update', [session.clinicId, session.patientId]);
   const active = await one<{ n: number }>(
@@ -199,13 +199,13 @@ export async function addCaregiver(
     `insert into consents (clinic_id, patient_id, purpose, caregiver_id, granted_at) values ($1, $2, 'caregiver_share', $3, $4) returning id`,
     [session.clinicId, session.patientId, caregiver!.id, session.now],
   );
-  const link = await caregiverLink(tx, session, caregiver!.id);
-  await audit(tx, session, 'consent.grant', { patientId: session.patientId }, { purpose: 'caregiver_share', canAct: input.canAct, scheduleAccess: input.scheduleAccess });
+  const link = await caregiverLink(tx, session, caregiver!.id, input.linkDays);
+  await audit(tx, session, 'consent.grant', { patientId: session.patientId }, { purpose: 'caregiver_share', canAct: input.canAct, scheduleAccess: input.scheduleAccess, ...(input.linkDays ? { linkDays: input.linkDays } : {}) });
   return { consentId: consent!.id, purpose: 'caregiver_share', granted: true, caregiver: link };
 }
 
-async function caregiverLink(tx: pg.PoolClient, session: HomeSession, id: string): Promise<NonNullable<ConsentResult['caregiver']>> {
-  const token = await createSession(tx, { clinicId: session.clinicId, role: 'caregiver', patientId: session.patientId, caregiverId: id });
+async function caregiverLink(tx: pg.PoolClient, session: HomeSession, id: string, linkDays?: LinkDays): Promise<NonNullable<ConsentResult['caregiver']>> {
+  const token = await createSession(tx, { clinicId: session.clinicId, role: 'caregiver', patientId: session.patientId, caregiverId: id, ...(linkDays ? { linkDays } : {}) });
   const row = await one<{ expires_at: Date }>(
     tx,
     `select least(b.expires_at, coalesce(s.expires_at, b.expires_at)) as expires_at
@@ -238,11 +238,11 @@ export async function changeCaregiver(
 }
 
 /** A new link for the same person. Every earlier link of theirs stops at once. */
-export async function renewCaregiverLink(tx: pg.PoolClient, session: HomeSession, id: string): Promise<NonNullable<ConsentResult['caregiver']>> {
+export async function renewCaregiverLink(tx: pg.PoolClient, session: HomeSession, id: string, linkDays?: LinkDays): Promise<NonNullable<ConsentResult['caregiver']>> {
   await lockCaregiver(tx, session, id);
   await one(tx, 'update sessions set revoked_at = now() where caregiver_id = $1 and clinic_id = $2 and revoked_at is null', [id, session.clinicId]);
-  const link = await caregiverLink(tx, session, id);
-  await audit(tx, session, 'consent.new_link', { patientId: session.patientId }, { purpose: 'caregiver_share' });
+  const link = await caregiverLink(tx, session, id, linkDays);
+  await audit(tx, session, 'consent.new_link', { patientId: session.patientId }, { purpose: 'caregiver_share', ...(linkDays ? { linkDays } : {}) });
   return link;
 }
 

@@ -24,6 +24,8 @@ export function dayDiff(a: string, b: string) {
   const y = parts(b);
   return Math.round((Date.UTC(x.y, x.m - 1, x.d) - Date.UTC(y.y, y.m - 1, y.d)) / 86400000);
 }
+/** The Monday of that week, as on the calendars clinics use. */
+export const weekStart = (iso: string) => addDays(iso, -((parts(iso).week + 6) % 7));
 /** Relative wording for staff: "3 days late", "today", "in 5 days". */
 export function relDays(iso: string, today: string) {
   const n = dayDiff(iso, today);
