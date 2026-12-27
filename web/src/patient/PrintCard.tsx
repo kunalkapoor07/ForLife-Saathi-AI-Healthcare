@@ -1,6 +1,7 @@
 import { Qr } from '../ui/Qr.tsx';
 import { useEffect, useState } from 'react';
 import { LANG_NAME, UI_LANGS, type UiLang } from '../../../shared/i18n.ts';
+import type { ClinicOpenHours } from '../../../shared/types.ts';
 import { longDate, weekday } from '../lib/dates.ts';
 import { Mark, PrototypeLabel } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -17,6 +18,21 @@ export function PrintCard() {
     return <PatientAccount login={login} renderClinic={scope=><PrintCardInner key={scope} token={scope} account/>}/>;
   }
   return <PrintCardInner key={token} token={token} account={!!token&&sessionStorage.getItem(PATIENT_KEY)===token}/>;
+}
+
+/** "Mon–Sat, 9:00 am – 5:00 pm" in the reader's language. Days in a row become one range. */
+function hoursLine(hours: ClinicOpenHours, lang: UiLang) {
+  const locale = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' }[lang];
+  // 7 January 2024 was a Sunday, day 0.
+  const name = (day: number) => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + day)));
+  const time = (slot: string) => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(`2024-01-07T${slot}:00Z`));
+  const runs: number[][] = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 0].filter((d) => hours.days.includes(d))) {
+    const run = runs.at(-1);
+    if (run && (run.at(-1)! + 1) % 7 === day) run.push(day); else runs.push([day]);
+  }
+  const days = runs.map((run) => run.length > 2 ? `${name(run[0]!)}–${name(run.at(-1)!)}` : run.map(name).join(', ')).join(', ');
+  return `${days}, ${time(hours.opens)} – ${time(hours.closes)}`;
 }
 
 function PrintCardInner({token,account}:{token:string;account:boolean}) {
@@ -58,6 +74,7 @@ function PrintCardInner({token,account}:{token:string;account:boolean}) {
             <p className="m-0">{t('printFor')}: <strong>{patient.name}</strong></p>
             <p className="m-0">{t('printFrom')}: {clinic.name}</p>
             <p className="mt-2 mb-0" style={{ fontSize: 26 }}>{t('printPhone')}: <strong className="whitespace-nowrap">{clinic.phone}</strong></p>
+            {(clinic.hours || clinic.hoursText) && <p className="mt-1 mb-0">{t('printHours')}: <strong>{clinic.hours ? hoursLine(clinic.hours, lang) : clinic.hoursText}</strong></p>}
             <p className="mt-1 mb-0 font-bold">{t('printEmergency')}</p>
           </div>
           <div className="w-[190px] text-center" style={{ fontSize: 15 }}><Qr text={link} label={t('printScan')} /><p className="m-0">{t('printScan')}</p></div>
