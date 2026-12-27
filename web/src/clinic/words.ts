@@ -162,7 +162,7 @@ const ACTION: Record<string, string> = {
   'callback.resolved': 'Callback handled', 'reminder.simulated': 'Reminder call simulated',
   'consent.grant': 'Permission given', 'consent.revoke': 'Permission withdrawn', 'consent.change': 'Permission changed', 'consent.new_link': 'New family link made', 'demo.advance': 'Demo clock moved', 'features.change': 'AI switch changed',
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
-  'work.step': 'Next step given to a person', 'alert.opened': 'Urgent alert opened', 'appointment.missed_reason': 'Reason for a missed visit recorded',
+  'work.step': 'Next step given to a person', 'alert.opened': 'Urgent message looked at', 'alert.accepted': 'Urgent message accepted', 'alert.offered': 'Colleague asked to take over an urgent message', 'appointment.missed_reason': 'Reason for a missed visit recorded',
   'vaccine.decide': 'Vaccine decision recorded', 'vaccine.undo': 'Vaccine decision undone',
   'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved', 'task.travel': 'Travel help updated', 'task.teach_back': 'Patient said the task back', 'task.cancel_seen': 'Doctor saw a cancelled task',
 };

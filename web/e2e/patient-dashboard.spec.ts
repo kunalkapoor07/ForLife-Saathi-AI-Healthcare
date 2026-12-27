@@ -99,3 +99,110 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await expectTwoColumns(page);
   expect(pageErrors).toEqual([]);
 });
+
+const CALLBACK = { en: 'Ask the clinic to call me', hi: 'क्लिनिक से मुझे फ़ोन करने को कहें', kn: 'ನನಗೆ ಕರೆ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೇಳಿ' };
+const SENT = { en: 'Your request was sent to the clinic.', hi: 'आपका अनुरोध क्लिनिक को भेज दिया गया है।', kn: 'ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.' };
+
+test('with questions switched off, the patient gets a callback button and one way to call', async ({ page }) => {
+  const demo = await startDemo(page);
+  const staff = { Authorization: `Bearer ${demo.sessions.doctor}` };
+  const questions = (on: boolean) => page.request.patch('/api/clinic/features', { data: { patient_qa: on }, headers: staff });
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  const main = page.getByRole('main');
+  const callClinic = (lang: 'en' | 'hi' | 'kn') => page.getByRole('link', { name: ui(lang, 'callClinic'), exact: true });
+  await questions(false);
+  try {
+    for (const lang of ['en', 'hi', 'kn'] as const) {
+      await page.request.patch('/api/p/prefs', { data: { textSize: 'large' }, headers: { Authorization: `Bearer ${patient.patientToken}` } });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('about:blank');
+      await page.goto('/');
+      await rememberLang(page, patient.patientToken, lang);
+      await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+      const tiles = page.locator('.patient-tiles');
+      await expect(tiles.locator('.patient-action')).toHaveCount(4);
+      await expect(page.getByRole('button', { name: ui(lang, 'askSaathi') })).toHaveCount(0);
+      await expect(callClinic(lang)).toHaveCount(1);
+      await expectTwoColumns(page);
+      await tiles.getByRole('button', { name: CALLBACK[lang] }).click();
+      await expect(tiles.getByRole('status')).toHaveText(SENT[lang]);
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        // The tile that was just pressed lifts a little while the mouse is on it.
+        await page.mouse.move(0, 0);
+        await expect(() => expectTwoColumns(page)).toPass({ timeout: 5000 });
+        if (process.env.SHOTS) await tiles.screenshot({ path: `${process.env.SHOTS}/ask-off-${lang}-${width}.png` });
+      }
+      await expectNoAxeViolations(page, true);
+    }
+    // Pressing it three times still is one request.
+    const { items } = await (await page.request.get('/api/clinic/worklist', { headers: staff })).json();
+    expect(items.filter((i: { patientId: string; callback?: unknown }) => i.patientId === patient.id && i.callback)).toHaveLength(1);
+
+    // An address left over from before the change.
+    await page.evaluate(() => { history.replaceState({ view: 'ask' }, ''); });
+    await page.reload();
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText(ui('kn', 'askTitle'));
+    await expect(main.getByRole('button', { name: CALLBACK.kn })).toBeVisible();
+    await expect(callClinic('kn')).toHaveCount(1);
+    await expect(page.locator('#ask-text')).toHaveCount(0);
+    await page.evaluate(() => { history.replaceState({ view: 'appointments' }, ''); });
+    await page.reload();
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(callClinic('kn')).toHaveCount(1);
+  } finally { await questions(true); }
+});
+
+test('questions switched off while the page is open lead to the callback, not to an error', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  const questions = (on: boolean) => page.request.patch('/api/clinic/features', { data: { patient_qa: on }, headers: { Authorization: `Bearer ${demo.sessions.doctor}` } });
+  await page.goto('/');
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  await page.getByRole('button', { name: 'Ask Saathi' }).click();
+  await page.locator('#ask-text').fill('When is my next test?');
+  await questions(false);
+  try {
+    await page.getByRole('button', { name: ui('en', 'askSend'), exact: true }).click();
+    await expect(page.getByText('Saathi is not enabled by your clinic yet.')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: CALLBACK.en })).toBeVisible();
+  } finally { await questions(true); }
+});
+
+test('without a clinic number, and for a view-only family member, nothing is offered that cannot work', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  // The demo clinic always has a number, so this answer is changed on its way to the page.
+  let change = (home: Record<string, unknown>): Record<string, unknown> => ({ ...home, qaEnabled: false, clinic: { ...(home.clinic as object), phone: '' } });
+  await page.route('**/api/p/home*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: response.ok() ? change(await response.json()) : await response.json() });
+  });
+  await page.goto('/');
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  await expect(page.getByText('Clinic phone number unavailable')).toHaveCount(1);
+  await expect(page.locator('a[href="tel:"]')).toHaveCount(0);
+  await expect(page.locator('.patient-tiles').getByRole('button', { name: CALLBACK.en })).toBeVisible();
+
+  const shared = await (await page.request.post('/api/p/consent', {
+    headers: { Authorization: `Bearer ${patient.patientToken}` },
+    data: { purpose: 'caregiver_share', granted: true, caregiverName: 'Fictional relative', relation: 'Niece', canAct: false, scheduleAccess: false },
+  })).json();
+  change = (home) => ({ ...home, qaEnabled: false });
+  await page.goto('about:blank');
+  await page.goto('/');
+  await rememberLang(page, shared.caregiver.token, 'en');
+  await page.goto(`/p#t=${shared.caregiver.token}`);
+  await expect(page.locator('.page-leaf')).toBeVisible();
+  for (const view of ['ask', 'appointments', 'family', 'reports']) {
+    await page.evaluate((v) => { history.replaceState({ view: v }, ''); }, view);
+    await page.reload();
+    if (view === 'ask') await expect(page.getByText('Saathi is not enabled by your clinic yet.')).toBeVisible();
+    else await expect(page.locator('.page-leaf')).toBeVisible();
+    await expect(page.getByRole('button', { name: CALLBACK.en })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: ui('en', 'callClinic'), exact: true })).toHaveCount(1);
+  }
+});

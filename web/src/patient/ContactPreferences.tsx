@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { call } from '../lib/http.ts';
 import { useAction,useLoad } from '../lib/useLoad.ts';
+import { Icon } from '../ui/icons.tsx';
 import type { PatientCtx } from './usePatient.ts';
 const words={
  en:{heading:'Reminders and help',consent:'Allow reminder calls (demo only)',time:'Preferred time',morning:'Morning',afternoon:'Afternoon',evening:'Evening',save:'Save my choice',callback:'Ask the clinic to call me',saved:'Your choice is saved.',sent:'Your request was sent to the clinic.',error:'Could not save. Try again.'},
@@ -8,6 +9,13 @@ const words={
  kn:{heading:'ಜ್ಞಾಪನೆಗಳು ಮತ್ತು ಸಹಾಯ',consent:'ಜ್ಞಾಪನೆ ಕರೆಗಳಿಗೆ ಅನುಮತಿ (ಡೆಮೊ ಮಾತ್ರ)',time:'ಆದ್ಯತೆಯ ಸಮಯ',morning:'ಬೆಳಿಗ್ಗೆ',afternoon:'ಮಧ್ಯಾಹ್ನ',evening:'ಸಂಜೆ',save:'ನನ್ನ ಆಯ್ಕೆ ಉಳಿಸಿ',callback:'ನನಗೆ ಕರೆ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೇಳಿ',saved:'ನಿಮ್ಮ ಆಯ್ಕೆಯನ್ನು ಉಳಿಸಲಾಗಿದೆ.',sent:'ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.',error:'ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'}
 };
 type Pref={consent:boolean;window:'morning'|'afternoon'|'evening'};
+/** Works without Ask Saathi and without a clinic phone number. Asking again does not add a second request. */
+export function CallbackButton({ctx,className,size}:{ctx:PatientCtx;className:string;size?:number}){
+ const w=words[ctx.lang],action=useAction(),[sent,setSent]=useState(false);
+ const line=action.error?w.error:sent?w.sent:'';
+ return <><button className={className} disabled={action.busy} onClick={()=>void action.run(async()=>{setSent(false);await call('POST','/api/p/operations/callback',ctx.token,{});setSent(true);})}><Icon name="clinic" {...(size?{size}:{})}/>{w.callback}</button>
+ <p role="status" className={line?'patient-callback-status':'sr-only'}>{line}</p></>;
+}
 export function ContactPreferences({ctx,onSaved}:{ctx:PatientCtx;onSaved?:()=>void}){
  const w=words[ctx.lang],base='/api/p/operations',token=ctx.token;
  const canEdit=ctx.home.role==='patient';

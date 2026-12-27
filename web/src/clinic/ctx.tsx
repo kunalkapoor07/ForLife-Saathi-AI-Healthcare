@@ -12,8 +12,12 @@ export interface ClinicCtx {
   tick: number;
   refreshMe: () => Promise<void>;
   say: (message: string) => void;
-  /** Someone is looking at this urgent message, so the second person need not be called. */
+  /** Notes that someone looked at this urgent message. It does not make them responsible. */
   openAlert: (messageId: string) => void;
+  /** Browsers of this clinic that can be rung. Null until it is known. */
+  receivers: number | null;
+  /** Asks again which urgent messages nobody has accepted. */
+  reloadAlerts: () => Promise<void>;
 }
 const Ctx = createContext<ClinicCtx | null>(null);
 export const ClinicProvider = Ctx.Provider;

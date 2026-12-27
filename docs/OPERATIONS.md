@@ -4,7 +4,7 @@ How to run Saathi beyond a local copy, and how sign-in, reminders and alerts wor
 
 ## Vercel deployment
 
-The public synthetic-data demo runs on Vercel in Singapore with Prisma Postgres. The server prefers `SAATHI_DB_DATABASE_URL_POOLED`, then `SAATHI_DB_DATABASE_URL`, then `DATABASE_URL`. Keep database credentials, `APP_SECRET` and `ANTHROPIC_API_KEY` in server-side environment variables, never in the repository or browser. Set `LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-haiku-5-5`, `LLM_QA_SECOND_PASS=true` and a suitable `LLM_DAILY_CAP` to enable the optional live Ask Saathi classifier. Approved text and deterministic emergency handling remain in control.
+The public synthetic-data demo runs on Vercel in Singapore with Prisma Postgres. The server prefers `SAATHI_DB_DATABASE_URL_POOLED`, then `SAATHI_DB_DATABASE_URL`, then `DATABASE_URL`. Keep database credentials, `APP_SECRET` and `ANTHROPIC_API_KEY` in server-side environment variables, never in the repository or browser. Set `LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-haiku-5-5` and a suitable `LLM_DAILY_CAP` to let a model pick an approved health passage in demo workspaces. Typed questions and doctors' notes stay on the server unless `LLM_FREE_TEXT=true`; keep that off on any site the public can reach. `LLM_QA_SECOND_PASS` and `LLM_SAFETY_CHECK` do nothing without it. Clinics created at `/signup` never use the model. Approved text and deterministic emergency handling remain in control.
 
 ## The single-file release
 
@@ -20,12 +20,20 @@ The identity audit records account enrollment, sign-ins, recoveries, clinic chan
 
 ## Alerts for urgent messages
 
-Staff turn alerts on in **Settings**, once for each browser that should ring. During clinic hours everyone with alerts on is rung. After hours it is the person named there, and a second person if nobody opens the message in time. Nothing needs to be configured: the key pair is made on first use. On Vercel the later check runs through Vercel Queues (`api/alert-check.mjs`, `vercel.json`); on a plain Node server it is a timer, and any open staff screen also starts a check that was missed. An iPhone needs Saathi on its Home Screen first.
+Staff turn alerts on in **Settings**, once for each browser that should ring. During clinic hours everyone with alerts on is rung. After hours it is the person named there. A second person is rung if nobody presses **I'll handle this** within the time set there (5 to 60 minutes, 10 at first). Opening the message, naming an owner or logging a call does not stop that; accepting or closing it does. The person who accepted can ask a colleague to take over and stays responsible until the colleague accepts. The message stays on the list until someone closes it. The Overview says so when no browser of the clinic has alerts on. Nothing needs to be configured: the key pair is made on first use. On Vercel the later check runs through Vercel Queues (`api/alert-check.mjs`, `vercel.json`); on a plain Node server it is a timer, and any open staff screen also starts a check that was missed. An iPhone needs Saathi on its Home Screen first.
+
+### Release and rollback of "I'll handle this"
+
+The upgrade adds three empty columns and one index to `urgent_alerts`. It changes no existing row.
+
+1. Release the server and the web app together, as every deployment does. The first request that needs the database adds the columns. No setting changes.
+2. Messages that someone had only opened before the release count as not accepted. If they are still open and past the waiting time, the second person is rung once when a staff member next has Saathi open. Close old messages first to avoid that.
+3. To go back, deploy the previous version. It ignores the new columns, and opening a message stops the second alert again. Leave the columns in place. Nothing is lost when the new version returns: a sign raised in between counts as not accepted.
 
 ## Demo workspaces, reminders and staff codes
 
 - Open `/admin` to create a private 24-hour workspace, add clinics, and issue staff access codes. Each code is restricted to one clinic and one role; revocation invalidates existing staff sessions.
-- Open `/login` with a staff code. Register or manage fictional patients from Patients. The patient link is created at registration; existing link rotation and caregiver features remain available. Archiving revokes patient links and pending reminders.
+- Open `/demo-login` with a staff code (`/login` is for people with an account). Register or manage fictional patients from Patients. The patient link is created at registration; existing link rotation and caregiver features remain available. Archiving revokes patient links and pending reminders.
 - In the patient portal, select English, Hindi or Kannada, choose large text, opt in to reminder calls and select a preferred time, or request a clinic callback.
 - Approved tasks with a due date and opted-in patients are queued one day before the task is due (or today when overdue). The Reminders centre refreshes the queue, presents a localized greeting, and supports simulated responses or text intent classification. Attempts are capped at three; unanswered calls retry the next day, and unresolved responses become staff callback requests. No AI outcome confirms a clinical task.
 - The optional **simulator-only** worker endpoint is `GET /api/workspace/reminder-worker`. Configure `CRON_SECRET` and invoke it from a trusted scheduler using `Authorization: Bearer <CRON_SECRET>`. The queue also refreshes when clinic staff view it. No scheduler is provisioned by default.

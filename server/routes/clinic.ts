@@ -11,7 +11,7 @@ import { many, one, withTx, type Db } from '../db.ts';
 import { VACCINES } from '../domain/vaccines.ts';
 import { ANSWER_STATE } from '../domain/stateMachine.ts';
 import { AppError, notFound } from '../errors.ts';
-import { addDevice, hasDevice, markOpened, openAlerts, readAlertSettings, removeDevice, saveAlertSettings, testDevice } from '../services/alerts.ts';
+import { addDevice, hasDevice, markAccepted, markOpened, openAlerts, readAlertSettings, removeDevice, saveAlertSettings, testDevice } from '../services/alerts.ts';
 import { closeCallback } from '../services/callbacks.ts';
 import { messageDraft, patientCaregivers } from '../services/home.ts';
 import { buildMetrics } from '../services/metrics.ts';
@@ -23,7 +23,8 @@ import { addContact, clinicTask, clinicTasks, lockTask, markCancellationSeen, mo
 import { saveTravel } from '../services/travel.ts';
 import { decideVaccine, patientVaccines, planVaccine, undoVaccineDecision, vaccineList } from '../services/vaccines.ts';
 import { clinicReview } from '../services/review.ts';
-import { currentSteps, setStep, staffNames } from '../services/workSteps.ts';
+import { staffNames } from '../services/staff.ts';
+import { currentSteps, setStep } from '../services/workSteps.ts';
 import { buildWorklist } from '../services/worklist.ts';
 import { check, idParam, readBody, zDate, zHelpReason, zLang, zNote, zTemplateKey, zTitle, zUuid } from '../validate.ts';
 
@@ -46,14 +47,18 @@ export function clinicRoutes(services: Services) {
   app.post('/work/step', async (c) => {
     const session = staffOf(c.get('session'));
     const body = await readBody(c, z.strictObject({ key: zItemKey, ownerId: zUuid, nextOn: zDate }));
-    await withTx(pool, (tx) => setStep(tx, session, body));
-    return c.json({ ok: true }, 201);
+    const offered = await withTx(pool, (tx) => setStep(tx, session, body));
+    return c.json({ ok: true, ...(offered ? { offered } : {}) }, 201);
   });
   // Alerts for urgent messages
-  app.get('/alerts', async (c) => c.json({ alerts: await openAlerts(services, staffOf(c.get('session'))) }));
+  app.get('/alerts', async (c) => c.json(await openAlerts(services, staffOf(c.get('session')))));
   app.post('/alerts/:id/open', async (c) => {
     await markOpened(services, staffOf(c.get('session')), idParam(c));
     return c.json({ ok: true });
+  });
+  app.post('/alerts/:id/accept', async (c) => {
+    await readBody(c, z.strictObject({}));
+    return c.json({ accepted: await markAccepted(services, staffOf(c.get('session')), idParam(c)) });
   });
   app.get('/alert-settings', async (c) => c.json(await readAlertSettings(services, staffOf(c.get('session')))));
   app.put('/alert-settings', async (c) => {

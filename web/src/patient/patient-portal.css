@@ -180,6 +180,16 @@ html[data-size='xlarge'] .patient-tiles {
   border-color: var(--color-line);
 }
 
+.patient-callback-status {
+  order: 1;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-wash);
+  font-weight: 600;
+}
+
 .patient-access-controls button {
   min-height: 56px;
 }
