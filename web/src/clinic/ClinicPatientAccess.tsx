@@ -8,6 +8,8 @@ import { PatientSignupLink } from './PatientSignupLink.tsx';
 type ReviewRequest = {
   id: string;
   username: string;
+  /** What the person typed at sign-up. It proves nothing about who they are. */
+  name: string;
   phone: string;
   phoneVerified: boolean;
   invitedRecordId: string | null;
@@ -78,6 +80,7 @@ function RequestReview({request,records,token,onReviewed}:{request:ReviewRequest
   });
   return <article className="mt-3 rounded-xl border border-line p-3">
     <h3 className="my-1">{request.username}</h3>
+    {request.name!==request.username&&<p className="my-0 text-sm">Name given at sign-up: <strong>{request.name}</strong></p>}
     <p className="mt-0 text-sm">{request.phone}{request.phoneVerified?' · SMS verified':''}</p>
     <p className="mt-0 text-sm">{request.invitedRecordId
       ?'Sent with the private invitation for one record. Anyone holding that link could have sent it, so confirm with the patient that this username is theirs.'
