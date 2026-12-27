@@ -20,6 +20,7 @@
     "e2e": "playwright test --config web/e2e/playwright.config.ts",
     "train": "tsx scripts/train.ts",
     "eval": "tsx eval/run.ts",
+    "eval:safety": "tsx eval/safety.ts",
     "seed": "tsx scripts/seed.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "typecheck:web": "tsc -p web/tsconfig.json --noEmit",

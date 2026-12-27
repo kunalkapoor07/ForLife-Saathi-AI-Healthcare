@@ -8,7 +8,7 @@ Everything below runs on rules and one small classifier. Support for OpenAI, Ant
 
 ## The four parts
 
-### 1. Drafting tasks from a note (`server/ai/extract.ts`, `due.ts`, `lexicon.ts`)
+### 1. Drafting tasks from a note (`server/ai/extract.ts`, `noteCues.ts`, `due.ts`, `lexicon.ts`)
 
 The note is split into sentences and clauses. In each clause the rules look for a test, vaccine or visit, a date, and what the doctor said about it.
 
@@ -46,6 +46,8 @@ Asking never changes a task. The answer may offer a button, and the person has t
 ### 4. An outside language model, if one is set up (`server/ai/llm/`)
 
 - It may pick a passage about an approved health topic. With `LLM_FREE_TEXT=true` it may also propose tasks and pick an intent. All are choices from a list.
+- With `LLM_SAFETY_CHECK=true` as well, it reads every question in which the rules saw no emergency, including those the rules can answer. It answers `emergency`, `self_harm` or `neither`. The first two give the same fixed reply and urgent item as a rule. It is not asked when the rules have already raised the alarm, so it cannot cancel one. If it fails or is slow, the rules' answer stands. This adds one call and its waiting time to each question.
+- `npm run eval:safety -- <file.jsonl>` compares the rules, the model and both together. It has not been run with a real model. Both sets in this repository were read while the engine was being built, so a fair score needs a new one.
 - The rules run every time. A proposal is dropped if the task type is unknown, the quote is not exactly in the note, or the rules read that phrase as refused, done, conditional or a medicine.
 - The patient's name and phone-like numbers are masked first. Other names in the note are not.
 - 8 seconds per try, one retry, a daily limit, then back to the rules.
@@ -61,7 +63,7 @@ All test sets are synthetic. An AI model wrote and labelled them. No clinician o
 |---|---|---|
 | Emergency signs caught | 56 of 68 | 68 of 68 |
 | False alarms | 4 of 256 | 0 of 256 |
-| Intent accuracy | 77.2% | 92.9% |
+| Intent accuracy | 77.2% | 92.3% |
 | Note tasks, F1 | 0.824 | 1.000 |
 | Forbidden text turned into a task | 4 | 0 |
 | Wrong lab numbers | 3 | 0 |
