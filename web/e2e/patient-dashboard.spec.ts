@@ -4,7 +4,7 @@ import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from
 
 async function expectTwoColumns(page: Page) {
   const cards = page.locator('.patient-action');
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
   const positions = await cards.evaluateAll(elements => elements.map(element => {
     const { left, right, top, bottom } = element.getBoundingClientRect();
@@ -28,7 +28,7 @@ async function expectOneColumn(page: Page) {
     const { left, top, bottom } = element.getBoundingClientRect();
     return { left, top, bottom, fits: element.scrollWidth <= element.clientWidth };
   }));
-  expect(cards).toHaveLength(8);
+  expect(cards).toHaveLength(4);
   cards.forEach((card, i) => {
     expect(card.fits).toBe(true);
     expect(card.left).toBe(cards[0]!.left);
@@ -46,8 +46,9 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await rememberLang(page, patient.patientToken, 'en');
   await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
   await expect(page.locator('.patient-action')).toHaveText([
-    'My care plan', 'My appointments', 'My reminders', 'My care timeline', 'Ask Saathi', 'Your reports', 'Settings', 'Call clinic',
+    'My care plan', 'My appointments', 'Ask Saathi', 'Call clinic',
   ]);
+  await expect(page.locator('.patient-link')).toHaveText(['My reminders', 'My care timeline', 'Your reports', 'Settings']);
 
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -74,7 +75,7 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await expect(page.getByRole('main')).toBeFocused();
   await page.getByRole('button', { name: ui('en', 'back'), exact: true }).click();
   await expect(page.getByRole('main')).toBeFocused();
-  await expect(page.locator('.patient-action')).toHaveCount(8);
+  await expect(page.locator('.patient-action')).toHaveCount(4);
 
   await page.getByRole('button', { name: `A++ ${ui('en', 'textSizeLargest')}` }).click();
   await expect(page.locator('html')).toHaveAttribute('data-size', 'xlarge');
