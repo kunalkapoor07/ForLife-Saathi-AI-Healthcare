@@ -156,6 +156,35 @@ export type NextAction =
   | 'rebook' // ask why the visit was missed, then book again
   | 'set_date';
 
+/** Someone the patient shares with. The phone is there only if the patient agreed that the clinic may call it. */
+export interface FamilyContact {
+  name: string;
+  relation: string;
+  phone?: string;
+}
+
+export const TRAVEL_HOW = ['family', 'clinic', 'taxi', 'home_visit', 'other'] as const;
+export type TravelHow = (typeof TRAVEL_HOW)[number];
+export interface TravelHelp {
+  status: 'arranging' | 'arranged';
+  how: TravelHow | null;
+  on: IsoDate | null;
+}
+
+/** An approved task that a coordinator cancelled and the doctor has not seen yet. */
+export interface CancelledTask {
+  id: string;
+  taskId: string;
+  patientId: string;
+  patientName: string;
+  title: string;
+  by: string;
+  note: string | null;
+  at: IsoTime;
+}
+
+export type TeachBack = 'clear' | 'not_clear';
+
 export interface WorklistItem {
   /** Stable key for lists: "task:<id>", "message:<id>", "plan:<id>", "callback:<id>" or "visit:<id>". */
   key: string;
@@ -186,7 +215,9 @@ export interface WorklistItem {
   helpReason?: HelpReason;
   helpNote?: string;
   /** Active caregiver the patient agreed to share with, if any. */
-  familyContact?: { name: string; relation: string };
+  familyContact?: FamilyContact;
+  /** Set once staff took up the patient's need for travel. */
+  travel?: TravelHelp;
   assignee: StaffRole;
   /** Missing while nobody is named. */
   owner?: WorkOwner;
@@ -200,6 +231,8 @@ export interface Worklist {
   today: IsoDate;
   items: WorklistItem[];
   counts: { urgent: number; help: number; overdue: number; review: number; dueSoon: number; callbacks: number };
+  /** Only for the doctor. */
+  cancelled: CancelledTask[];
 }
 
 export interface PatientSummary {
@@ -265,6 +298,9 @@ export interface ClinicTask {
   allowed: TransitionOption[];
   /** Answers staff may record for the patient now (POST .../phone-answer). */
   phoneAnswers: PhoneAnswer[];
+  /** Whether the patient could say the task back in their own words. Null when nobody asked. */
+  teachBack: { result: TeachBack; at: IsoTime } | null;
+  travel: TravelHelp | null;
   contacts: Contact[];
 }
 
@@ -474,6 +510,8 @@ export interface Caregiver {
   relation: string;
   canAct: boolean;
   scheduleAccess: boolean;
+  /** Given by the patient, who agreed that the clinic may call it. */
+  phone: string | null;
   since: IsoTime;
   /** When their newest link stops working. Null when no link works now. */
   linkExpiresAt: IsoTime | null;
@@ -679,6 +717,8 @@ export interface PatientTask {
   /** The doctor's own words, shown as written and not translated. */
   doctorNote?: string;
   helpReason?: HelpReason;
+  /** Travel the clinic is arranging or has arranged. */
+  travel?: TravelHelp;
   /** Changes this person may make now. Draw buttons from this list. */
   allowed: PatientMove[];
 }
@@ -692,6 +732,13 @@ export interface PatientReport {
   releasedAt: IsoTime;
 }
 
+/** Weekly opening hours. Days run from 0 (Sunday) to 6. */
+export interface ClinicOpenHours {
+  days: number[];
+  opens: string;
+  closes: string;
+}
+
 export interface PatientHome {
   role: 'patient' | 'caregiver';
   lang: Lang;
@@ -699,7 +746,7 @@ export interface PatientHome {
   patient: { name: string; language: Lang; textSize: TextSize };
   /** Set for caregiver sessions: who is looking. `patient.name` shared the plan. */
   viewer?: { name: string; relation: string; scheduleAccess: boolean };
-  clinic: { name: string; phone: string; doctorName: string };
+  clinic: { name: string; phone: string; doctorName: string; hours: ClinicOpenHours | null; hoursText: string };
   tasks: PatientTask[];
   reports: PatientReport[];
   /** Consent to share is for the whole plan, not per task. Empty for caregivers. */

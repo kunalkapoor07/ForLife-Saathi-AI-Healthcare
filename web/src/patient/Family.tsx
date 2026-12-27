@@ -10,6 +10,8 @@ const RELATIONS = ['son', 'daughter', 'spouse', 'other'] as const;
 const WORDS = {
   en: {
     schedule: 'Also share my appointments and reminders',
+    phone: 'Their phone number (optional)', phoneAgree: 'The clinic may call this number about my care tasks. They have agreed to this.',
+    phoneShared: 'The clinic may call them on {phone}.', phoneSave: 'Save number', phoneRemove: 'Remove their number', phoneAdd: 'Give the clinic their number',
     view: 'View only', act: 'Can help',
     sees: 'They can look at your tasks and dates.', readOnly: 'They cannot change anything.',
     actMeans: 'They can also say a task is arranged or done elsewhere, ask the clinic for help, and ask for a call back.',
@@ -22,6 +24,8 @@ const WORDS = {
   },
   hi: {
     schedule: 'मेरी अपॉइंटमेंट और रिमाइंडर भी साझा करें',
+    phone: 'उनका फ़ोन नंबर (ज़रूरी नहीं)', phoneAgree: 'क्लिनिक मेरी देखभाल के कामों के बारे में इस नंबर पर फ़ोन कर सकता है। वे इसके लिए राज़ी हैं।',
+    phoneShared: 'क्लिनिक उन्हें {phone} पर फ़ोन कर सकता है।', phoneSave: 'नंबर सेव करें', phoneRemove: 'उनका नंबर हटाएँ', phoneAdd: 'क्लिनिक को उनका नंबर दें',
     view: 'केवल देख सकते हैं', act: 'मदद कर सकते हैं',
     sees: 'वे आपके काम और तारीख देख सकते हैं।', readOnly: 'कुछ बदल नहीं सकते।',
     actMeans: 'वे यह भी बता सकते हैं कि इंतज़ाम हो गया या काम कहीं और हो गया, क्लिनिक से मदद माँग सकते हैं और फ़ोन करने को कह सकते हैं।',
@@ -34,6 +38,8 @@ const WORDS = {
   },
   kn: {
     schedule: 'ನನ್ನ ಭೇಟಿಗಳು ಮತ್ತು ಜ್ಞಾಪನೆಗಳನ್ನೂ ಹಂಚಿಕೊಳ್ಳಿ',
+    phone: 'ಅವರ ಫೋನ್ ಸಂಖ್ಯೆ (ಬೇಕಿದ್ದರೆ ಮಾತ್ರ)', phoneAgree: 'ನನ್ನ ಆರೈಕೆ ಕೆಲಸಗಳ ಬಗ್ಗೆ ಕ್ಲಿನಿಕ್ ಈ ಸಂಖ್ಯೆಗೆ ಕರೆ ಮಾಡಬಹುದು. ಅವರು ಇದಕ್ಕೆ ಒಪ್ಪಿದ್ದಾರೆ.',
+    phoneShared: 'ಕ್ಲಿನಿಕ್ ಅವರಿಗೆ {phone} ಗೆ ಕರೆ ಮಾಡಬಹುದು.', phoneSave: 'ಸಂಖ್ಯೆ ಉಳಿಸಿ', phoneRemove: 'ಅವರ ಸಂಖ್ಯೆ ತೆಗೆದುಹಾಕಿ', phoneAdd: 'ಅವರ ಸಂಖ್ಯೆಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೊಡಿ',
     view: 'ನೋಡಬಹುದು ಮಾತ್ರ', act: 'ಸಹಾಯ ಮಾಡಬಹುದು',
     sees: 'ಅವರು ನಿಮ್ಮ ಕೆಲಸ ಮತ್ತು ದಿನಾಂಕಗಳನ್ನು ನೋಡಬಹುದು.', readOnly: 'ಏನನ್ನೂ ಬದಲಾಯಿಸಲು ಆಗುವುದಿಲ್ಲ.',
     actMeans: 'ವ್ಯವಸ್ಥೆ ಆಗಿದೆ ಅಥವಾ ಬೇರೆ ಕಡೆ ಮಾಡಿಸಲಾಗಿದೆ ಎಂದು ಅವರು ಹೇಳಬಹುದು, ಕ್ಲಿನಿಕ್‌ನಿಂದ ಸಹಾಯ ಕೇಳಬಹುದು, ಕರೆ ಮಾಡಲು ಕೇಳಬಹುದು.',
@@ -57,6 +63,8 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const [relation, setRelation] = useState<(typeof RELATIONS)[number]>('daughter');
   const [canAct, setCanAct] = useState(false);
   const [scheduleAccess, setScheduleAccess] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [phoneOk, setPhoneOk] = useState(false);
   const [linkDays, setLinkDays] = useState<LinkDays>(7);
   const [fresh, setFresh] = useState<{ id: string; name: string; url: string } | null>(null);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
@@ -71,18 +79,20 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
     const who = name.trim();
     if (!who) return;
     void act.run(async () => {
-      const r = await api.share(who, relation, canAct, scheduleAccess, linkDays);
+      const r = await api.share(who, relation, canAct, scheduleAccess, linkDays, phone.trim() || undefined);
       if (r.caregiver) setFresh({ id: r.caregiver.id, name: who, url: new URL(r.caregiver.link, window.location.origin).href });
       setName('');
       setCanAct(false);
       setScheduleAccess(false);
+      setPhone('');
+      setPhoneOk(false);
       setMessage('');
       setCopied(null);
       await reload();
     });
   };
 
-  const change = (id: string, rights: { canAct?: boolean; scheduleAccess?: boolean }) =>
+  const change = (id: string, rights: { canAct?: boolean; scheduleAccess?: boolean; phone?: string | null }) =>
     act.run(async () => { await api.changeCaregiver(id, rights); setMessage(w.changed); await reload(); });
   const renew = (c: Caregiver) => act.run(async () => {
     const { link } = await api.renewCaregiverLink(c.id, linkDays);
@@ -92,6 +102,19 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
     await reload();
   });
 
+  /** The number goes to the clinic only together with the agreement next to it. */
+  const phoneField = (
+    <div>
+      <label className="block font-bold">{w.phone}
+        <input className="field mt-2 min-h-14 rounded-xl border-2 font-normal" type="tel" inputMode="tel" autoComplete="off" maxLength={24} value={phone} placeholder="+91" onChange={(e) => setPhone(e.target.value)} />
+      </label>
+      {phone.trim() !== '' && (
+        <label className="mt-2 flex min-h-14 items-center gap-3">
+          <input type="checkbox" required className="size-7 flex-none accent-pen" checked={phoneOk} onChange={(e) => setPhoneOk(e.target.checked)} />{w.phoneAgree}
+        </label>
+      )}
+    </div>
+  );
   const howLong = (group: string) => (
     <fieldset className="m-0 border-0 p-0">
       <legend className="mb-2 p-0 font-bold">{w.howLong}</legend>
@@ -121,6 +144,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
           <ul className="mt-0 mb-3 pl-6">
             <li className="list-disc">{w.sees} {c.canAct ? w.actMeans : w.readOnly}</li>
             <li className="list-disc">{c.scheduleAccess ? w.visitsYes : w.visitsNo}</li>
+            {c.phone && <li className="list-disc">{w.phoneShared.replace('{phone}', c.phone)}</li>}
             <li className="list-disc">{w.never}</li>
           </ul>
           <p className="mt-0">{c.linkExpiresAt ? w.works.replace('{time}', until(c.linkExpiresAt, lang)) : w.ended}</p>
@@ -138,6 +162,17 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
           <div className="grid gap-3">
             <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { canAct: !c.canAct })}>{c.canAct ? w.stopAct : w.allowAct}</button>
             <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { scheduleAccess: !c.scheduleAccess })}>{c.scheduleAccess ? w.stopVisits : w.allowVisits}</button>
+            {c.phone ? (
+              <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { phone: null })}>{w.phoneRemove}</button>
+            ) : (
+              <details className="rounded-xl border-2 border-line p-3">
+                <summary className="flex min-h-11 cursor-pointer items-center font-bold text-pen">{w.phoneAdd}</summary>
+                <form className="mt-2 grid gap-3" onSubmit={(e) => { e.preventDefault(); void change(c.id, { phone: phone.trim() }).then(() => { setPhone(''); setPhoneOk(false); }); }}>
+                  {phoneField}
+                  <button className="btn btn-xl btn-pen" disabled={act.busy || !phone.trim() || !phoneOk}>{w.phoneSave}</button>
+                </form>
+              </details>
+            )}
             {howLong(`days-${c.id}`)}
             <button className="btn btn-xl w-full" disabled={act.busy} aria-describedby={`new-link-${c.id}`} onClick={() => void renew(c)}>{w.newLink}</button>
             <p id={`new-link-${c.id}`} className="m-0">{w.newLinkMeans}</p>
@@ -171,6 +206,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
             <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
             {w.schedule}
           </label>
+          {phoneField}
           {howLong('days-new')}
           <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim()}>{t('familyShare')}</button>
         </form>
