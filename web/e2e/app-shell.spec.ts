@@ -14,7 +14,9 @@ test('the overview shows a new request without a reload, but never under an open
   await page.clock.runFor(31_000);
   await expect(callbacks).toContainText('1 callback');
 
-  await page.getByTestId('work-row').getByRole('button', { name: 'WhatsApp' }).first().click();
+  const card = page.getByTestId('work-row').filter({ has: page.locator('button', { hasText: 'WhatsApp' }) }).first();
+  await card.getByText('More', { exact: true }).first().click();
+  await card.getByRole('button', { name: 'WhatsApp' }).first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await ask(second!.patientToken);
   let asked = 0;

@@ -69,10 +69,9 @@ html[data-size='xlarge'] .patient-tiles {
 .patient-next-task {
   display: block;
   width: 100%;
-  padding: 1rem;
-  border: 2px solid var(--color-pen);
-  border-radius: 1rem;
-  background: var(--color-wash);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-ink);
   text-align: left;
   overflow-wrap: anywhere;
@@ -80,13 +79,68 @@ html[data-size='xlarge'] .patient-tiles {
 }
 
 .patient-next-task:hover {
+  text-decoration: underline;
+}
+
+.patient-next-card {
+  padding: 1.1rem;
+  border: 2px solid var(--color-pen);
+  border-radius: 1.25rem;
   background: white;
+  box-shadow: 0 6px 18px rgb(19 33 63 / 8%);
+}
+
+.patient-next-card[data-late] {
+  border-color: #c97824;
+}
+
+.patient-next-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-pen);
+  font-weight: 600;
+}
+
+.patient-next-answers {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.patient-links {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.patient-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.875rem;
+  background: white;
+  color: var(--color-ink);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.patient-link svg {
+  flex: none;
+  color: var(--color-pen);
 }
 
 .patient-next-task strong {
   display: block;
   margin-block: 0.25rem;
-  font-size: 1.2rem;
+  font-size: 1.45rem;
+  line-height: 1.25;
 }
 
 .patient-welcome {
@@ -135,13 +189,13 @@ html[data-size='xlarge'] .patient-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .patient-next-task {
+  .patient-next-card {
     grid-column: 1 / -1;
   }
 }
 
 /* Enhanced focus states for accessibility */
-.patient-action:focus-visible, .btn:focus-visible {
+.patient-link:focus-visible, .patient-next-task:focus-visible, .patient-action:focus-visible, .btn:focus-visible {
   outline: 2px solid #1d3b82;
   outline-offset: 2px;
   border-radius: 8px;

@@ -31,6 +31,9 @@ export function AccountPages(){
  const query=new URLSearchParams(location.search);
  const initial=query.get('role');
  const [kind,setKind]=useState<'clinic'|'patient'>(initial==='patient'?'patient':'clinic');
+ // Both sign in with the same form. The choice only leaves out what does not concern the person.
+ const [who,setWho]=useState<'patient'|'staff'|null>(initial==='patient'?'patient':null);
+ const staffSignIn=!signup&&!recover&&who==='staff';
  const [staffInvite,setStaffInvite]=useState(query.get('invite')==='1');
  const joiningStaff=signup&&kind==='clinic'&&staffInvite;
  const usingSignupRules=signup&&!joiningStaff;
@@ -75,7 +78,7 @@ export function AccountPages(){
 
  // The server answers in English. The other languages get their own line for the answers people meet here.
  const failure=action.error&&!(usingSignupRules&&action.error.status===409)?action.error:null;
- const rememberChoice=(!signup||kind==='patient')&&!recover&&<label className="flex items-start gap-2"><input className="mt-1.5" type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{w.remember}<span className="block text-sm text-soft">{w.rememberHelp}</span></span></label>;
+ const rememberChoice=(!signup||kind==='patient')&&!recover&&!staffSignIn&&<label className="flex items-start gap-2"><input className="mt-1.5" type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{w.remember}<span className="block text-sm text-soft">{w.rememberHelp}</span></span></label>;
  return <div className="min-h-dvh bg-paper" lang={lang}><div className="no-print"><PrototypeLabel lang={lang}/></div><main className="mx-auto max-w-[560px] px-5 py-6 md:py-10"><div className="no-print flex flex-wrap items-center justify-between gap-3"><Wordmark/><Link to="/" className="inline-flex min-h-11 items-center">{w.home}</Link></div>
  <div role="group" aria-label={w.language} className="no-print mt-3 flex flex-wrap gap-2">{UI_LANGS.map(l=><button key={l} type="button" lang={l} aria-pressed={l===lang} className={`btn min-h-11 ${l===lang?'border-pen bg-wash':''}`} onClick={()=>{rememberAccountLang(l);setLang(l);}}>{LANG_NAME[l]}</button>)}</div>
  <section className="mt-4 rounded-[24px] border border-line bg-white p-5 sm:p-9">
@@ -92,7 +95,9 @@ export function AccountPages(){
  <label className="block mb-3">{w.invite}<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">{w.inviteHelp}</span></label>
  <div className="grid gap-3 sm:grid-cols-2"><label>{w.fullName}<input className="field" required autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>{w.mobile}<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>
  </>}
- {!signup&&!recover&&<p className="text-soft">{w.intro}</p>}
+ {!signup&&!recover&&<>
+ {!linkInvite&&<div role="group" aria-label={w.whoAreYou} className="grid gap-3 sm:grid-cols-2">{(['patient','staff'] as const).map(k=><button key={k} type="button" className={`btn min-h-16 justify-start px-4 text-left text-[1.1rem] ${who===k?'btn-pen':''}`} aria-pressed={who===k} onClick={()=>{setWho(k);if(k==='staff'){setRemember(false);setInvited(false);setPatientCode('');}}}><Icon name={k==='staff'?'clinic':'people'}/>{k==='staff'?w.iAmStaff:w.iAmPatient}</button>)}</div>}
+ <p className="text-soft">{who==='patient'?w.introPatient:who==='staff'?w.introStaff:w.intro}</p></>}
  <div className="grid gap-3 mt-3"><div><label>{w.username}<input className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!usernameError||undefined} aria-describedby={usingSignupRules?'signup-username-hint':undefined} value={username} onChange={e=>{setUsername(e.target.value);action.clear();}}/></label>
  {usingSignupRules&&<p id="signup-username-hint" className={usernameError?'text-sm font-semibold':'text-sm text-soft'} role={usernameError?'alert':undefined}>{usernameError||w.usernameHint}</p>}</div>
  {recover&&<label>{w.code}<input className="field" required autoComplete="off" type={show?'text':'password'} aria-describedby="recovery-code-help" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/><span id="recovery-code-help" className="text-sm text-soft">{w.codeHelp}</span></label>}
@@ -105,7 +110,7 @@ export function AccountPages(){
  {recover&&<label>{w.confirm}<input className="field" type={show?'text':'password'} required minLength={12} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)}/></label>}
  {rememberChoice}
  </div>
- {!recover&&(!signup||kind==='patient')&&(invited?<label className="block mt-3">{linkInvite?w.invite:w.inviteOptional}
+ {!recover&&!staffSignIn&&(!signup||kind==='patient')&&(invited?<label className="block mt-3">{linkInvite?w.invite:w.inviteOptional}
    <input className="field" autoComplete="off" spellCheck={false} pattern={inviteInputPattern} maxLength={43} readOnly={!!linkInvite} value={patientCode} onChange={e=>setPatientCode(e.target.value.trim())}/>
  </label>:<button type="button" className="btn btn-plain mt-2 min-h-11 px-0" onClick={()=>setInvited(true)}>{w.haveInvite}</button>)}
  {joiningStaff&&<label className="flex items-start gap-3 my-4 text-sm"><input className="mt-1" type="checkbox" required checked={permission} onChange={e=>setPermission(e.target.checked)}/> {w.permission}</label>}
@@ -113,6 +118,6 @@ export function AccountPages(){
  {failure&&(lang==='en'?<ErrorNote error={failure}/>:<div role="alert" className="my-3 rounded-lg border-2 border-marigold-ink bg-marigold-wash px-4 py-3"><p className="m-0 font-semibold">{failure.offline?w.offline:w.errorTitle}</p>{!failure.offline&&<p className="m-0">{w.errors[failure.status]??failure.message}</p>}</div>)}
  <button className="btn btn-pen min-h-14 mt-4 w-full" disabled={action.busy}>{action.busy?w.wait:signup?w.create:recover?w.reset:w.signIn}</button>
  </form>}
- {!newCode&&<nav className="mt-5 flex flex-wrap gap-x-4 border-t border-line pt-3 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">{path!=='/login'&&!patientInvite&&<Link to="/login">{w.signIn}</Link>}{!signup&&<Link to={'/signup'+inviteSuffix}>{w.create}</Link>}{!recover&&!signup&&<Link to={'/recover'+inviteSuffix}>{w.forgot}</Link>}{signup&&kind==='clinic'&&!joiningStaff&&<button type="button" className="btn btn-plain px-0" onClick={()=>setStaffInvite(true)}>{w.join}</button>}<Link to="/demo">{w.demo}</Link></nav>}
+ {!newCode&&<nav className="mt-5 flex flex-wrap gap-x-4 border-t border-line pt-3 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">{path!=='/login'&&!patientInvite&&<Link to="/login">{w.signIn}</Link>}{!signup&&<Link to={'/signup'+(inviteSuffix||(who==='patient'?'?role=patient':''))}>{w.create}</Link>}{!recover&&!signup&&<Link to={'/recover'+inviteSuffix}>{w.forgot}</Link>}{signup&&kind==='clinic'&&!joiningStaff&&<button type="button" className="btn btn-plain px-0" onClick={()=>setStaffInvite(true)}>{w.join}</button>}<Link to="/demo">{w.demo}</Link></nav>}
  </section></main></div>;
 }
