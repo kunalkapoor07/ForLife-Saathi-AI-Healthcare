@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PatientTask } from '../../../shared/types.ts';
+import { longDate } from '../lib/dates.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { ListenButton, PageLeaf, PatientError } from './parts.tsx';
@@ -73,7 +74,14 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
             {task.state === 'arranged' && <p className="mt-0 mb-2"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
             {task.doctorTitle && <p className="mt-0">{t('doctorWrote')}: {task.doctorTitle}</p>}
             <p className="mt-0 mb-4">{task.what}</p>
+            <TravelLine task={task} ctx={ctx} />
             <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly />
+            {/* The two main answers sit above the details, so they are on the first screen of a phone. */}
+            <div className="mt-4 grid gap-3">
+              {can('done_reported') && <button className="btn btn-xl btn-done" onClick={() => setFlow('done')}><Icon name="check" />{t('iHaveDone')}</button>}
+              {caregiver && can('arranged') && <button className="btn btn-xl btn-done" onClick={() => setFlow('arranged')}><Icon name="check" />{t('careArranged')}</button>}
+              {can('needs_help') && <button className="btn btn-xl btn-help" onClick={() => setFlow('help')}><Icon name="help" />{t('iNeedHelp')}</button>}
+            </div>
             <Fact label={t('why')}>{task.why}</Fact>
             {task.prepare.length > 0 && (
               <Fact label={t('prepare')}>
@@ -99,9 +107,6 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
           </PageLeaf>
 
           <div className={`grid gap-3 ${rest.length ? 'mt-10' : 'mt-6'}`}>
-            {can('done_reported') && <button className="btn btn-xl btn-done" onClick={() => setFlow('done')}><Icon name="check" />{t('iHaveDone')}</button>}
-            {caregiver && can('arranged') && <button className="btn btn-xl btn-done" onClick={() => setFlow('arranged')}><Icon name="check" />{t('careArranged')}</button>}
-            {can('needs_help') && <button className="btn btn-xl btn-help" onClick={() => setFlow('help')}><Icon name="help" />{t('iNeedHelp')}</button>}
             {!caregiver && (can('needs_help') || can('declined')) && <button className="btn btn-xl" onClick={() => setFlow('notnow')}><Icon name="later" />{t('notNow')}</button>}
             {caregiver && can('done_elsewhere') && <button className="btn btn-xl" onClick={() => setFlow('elsewhere')}><Icon name="pin" />{t('careDoneElsewhere')}</button>}
           </div>
@@ -130,7 +135,7 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
       )}
       {waiting.length > 0 && (
         <List title={t('waitingTasks')}>
-          {waiting.map((x) => <StatusRow key={x.id} task={x} t={t} busy={act.busy} onUndo={() => void undo(x.id)} />)}
+          {waiting.map((x) => <StatusRow key={x.id} task={x} t={t} travel={<TravelLine task={x} ctx={ctx} />} busy={act.busy} onUndo={() => void undo(x.id)} />)}
         </List>
       )}
       {finished.length > 0 && (
@@ -150,6 +155,17 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
 
       {flow && task && <TaskFlow flow={flow} task={task} ctx={ctx} {...(preset ? { preset } : {})} onClose={() => { setFlow(null); setPreset(null); }} onSent={(n) => void sent(n)} />}
     </>
+  );
+}
+
+/** Where travel help stands, once the clinic has taken it up. */
+export function TravelLine({ task, ctx: { t, lang } }: { task: PatientTask; ctx: PatientCtx }) {
+  const travel = task.travel;
+  if (!travel) return null;
+  return (
+    <p className="my-3 rounded-xl bg-wash p-3 font-semibold">
+      {travel.status === 'arranged' && travel.on ? `${t('travelArranged', { date: longDate(travel.on, lang) })}${travel.how ? ` ${t(`travel_${travel.how}`)}` : ''}` : t('travelArranging')}
+    </p>
   );
 }
 
@@ -176,12 +192,13 @@ function Row({ icon, onClick, count, children }: { icon: IconName; onClick: () =
     </button>
   );
 }
-function StatusRow({ task, t, busy, onUndo }: { task: PatientTask; t: PatientCtx['t']; busy: boolean; onUndo: () => void }) {
+function StatusRow({ task, t, busy, onUndo, travel }: { travel?: React.ReactNode; task: PatientTask; t: PatientCtx['t']; busy: boolean; onUndo: () => void }) {
   const done = task.step === 'done';
   return (
     <li id={`patient-record-${task.id}`} tabIndex={-1} className="rounded-xl border-2 border-line bg-white p-4">
       <p className="m-0 font-bold">{task.title}</p>
       <p className={`mt-1 mb-0 flex items-start gap-2 ${done ? 'text-leaf' : ''}`}>{done && <Icon name="check" size="1.4em" />}{t(`state_${task.state}`)}</p>
+      {travel}
       {task.allowed.includes('undo') && <button className="btn mt-3 min-h-14 px-5" disabled={busy} onClick={onUndo}>{t('undo')}</button>}
     </li>
   );

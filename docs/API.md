@@ -69,6 +69,9 @@ D = doctor only. Everything else is for the doctor and the coordinator.
 | `POST /api/clinic/patients/:id/link` | New patient link. The old one stops working |
 | `PATCH /api/clinic/tasks/:id` | `title`, `dueOn`, `templateKey`, `doctorNote` are D. `assignee` is for both |
 | `POST /api/clinic/tasks/:id/transition` `{to, note?}` | Moves a task. See the table of moves below |
+| `POST /api/clinic/tasks/:id/travel` `{status:'arranging', ownerId, nextOn}` or `{status:'arranged', ownerId, how, on}` | Who arranges the patient's travel, then how and when they go. `how` is `family`, `clinic`, `taxi`, `home_visit` or `other`. "Arranged" also moves the task. The patient sees the result |
+| `POST /api/clinic/tasks/:id/teach-back` `{result}` | `clear` or `not_clear`: whether the patient could say the task back on a call. The last answer is kept |
+| `POST /api/clinic/cancellations/:id/seen` | Doctor only: takes a cancelled task off the doctor's notices. The worklist's `cancelled` holds the open ones |
 | `POST /api/clinic/tasks/:id/contact` `{channel, outcome, note?}` | Logs a call, message or visit |
 | `POST /api/clinic/tasks/:id/phone-answer` `{answer, via?, helpReason?, note?}` | Records what the patient said on a call or in person |
 | `GET /api/clinic/tasks/:id/message-draft?lang=` | Text to copy into WhatsApp. Nothing is sent |
@@ -94,7 +97,7 @@ The browser reads an imported PDF, JPEG or PNG on the device (`web/src/clinic/re
 | | While the clinic is closed, a reply that the clinic has to read carries `clinicClosed`, and the screen tells the patient not to wait and to call 112 |
 | `POST /api/p/ask/:id/check` `{sign, lang}` | The answer to "Is any of this happening right now?", asked when `/ask` returned `safetyCheck`. A sign (`chest_pain`, `breathing`, `stroke`, `bleeding`, `fainted`, `self_harm`, `wrong_dose`, `reading`) makes the message urgent and returns the emergency reply. `none` is noted for staff. Works with questions switched off |
 | `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent. Family access is view only unless `canAct` is sent |
-| `PATCH /api/p/caregivers/:id` `{canAct?, scheduleAccess?}` | Patient only: gives or takes back one right. Applies to a link that is already open |
+| `PATCH /api/p/caregivers/:id` `{canAct?, scheduleAccess?, phone?}` | Patient only: gives or takes back one right, or the phone number the clinic may call (`null` erases it). Applies to a link that is already open |
 | `POST /api/p/caregivers/:id/link` `{linkDays?}` | Patient only: a new link for the same person. Their earlier links stop at once. `linkDays` is 7 or 30; without it the link lasts 24 hours. A demo link ends with its demo |
 | `POST /api/p/operations/appointments/:id/reply` `{reply}` | `coming` or `change`, before the visit starts. `change` asks staff to call and keeps the visit booked. A caregiver needs both rights |
 
