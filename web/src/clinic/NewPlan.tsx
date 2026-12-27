@@ -4,6 +4,7 @@ import type { ApproveResult, ClinicTask, DraftResult, Suggestion, TemplateKey, U
 import { addDays, longDate, relDays } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { rememberPatientLink } from '../lib/session.ts';
+import { keepUnsent, staffKey, unsent } from '../lib/unsent.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { SAMPLE_NOTES } from '../samples.ts';
 import { ErrorNote, Leaf } from '../ui/common.tsx';
@@ -27,7 +28,10 @@ export function NewPlan({ id }: { id: string }) {
   const { api, me, role } = useClinic();
   const draftId = new URLSearchParams(window.location.search).get('draft');
   const detail = useLoad(() => api.patient(id), [api, id]);
-  const [text, setText] = useState('');
+  const noteKey = staffKey('note', id);
+  const [text, setText] = useState(() => unsent<string>(noteKey) ?? '');
+  const [kept] = useState(text);
+  useEffect(() => keepUnsent(noteKey, text.trim() ? text : null), [noteKey, text]);
   const [draft, setDraft] = useState<DraftResult | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [choice, setChoice] = useState<Choices>({});
@@ -57,6 +61,8 @@ export function NewPlan({ id }: { id: string }) {
   const name = detail.data?.patient.name ?? 'patient';
   const start = (mode: 'draft' | 'manual') => void act.run(async () => {
     const d = mode === 'draft' ? await api.draft(id, text) : await api.manualPlan(id, text.trim());
+    // The note is stored with the draft now.
+    setText('');
     openDraft(d, d.suggestions.map((s) => ({ ...s, doctorNote: null })));
   });
   const head = (title: string) => (
@@ -94,6 +100,7 @@ export function NewPlan({ id }: { id: string }) {
             <label className="block font-semibold" htmlFor="note">What was said in the consultation{aiOn ? '' : ' (optional)'}</label>
             <p className="mt-0 mb-2 text-soft">Paste the note as you wrote it. Do not enter real patient information.</p>
             <textarea id="note" className="field text-lg leading-relaxed" rows={9} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
+            {kept.trim() && kept === text && <p role="status" className="mt-2 mb-0 text-soft">This is the note you typed before. It is not saved yet.</p>}
             {act.error && <ErrorNote error={act.error} title="The draft was not made" />}
             <div className="mt-4 flex flex-wrap gap-3">
               {aiOn && <button className="btn btn-pen min-h-12 px-5" disabled={act.busy || !text.trim()} onClick={() => start('draft')}>{act.busy ? 'Reading the note…' : 'Draft tasks from this note'}</button>}

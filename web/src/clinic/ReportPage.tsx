@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LANG_NAME } from '../../../shared/i18n.ts';
 import { IMPORT_WARNINGS, REPORT_KINDS, type ImportWarning, type Lang, type Localized, type ReportDraft, type ReportKind, type ReportValue } from '../../../shared/types.ts';
 import { go, Link } from '../lib/router.tsx';
+import { keepUnsent, staffKey, unsent } from '../lib/unsent.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { SAMPLE_REPORTS } from '../samples.ts';
 import { ErrorNote } from '../ui/common.tsx';
@@ -12,15 +13,22 @@ import { LANG_EN, RANGE, REPORT_WARNING } from './words.ts';
 const KINDS: Record<ReportKind, string> = { hba1c: 'HbA1c', sugar: 'Blood sugar', lipid: 'Lipid profile', kidney: 'Kidney function', cbc: 'Blood count', thyroid: 'Thyroid', urine_acr: 'Urine ACR', other: 'Other' };
 const OPEN = ['approved', 'understood', 'arranged', 'needs_help', 'done_reported', 'done_elsewhere', 'report_received'];
 
+/** Report text not read yet, new or a correction. The scan warnings belong to it and must come back with it. */
+type TypedReport = { kind: ReportKind; text: string; taskId: string; importWarnings: ImportWarning[] };
+/** Changed words of a saved draft. `from` is the explanation they were typed over: a newer one replaces them. */
+type TypedWords = { from: string; words: Localized; note: string };
+
 export function ReportPage({ id }: { id: string }) {
   const { api, me, role, say } = useClinic();
   const query = new URLSearchParams(window.location.search);
   const fromTask = query.get('task');
   const fromReport = query.get('report');
   const detail = useLoad(() => api.patient(id), [api, id]);
-  const [kind, setKind] = useState<ReportKind>('hba1c');
-  const [text, setText] = useState('');
-  const [taskId, setTaskId] = useState(fromTask ?? '');
+  const textKey = staffKey('report', id);
+  const typed = useState(() => unsent<TypedReport>(textKey))[0];
+  const [kind, setKind] = useState<ReportKind>(typed?.kind ?? 'hba1c');
+  const [text, setText] = useState(typed?.text ?? '');
+  const [taskId, setTaskId] = useState(fromTask ?? typed?.taskId ?? '');
   const [draft, setDraft] = useState<ReportDraft | null>(null);
   const [source, setSource] = useState('');
   const [words, setWords] = useState<Localized>({ en: '', hi: '', kn: '' });
@@ -34,10 +42,20 @@ export function ReportPage({ id }: { id: string }) {
   const [importProgress, setImportProgress] = useState('');
   const [importStatus, setImportStatus] = useState('');
   const [importError, setImportError] = useState('');
-  const [importWarnings, setImportWarnings] = useState<ImportWarning[]>([]);
+  const [importWarnings, setImportWarnings] = useState<ImportWarning[]>(typed?.importWarnings ?? []);
   const activeImport = useRef<AbortController | null>(null);
   const act = useAction();
   const on = me.clinic.features.report_explainer;
+  // What is typed on this page comes back after a look at another page. The "I have checked" tick does not.
+  useEffect(() => {
+    const typing = !draft || editing;
+    if (typing) keepUnsent(draft ? staffKey('correction', draft.reportId) : textKey, text.trim() && text !== source ? { kind, text, taskId, importWarnings } satisfies TypedReport : null);
+  }, [textKey, draft, editing, source, kind, text, taskId, importWarnings]);
+  useEffect(() => {
+    if (!draft || role !== 'doctor') return;
+    const from = JSON.stringify(draft.draftExplanation);
+    keepUnsent(staffKey('words', draft.reportId), JSON.stringify(words) !== from || note.trim() ? { from, words, note } satisfies TypedWords : null);
+  }, [draft, role, words, note]);
   useEffect(() => () => activeImport.current?.abort(), []);
 
   // Open a report that is already waiting, from ?report= or from the task that brought us here.
@@ -48,12 +66,15 @@ export function ReportPage({ id }: { id: string }) {
     const r = detail.data.reports.find((x) => x.status === 'draft' && (x.id === fromReport || (!!fromTask && x.taskId === fromTask)));
     if (r) {
       setDraft({ reportId: r.id, values: r.values, draftExplanation: r.draftExplanation, warnings: r.warnings });
-      setWords(r.draftExplanation);
-      setOthersOpen(missingWords(r.draftExplanation));
+      const changed = role === 'doctor' ? unsent<TypedWords>(staffKey('words', r.id)) : undefined;
+      const mine = changed?.from === JSON.stringify(r.draftExplanation) ? changed : undefined;
+      setWords(mine?.words ?? r.draftExplanation);
+      setNote(mine?.note ?? '');
+      setOthersOpen(missingWords(mine?.words ?? r.draftExplanation));
       setSource(r.text);
       setKind(r.kind);
     }
-  }, [detail.data, fromReport, fromTask]);
+  }, [detail.data, fromReport, fromTask, role]);
 
   if (!detail.data) return detail.error ? <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" /> : <p role="status">Loading…</p>;
   const { patient, tasks } = detail.data;
@@ -93,6 +114,7 @@ export function ReportPage({ id }: { id: string }) {
   const read = (manual: boolean) => void act.run(async () => {
     const body = { kind, text, importWarnings, ...(manual ? { manual: true } : {}) };
     const r = draft ? await api.correctReport(draft.reportId, body) : await api.report(id, { ...body, ...(taskId ? { taskId } : {}) });
+    keepUnsent(draft ? staffKey('correction', draft.reportId) : textKey, null);
     setDraft(r);
     setWords(r.draftExplanation);
     setOthersOpen(missingWords(r.draftExplanation));
@@ -104,12 +126,15 @@ export function ReportPage({ id }: { id: string }) {
   const release = () => void act.run(async () => {
     if (!draft) return;
     await api.release(draft.reportId, words, source, note.trim() || undefined);
+    forgetDraft(draft.reportId);
     go(`/clinic/patients/${id}`);
     setTimeout(() => say('Released. The patient can read it now.'), 0);
   });
   const edit = () => {
-    setText(source);
-    setImportWarnings(IMPORT_WARNINGS.filter((w) => draft?.warnings.includes(w)));
+    const mine = draft && unsent<TypedReport>(staffKey('correction', draft.reportId));
+    if (mine) setKind(mine.kind);
+    setText(mine?.text ?? source);
+    setImportWarnings(mine?.importWarnings ?? IMPORT_WARNINGS.filter((w) => draft?.warnings.includes(w)));
     setImportStatus('');
     setImportError('');
     setDocumentFile(null);
@@ -121,6 +146,7 @@ export function ReportPage({ id }: { id: string }) {
   const discard = () => void act.run(async () => {
     if (!draft) return;
     await api.discardReport(draft.reportId);
+    forgetDraft(draft.reportId);
     go(`/clinic/patients/${id}`);
     setTimeout(() => say('Draft discarded.'), 0);
   });
@@ -160,12 +186,13 @@ export function ReportPage({ id }: { id: string }) {
                 {importError && <p role="alert" className="m-0 text-alarm">{importError}</p>}
               </section>
               <label className="font-semibold">Text of the report<textarea className="field mt-1 font-normal" rows={9} maxLength={8000} value={text} disabled={!!importProgress} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) setImportWarnings([]); }} /></label>
+              {typed && !editing && typed.text === text && <p role="status" className="m-0 text-soft">This is the text you typed before. It is not saved yet.</p>}
               <p className="m-0 text-soft">Do not enter real patient information.</p>
               {act.error && <ErrorNote error={act.error} title="The report was not read" />}
               <div className="flex flex-wrap gap-3">
                 {on && <button className="btn btn-pen min-h-12 px-5" disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(false)}>{act.busy ? 'Reading…' : 'Read values and draft'}</button>}
                 <button className={`btn min-h-12 px-5 ${on ? '' : 'btn-pen'}`} disabled={act.busy || !!importProgress || !text.trim()} onClick={() => read(true)}>Write the explanation by hand</button>
-                {editing && <button className="btn btn-plain min-h-12" disabled={act.busy || !!importProgress} onClick={() => { act.clear(); setEditing(false); }}>Back to the draft</button>}
+                {editing && <button className="btn btn-plain min-h-12" disabled={act.busy || !!importProgress} onClick={() => { if (draft) keepUnsent(staffKey('correction', draft.reportId), null); act.clear(); setEditing(false); }}>Back to the draft</button>}
               </div>
             </div>
             {!editing && <section>
@@ -223,6 +250,10 @@ export function ReportPage({ id }: { id: string }) {
   );
 }
 
+function forgetDraft(reportId: string) {
+  keepUnsent(staffKey('correction', reportId), null);
+  keepUnsent(staffKey('words', reportId), null);
+}
 const missingWords = (words: Localized) => Object.values(words).some((text) => !text.trim());
 
 function rangeText(v: ReportValue) {

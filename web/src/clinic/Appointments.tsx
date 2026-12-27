@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { hoursProblem, minuteOf, SLOT_PROBLEM, slotProblem, USUAL_MINUTES, VISIT_MINUTES, type HoursProblem } from '../../../shared/appointments.ts';
 import type { Appointment, AppointmentPurpose, AppointmentStatus, VisitReply } from '../../../shared/types.ts';
-import { addDays, dayDiff, longDate, month, parts, weekday, weekStart } from '../lib/dates.ts';
+import { addDays, dayDiff, longDate, month, parts, weekday, weekStart, timeNow } from '../lib/dates.ts';
 import { go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, Sheet } from '../ui/common.tsx';
@@ -33,7 +33,6 @@ function monthStart(day: string, change = 0): string {
 }
 
 /** The clock the server uses: the demo day, with the real time in India. */
-const timeNow = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 /** Every half hour of the day. Any other time can still be typed. */
 const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 

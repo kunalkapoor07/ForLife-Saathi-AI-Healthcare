@@ -1,8 +1,9 @@
-import { Component, lazy, StrictMode, Suspense, type ComponentType, type ReactNode } from 'react';
+import { Component, lazy, StrictMode, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { About } from './About.tsx';
 import { Landing } from './Landing.tsx';
 import { Link, usePath } from './lib/router.tsx';
+import { PrototypeLabel, Wordmark } from './ui/common.tsx';
 import './styles.css';
 
 function lazyRoute<T extends ComponentType>(load: () => Promise<{ default: T }>) {
@@ -50,7 +51,27 @@ function App() {
   if (path === '/clinic' || path.startsWith('/clinic/')) return <ClinicApp />;
   if (path === '/p/print') return <PrintCard />;
   if (path === '/p') return <PatientApp />;
-  return <main className="mx-auto max-w-[600px] px-5 py-12"><h1>This page does not exist</h1><Link to="/">Go to the start</Link></main>;
+  return <NotFound />;
+}
+
+function NotFound() {
+  useEffect(() => { document.title = 'Page not found | ForLife Saathi (prototype)'; }, []);
+  return (
+    <>
+      <PrototypeLabel />
+      <main className="mx-auto max-w-[600px] px-5 py-10">
+        <Wordmark />
+        <h1 className="mt-8 text-3xl">This page does not exist</h1>
+        <p>The address may be mistyped, or the page may have moved.</p>
+        <p lang="hi">यह पेज मौजूद नहीं है।</p>
+        <p lang="kn">ಈ ಪುಟ ಅಸ್ತಿತ್ವದಲ್ಲಿಲ್ಲ.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/" className="btn btn-pen min-h-12 px-5">Go to the homepage</Link>
+          <Link to="/login" className="btn min-h-12 px-5">Sign in</Link>
+        </div>
+      </main>
+    </>
+  );
 }
 
 /** Last resort: never leave anyone on a blank screen. */

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { DemoStart, StaffRole } from '../../../shared/types.ts';
 import { startDemo } from './api.ts';
+import { forgetUnsent } from './unsent.ts';
 
 /** The demo sandbox this browser is using. Synthetic data only; it expires after 24 hours. */
 export interface DemoSession extends DemoStart { role: StaffRole; authenticated?: boolean; persistent?: boolean; showcase?: boolean }
@@ -25,7 +26,13 @@ function set(d: DemoSession | null) {
   listeners.forEach((l) => l());
 }
 window.addEventListener('storage', (e) => {
-  if (e.key === KEY && !parsed?.persistent) { raw = e.newValue; parsed = parse(raw); listeners.forEach((l) => l()); }
+  if (e.key === KEY && !parsed?.persistent) {
+    const before = parsed?.sandboxId;
+    raw = e.newValue;
+    parsed = parse(raw);
+    if (parsed?.sandboxId !== before) forgetUnsent();
+    listeners.forEach((l) => l());
+  }
 });
 
 export function useDemo(): DemoSession | null {
@@ -33,6 +40,7 @@ export function useDemo(): DemoSession | null {
 }
 export async function newDemo(showcase=false): Promise<DemoSession> {
   const d: DemoSession = { ...(await startDemo(showcase)), role: 'doctor', showcase };
+  forgetUnsent();
   set(d);
   return d;
 }
@@ -48,6 +56,6 @@ export function rememberPatientLink(patientId: string, link: string) {
 export const staffSignedIn = () => Boolean(parsed?.authenticated);
 /** The clinic session in this tab, so a password change does not sign this tab out. */
 export const staffToken = () => parsed?.authenticated ? parsed.sessions[parsed.role] || null : null;
-export function endDemo() { set(null); }
+export function endDemo() { forgetUnsent(); set(null); }
 
-export function adoptStaffSession(d: DemoSession) { set(d); }
+export function adoptStaffSession(d: DemoSession) { forgetUnsent(); set(d); }

@@ -4,6 +4,7 @@ import { EDUCATION_QUESTIONS, isEducationFollowup } from '../../../server/ai/kno
 import type { AskEvidence, AskKnowledgeTopic, AskResult, PatientTask, SafetyAnswer } from '../../../shared/types.ts';
 import { ApiFailure } from '../lib/http.ts';
 import { useMic } from '../lib/speech.ts';
+import { keepUnsent, unsent } from '../lib/unsent.ts';
 import { toFailure } from '../lib/useLoad.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CarePanel, ListenButton, PatientError, PatientSheet, UrgentPanel } from './parts.tsx';
@@ -44,14 +45,30 @@ type Destination = Exclude<AskEvidence['kind'], 'health_reference'>;
 // in localStorage or sessionStorage, and a new viewer clears the previous chat.
 const HISTORY_LIFETIME = 30 * 60 * 1000;
 let chat: { scope: string; turns: Turn[]; timer: ReturnType<typeof setTimeout> } | undefined;
-export function clearChat() {
+function clearTurns() {
   clearTimeout(chat?.timer);
   chat = undefined;
 }
+/** A question typed but not sent yet lives as long as the chat does. */
+const DRAFT = 'question';
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+const draftOf = (scope: string) => {
+  const draft = unsent<{ scope: string; text: string }>(DRAFT);
+  return draft?.scope === scope ? draft.text : '';
+};
+function rememberDraft(scope: string, text: string) {
+  clearTimeout(draftTimer);
+  keepUnsent(DRAFT, text.trim() ? { scope, text } : null);
+  if (text.trim()) draftTimer = setTimeout(() => keepUnsent(DRAFT, null), HISTORY_LIFETIME);
+}
+export function clearChat() {
+  clearTurns();
+  keepUnsent(DRAFT, null);
+}
 
 function rememberChat(scope: string, turns: Turn[]) {
-  clearChat();
-  if (turns.length > 0) chat = { scope, turns, timer: setTimeout(clearChat, HISTORY_LIFETIME) };
+  clearTurns();
+  if (turns.length > 0) chat = { scope, turns, timer: setTimeout(clearTurns, HISTORY_LIFETIME) };
 }
 
 /** Self-harm gets the calm panel. The number is a second check: only the fixed self-harm reply names Tele-MANAS. */
@@ -64,7 +81,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
 }) {
   const { api, t, lang, home, reload } = ctx;
   const scope = `${home.role}:${ctx.token}`;
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => draftOf(scope));
   const [heard, setHeard] = useState<string | null>(null);
   const [asked, setAsked] = useState<Question | null>(null);
   const [turns, setTurns] = useState<Turn[]>(() => chat?.scope === scope ? chat.turns : []);
@@ -114,13 +131,14 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
     setAsked(null);
     setBusy(false);
     setError(null);
-    setText('');
+    setText(draftOf(scope));
     setHeard(null);
     setUrgent(null);
     setTapped(null);
     return () => { request.current?.abort(); request.current = null; };
   }, [scope, lang]);
 
+  useEffect(() => rememberDraft(scope, text), [scope, text]);
   useEffect(() => { if (result && !result.urgent) answerRef.current?.focus(); }, [result]);
 
   async function send(question: Question) {

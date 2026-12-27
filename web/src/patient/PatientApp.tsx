@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import type { PatientReport, VisitReply } from '../../../shared/types.ts';
 import { LANG_NAME } from '../../../shared/i18n.ts';
+import { visitOver } from '../../../shared/appointments.ts';
+import { timeNow } from '../lib/dates.ts';
 import { useView } from '../lib/router.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { AccountProfile } from '../clinic/AccountProfile.tsx';
@@ -170,7 +172,7 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
         {view === 'appointments' && canSeeSchedule && <PatientAppointments ctx={ctx} recordId={record}/>}
         {view === 'reminders' && canSeeSchedule && <PatientReminders ctx={ctx}/>}
         {view === 'timeline' && <CareTimeline ctx={ctx} open={open} canSeeSchedule={canSeeSchedule}/>}
-        {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3">{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={login??token} lang={lang} clinicToken={token}/><PhoneVerification token={login??token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>void signOutPatient(login??token)}>{patientWords(lang).signout}</button>}</>}
+        {view === 'settings' && <><h1 className="mt-5 mb-3 text-[1.5rem]">{patientWords(lang).settings}</h1><div className="grid gap-3">{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={login??token} lang={lang} clinicToken={token}/><PhoneVerification token={login??token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>void signOutPatient(login??token)}>{patientWords(lang).signout}</button>}</>}
         {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} onOpenRecord={open} />:<AskOff ctx={ctx} />)}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && home.role === 'patient' && <Reports reports={home.reports} ctx={ctx} />}
@@ -245,6 +247,8 @@ function AskOff({ ctx }: { ctx: PatientCtx }) {
     </div>
   </>;
 }
+/** The Kannada word for appointments is wider than a small phone. A zero-width non-joiner marks where it may break between syllables. */
+const breakable = (text: string) => text.split(/(?<=\u200c)/u).map((piece, i) => <Fragment key={i}>{i > 0 && <wbr />}{piece}</Fragment>);
 function patientDate(day:string,slot:string,lang:PatientCtx['lang']){
  const locale={en:'en-IN',hi:'hi-IN',kn:'kn-IN'}[lang];
  return new Intl.DateTimeFormat(locale,{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(day+'T'+slot+':00+05:30'));
@@ -252,7 +256,7 @@ function patientDate(day:string,slot:string,lang:PatientCtx['lang']){
 function PatientOverview({ctx,open,onSent}:{onSent:(n:Notice)=>void;ctx:PatientCtx;open:(v:View,recordId?:string)=>void}){
  const {home,lang,t}=ctx,w=patientWords(lang);
  const load=useLoad(()=>ctx.api.appointments(),[ctx.api]);
- const next=load.data?.appointments.filter(a=>a.status==='booked'&&a.day>=home.today).sort((a,b)=>a.day.localeCompare(b.day))[0];
+ const next=load.data?.appointments.filter(a=>a.status==='booked'&&!visitOver(a,home.today,timeNow())).sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot))[0];
  const openTasks=home.tasks.filter(a=>a.step==='to_do'||a.step==='arranged').sort((a,b)=>(a.dueOn??'9999').localeCompare(b.dueOn??'9999'));
  const nextTask=openTasks[0];
  const [flow,setFlow]=useState<Flow|null>(null);
@@ -277,8 +281,8 @@ function PatientAppointments({ctx,recordId}:{ctx:PatientCtx;recordId:string|unde
  const {lang,t,home}=ctx,w=patientWords(lang),own=ownerWords(home,lang),load=useLoad(()=>ctx.api.appointments(),[ctx.api]);
  const act = useAction();
  const answer = (id: string, reply: VisitReply) => void act.run(async () => { await ctx.api.replyToVisit(id, reply); await load.reload(); });
- const started = (a: { day: string; slot: string }) => a.day === home.today && a.slot <= new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(11, 16);
- const isUpcoming = (appointment: NonNullable<typeof load.data>['appointments'][number]) => appointment.status === 'booked' && appointment.day >= home.today;
+ const started = (a: { day: string; slot: string }) => a.day === home.today && a.slot <= timeNow();
+ const isUpcoming = (appointment: NonNullable<typeof load.data>['appointments'][number]) => appointment.status === 'booked' && !visitOver(appointment, home.today, timeNow());
  const loaded = load.data !== null;
  useEffect(() => { if (loaded && recordId) document.getElementById(`patient-record-${recordId}`)?.focus(); }, [loaded, recordId]);
  const upcoming = load.data?.appointments.filter(isUpcoming) ?? [];
@@ -287,7 +291,7 @@ function PatientAppointments({ctx,recordId}:{ctx:PatientCtx;recordId:string|unde
   {a.patientReply && <p role="status" className="mt-2 mb-0 rounded-lg bg-wash p-2 font-semibold">{a.patientReply === 'coming' ? own.saidComing : own.saidChange}</p>}
   {home.canAct && <div className="mt-3 grid gap-3">{a.patientReply !== 'coming' && <button className="btn btn-xl btn-pen w-full" disabled={act.busy} aria-label={`${own.coming}: ${patientDate(a.day, a.slot, lang)}`} onClick={() => answer(a.id, 'coming')}>{own.coming}</button>}{a.patientReply !== 'change' && <button className="btn btn-xl w-full" disabled={act.busy} aria-label={`${own.change}: ${patientDate(a.day, a.slot, lang)}`} onClick={() => answer(a.id, 'change')}>{own.change}</button>}</div>}
  </>}</li>)}</ul>;
- return <><h1 className="mt-5">{own.appointments}</h1>{load.error&&<PatientError error={load.error} t={t} onRetry={()=>void load.reload()}/>}
+ return <><h1 className="mt-5 mb-3 text-[1.5rem]">{breakable(own.appointments)}</h1>{load.error&&<PatientError error={load.error} t={t} onRetry={()=>void load.reload()}/>}
  {!load.data&&!load.error&&<p role="status">{w.loading}</p>}
  {act.error&&<PatientError error={act.error} t={t}/>}
  {load.data&&<section><h2>{w.upcoming}</h2>{upcoming.length > 0 ? list(upcoming) : <p>{w.none}</p>}</section>}

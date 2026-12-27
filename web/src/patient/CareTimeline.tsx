@@ -1,4 +1,5 @@
-import { longDate } from '../lib/dates.ts';
+import { visitOver } from '../../../shared/appointments.ts';
+import { longDate, timeNow } from '../lib/dates.ts';
 import { useLoad } from '../lib/useLoad.ts';
 import type { AppointmentStatus } from '../../../shared/types.ts';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -31,7 +32,7 @@ const WORDS = {
 } satisfies Record<PatientCtx['lang'], { visits: Record<AppointmentStatus, string> } & Record<string, unknown>>;
 
 type Destination = 'care' | 'reports' | 'appointments';
-type Entry = { key: string; date: string; title: string; detail: string; icon: IconName; destination: Destination; late?: boolean };
+type Entry = { key: string; date: string; title: string; detail: string; icon: IconName; destination: Destination; late?: boolean; over?: boolean };
 
 export function PortalGuide({ ctx }: { ctx: PatientCtx }) {
   const words = WORDS[ctx.lang];
@@ -54,11 +55,11 @@ export function CareTimeline({ ctx, open, canSeeSchedule }: { ctx: PatientCtx; o
     }] : []),
     ...home.reports.map((report): Entry => ({ key: report.id, date: indiaDay(report.releasedAt), title: words.report, detail: t('reportFromDoctor'), icon: 'file', destination: 'reports' })),
     ...(appointments.data?.appointments ?? []).filter(item => item.status !== 'cancelled').map((item): Entry => ({
-      key: item.id, date: item.day, title: words.visit, detail: `${clock(item.day, item.slot, lang)} · ${words.visits[item.status]}`, icon: 'calendar', destination: 'appointments',
+      key: item.id, date: item.day, title: words.visit, detail: `${clock(item.day, item.slot, lang)} · ${words.visits[item.status]}`, icon: 'calendar', destination: 'appointments', over: visitOver(item, home.today, timeNow()),
     })),
   ];
   // A late task still has to be done, so it belongs with what is coming up, first.
-  const isNext = (item: Entry) => item.late || item.date >= home.today;
+  const isNext = (item: Entry) => item.late || (item.date >= home.today && !item.over);
   const upcoming = items.filter(isNext).sort((a, b) => a.date.localeCompare(b.date));
   const past = items.filter(item => !isNext(item)).sort((a, b) => b.date.localeCompare(a.date));
   const list = (title: string, entries: Entry[]) => entries.length > 0 && <section>

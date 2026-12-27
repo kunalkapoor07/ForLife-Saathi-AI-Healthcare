@@ -18,6 +18,9 @@ export const SLOT_PROBLEM: Record<SlotProblem, string> = {
 /** Minutes after midnight for 'HH:MM'. */
 export const minuteOf = (slot: string) => Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5));
 const covers = (visit: VisitTime, minute: number) => minuteOf(visit.slot) <= minute && minute < minuteOf(visit.slot) + visit.minutes;
+/** A visit counts as over once its booked time has ended, whether or not the clinic has recorded what happened. `now` is 'HH:MM' in India. */
+export const visitOver = (visit: { day: string } & VisitTime, today: string, now: string) =>
+  visit.day < today || (visit.day === today && minuteOf(visit.slot) + visit.minutes <= minuteOf(now));
 /** A visit that starts exactly when another ends does not overlap it. */
 const overlaps = (a: VisitTime, b: VisitTime) => covers(a, minuteOf(b.slot)) || covers(b, minuteOf(a.slot));
 
