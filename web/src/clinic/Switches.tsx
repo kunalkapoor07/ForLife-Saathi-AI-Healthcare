@@ -21,7 +21,7 @@ const FEATURES: Array<{ key: FeatureKey; name: string; does: string; not: string
     does: 'Lets patients ask about their own approved tasks by voice or text: what, when, how to prepare, and how to get help.',
     not: 'Does not answer questions about medicines, symptoms or results. Those go to your list. It looks for emergency words and shows 112, but it can miss them.',
     trial: 'Keep this off in a pilot until a clinician has tested it. In our own tests it missed some emergency messages. The “Emergency? Call 112” line is on every patient screen and does not depend on this switch.',
-    off: 'Patients see their tasks and a button to call the clinic.',
+    off: 'Patients see their tasks, a button to call the clinic and a button to ask for a call back.',
   },
 ];
 

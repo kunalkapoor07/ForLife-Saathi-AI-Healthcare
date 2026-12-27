@@ -10,6 +10,7 @@ import { useClinic } from './ctx.tsx';
 import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
 import { CancelledNotice } from './CancelledNotice.tsx';
+import { NoReceivers, Responsible } from './Alerts.tsx';
 import { FamilyLine } from './FamilyLine.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
 import { MissedSheet, StepSheet } from './WorkSheets.tsx';
@@ -57,7 +58,7 @@ function Metric({ icon, label, value, detail }: { icon: IconName; label: string;
 const ref = (i: WorklistItem): TaskRef => ({ taskId: i.taskId ?? '', title: i.title, patientName: i.patientName, phone: i.phone, language: i.language, ...(i.familyContact ? { familyContact: i.familyContact } : {}) });
 
 export function Today() {
-  const { api, tick, role, say, demo, openAlert } = useClinic();
+  const { api, me, tick, role, say, demo, openAlert } = useClinic();
   const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick]);
   const [open, setOpen] = useState<Open | null>(null);
   const people=useLoad(()=>api.patients(),[api,tick]);
@@ -143,6 +144,8 @@ export function Today() {
     }
   }
 
+  const takesAcceptance = (i: WorklistItem) => i.type === 'message' && i.reason === 'red_flag_message';
+
   /** One follow-up on a patient's card: a single main button, the rest under "More". */
   const workItem = (i: WorklistItem, urgentCard: boolean, shared: boolean) => {
     const action = actionOf(i);
@@ -157,13 +160,13 @@ export function Today() {
           {i.helpNote && <p className="m-0">“{i.helpNote}”</p>}
           {i.travel && <p className="m-0"><strong>{travelText(i.travel)}</strong></p>}
           {i.lastContactAt && <p className="m-0 text-[0.95rem] text-soft">Last contact {stamp(i.lastContactAt)}{i.lastContactOutcome ? `: ${OUTCOME[i.lastContactOutcome].toLowerCase()}` : ''}.</p>}
-          {i.owner && <p className="m-0 text-[0.95rem]">Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <span className="tag ml-2" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span>}</p>}
+          {takesAcceptance(i) ? <Responsible item={i} about={about} onChanged={reload} /> : i.owner && <p className="m-0 text-[0.95rem]">Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <span className="tag ml-2" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span>}</p>}
         </div>
         <div className="clinic-work-actions">
           {DOCTOR_ONLY.includes(action) && role !== 'doctor' ? (
             <p className="m-0 rounded-lg bg-wash px-3 py-2 text-center font-semibold">Waiting for the doctor</p>
           ) : !shared && (
-            <button className={`btn min-h-11 w-full ${action === 'confirm' || action === 'close' ? 'btn-done' : i.nextAction === 'call_now' ? 'btn-urgent' : 'btn-pen'}`} onClick={() => next(i)}>
+            <button className={`btn min-h-11 w-full ${action === 'confirm' || action === 'close' ? 'btn-done' : takesAcceptance(i) ? (i.accepted?.by.id === me.user?.id ? 'btn-urgent' : '') : i.nextAction === 'call_now' ? 'btn-urgent' : 'btn-pen'}`} onClick={() => next(i)}>
               {['call', 'call_now', 'return_call', 'arrange', 'answer', 'try_other_time'].includes(i.nextAction) && !(action === 'arrange' && wantsTravel(i)) && <Icon name="phone" size={18} />}{action === 'arrange' && wantsTravel(i) ? 'Arrange travel' : NEXT[action]}
             </button>
           )}
@@ -175,7 +178,7 @@ export function Today() {
                 {(i.nextAction !== 'arrange' || wantsTravel(i)) && <button className="btn" onClick={() => setOpen({ kind: 'call', item: i })}>Log contact</button>}
                 <button className="btn" onClick={() => setOpen({ kind: 'message', item: i })}>WhatsApp</button>
               </>}
-              <button className="btn" aria-label={`${i.owner ? 'Change owner' : 'Name an owner'}: ${about}`} onClick={() => setOpen({ kind: 'step', item: i })}>{i.owner ? 'Change owner' : 'Name an owner'}</button>
+              <button className="btn" aria-label={`${i.accepted ? 'Hand over' : i.owner ? 'Change owner' : 'Name an owner'}: ${about}`} onClick={() => setOpen({ kind: 'step', item: i })}>{i.accepted ? 'Hand over' : i.owner ? 'Change owner' : 'Name an owner'}</button>
             </div>
           </details>
         </div>
@@ -193,6 +196,7 @@ export function Today() {
         <div className="flex flex-wrap gap-2"><Link to="/clinic/appointments?book=1" className="btn"><Icon name="calendar"/> Book appointment</Link><Link to="/clinic/patients?add=1" className="btn btn-pen"><Icon name="plus"/> Add patient</Link></div>
       </div>
       {urgent > 0 && <section className="clinic-banner clinic-urgent"><Icon name="alert" size={23} /><div><h2>{urgent} urgent {urgent === 1 ? 'follow-up' : 'follow-ups'}</h2><p>Review these first.</p></div><button className="btn btn-urgent" onClick={showUrgent}>View urgent</button></section>}
+      <NoReceivers />
       <JoinRequestNotice pending={joining} />
       <CancelledNotice tasks={data.cancelled} onSeen={done} />
       <section className="sheet clinic-queue-tools" aria-labelledby="clinic-followups">
@@ -269,7 +273,7 @@ export function Today() {
       {open?.kind === 'travel' && <TravelSheet item={{ ...open.item, taskId: open.item.taskId! }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'date' && <EditTaskSheet task={{ id: open.item.taskId!, title: open.item.title, dueOn: open.item.dueOn, doctorNote: null }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'callback' && <CallbackSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
-      {open?.kind === 'answer' && <AnswerSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'answer' && <AnswerSheet item={data.items.find((i) => i.key === open.item.key) ?? open.item} onChanged={reload} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );
 }
@@ -293,13 +297,14 @@ function CallbackSheet({ item, onClose, onDone }: { item: WorklistItem; onClose:
   );
 }
 
-function AnswerSheet({ item, onClose, onDone }: { item: WorklistItem; onClose: () => void; onDone: (m: string) => void }) {
+function AnswerSheet({ item, onChanged, onClose, onDone }: { item: WorklistItem; onChanged: () => Promise<void>; onClose: () => void; onDone: (m: string) => void }) {
   const { api, demo } = useClinic();
   const [note, setNote] = useState('');
   const act = useAction();
   return (
     <Sheet title={`${item.reason === 'red_flag_message' ? 'Call' : 'Answer'} ${item.patientName}`} onClose={onClose}>
       <p className="mt-0">{item.reasonText}</p>
+      {item.reason === 'red_flag_message' && <Responsible item={item} about={item.patientName} onChanged={onChanged} />}
       {item.helpReason && <p>{HELP[item.helpReason]}</p>}
       <a className="btn btn-pen min-h-12 w-full text-lg" href={`tel:${item.phone}`}><Icon name="phone" />{item.phone}</a>
       {!demo.persistent && <p className="mt-1 text-sm text-soft">Fictional demo number.</p>}

@@ -144,7 +144,11 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
       setTurns(next);
       if (via === 'text') setText((draft) => draft.trim() === q ? '' : draft);
     } catch (e) {
-      if (!current.signal.aborted) setError(toFailure(e));
+      if (current.signal.aborted) return;
+      const failure = toFailure(e);
+      // The clinic turned questions off while this page was open. Loading again shows what is still possible.
+      if (failure.code === 'feature_off') await reload();
+      else setError(failure);
     } finally {
       if (request.current === current) {
         request.current = null;
@@ -274,9 +278,6 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
     else setChoosing(f);
   }
 
-  if (!home.qaEnabled) {
-    return <><h1 className="mt-5 text-[1.5rem]">{t('askTitle')}</h1><p className="text-[1.15rem]">{t('askOff')}</p></>;
-  }
   const micMessage = !mic.supported ? 'askNoMic' : mic.state === 'failed' ? 'askMicFailed' : mic.state === 'blocked' ? 'askMicBlocked' : null;
 
   return (

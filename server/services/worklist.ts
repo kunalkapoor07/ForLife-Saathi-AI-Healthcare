@@ -4,6 +4,7 @@ import { many, type Db } from '../db.ts';
 import { daysBetween, toIsoDate } from '../domain/dates.ts';
 import { OPEN_STATES } from '../domain/stateMachine.ts';
 import { compareItems, judgeCallback, judgeMessage, judgeMissedVisit, judgePlan, judgeTask } from '../domain/worklist.ts';
+import { acceptances } from './alerts.ts';
 import { currentSteps } from './workSteps.ts';
 import { CONTACTS_SQL, staffTitle, TRAVEL_SQL, unseenCancellations, type TaskRow } from './tasks.ts';
 
@@ -39,7 +40,7 @@ const person = (r: PatientColumns) => ({
 
 export async function buildWorklist(db: Db, session: StaffSession): Promise<Worklist> {
   const { clinicId, today } = session;
-  const [tasks, messages, plans, callbacks, visits, steps, cancelled] = await Promise.all([
+  const [tasks, messages, plans, callbacks, visits, steps, accepted, cancelled] = await Promise.all([
     many<TaskRow & PatientColumns & { contacts: Contact[]; travel: TravelHelp | null }>(
       db,
       `select t.*, ${PATIENT_SQL}, ${CONTACTS_SQL} as contacts, ${TRAVEL_SQL} as travel
@@ -77,6 +78,7 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
       [clinicId],
     ),
     currentSteps(db, clinicId),
+    acceptances(db, clinicId),
     unseenCancellations(db, session),
   ]);
 
@@ -157,6 +159,8 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
   for (const item of items) {
     const owner = steps.get(item.key);
     if (owner) Object.assign(item, { owner, assignee: owner.role });
+    const acceptance = item.messageId && accepted.get(item.messageId);
+    if (acceptance) item.accepted = acceptance;
   }
 
   items.sort(compareItems);

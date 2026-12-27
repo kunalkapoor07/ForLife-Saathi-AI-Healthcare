@@ -688,6 +688,12 @@ create table if not exists urgent_alerts (
   opened_by   uuid references staff (id) on delete set null
 );
 create index if not exists urgent_alerts_open_idx on urgent_alerts (clinic_id) where opened_at is null;
+-- Who said "I'll handle this". opened_at only says that someone looked, so an old view never counts as acceptance.
+-- offered_to: the person asked to take over. accepted_by stays responsible until that person accepts.
+alter table urgent_alerts add column if not exists accepted_at timestamptz;
+alter table urgent_alerts add column if not exists accepted_by uuid references staff (id) on delete set null;
+alter table urgent_alerts add column if not exists offered_to uuid references staff (id) on delete set null;
+create index if not exists urgent_alerts_clinic_idx on urgent_alerts (clinic_id);
 alter table clinics add column if not exists alert_after_hours_id uuid references staff (id) on delete set null;
 alter table clinics add column if not exists alert_second_id uuid references staff (id) on delete set null;
 alter table clinics add column if not exists alert_wait_minutes integer not null default 10 check (alert_wait_minutes between 5 and 60);
