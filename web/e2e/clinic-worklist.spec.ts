@@ -94,7 +94,7 @@ for (const [lang, size] of [['en', 320], ['hi', 390], ['kn', 1280]] as const) {
 
     await rememberLang(page, patient.patientToken, lang);
     await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
-    await page.locator('.patient-action').nth(2).click();
+    await page.locator('.patient-link').first().click();
     const item = page.getByRole('listitem').filter({ hasText: slot });
     await expect(item).toContainText({ en: 'Visit: Booked', hi: 'अपॉइंटमेंट: बुक की गई', kn: 'ಭೇಟಿ: ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ' }[lang]);
     await expect(item).toContainText({ en: 'Reminder cancelled', hi: 'रिमाइंडर रद्द', kn: 'ಜ್ಞಾಪನೆ ರದ್ದಾಗಿದೆ' }[lang]);

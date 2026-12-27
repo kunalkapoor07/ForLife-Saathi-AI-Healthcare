@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import * as z from 'zod';
 import type { AuditEntry, ClinicMessage, ConsentRecord, Features, PatientDetail, PatientSummary, Plan } from '../../shared/types.ts';
-import { IMPORT_WARNINGS, VACCINE_REASONS } from '../../shared/types.ts';
+import { IMPORT_WARNINGS, TRAVEL_HOW, VACCINE_REASONS } from '../../shared/types.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
 import { draftPlan } from '../ai/llm/tasks.ts';
 import { audit } from '../audit.ts';
@@ -19,7 +19,8 @@ import { addDays, daysBetween } from '../domain/dates.ts';
 import { schedule } from './operations.ts';
 import { addManualTask, approvePlan, assertPatient, discardDraft, saveDraft } from '../services/plans.ts';
 import { addReport, correctReport, discardReport, patientReports, releaseReport } from '../services/reports.ts';
-import { addContact, clinicTask, clinicTasks, lockTask, moveTask } from '../services/tasks.ts';
+import { addContact, clinicTask, clinicTasks, lockTask, markCancellationSeen, moveTask, saveTeachBack } from '../services/tasks.ts';
+import { saveTravel } from '../services/travel.ts';
 import { decideVaccine, patientVaccines, planVaccine, undoVaccineDecision, vaccineList } from '../services/vaccines.ts';
 import { clinicReview } from '../services/review.ts';
 import { currentSteps, setStep, staffNames } from '../services/workSteps.ts';
@@ -274,6 +275,38 @@ export function clinicRoutes(services: Services) {
       });
       return clinicTask(tx, session, id);
     }));
+  });
+
+  /** Who arranges the patient's travel and by when, then how they will get there. */
+  app.post('/tasks/:id/travel', async (c) => {
+    const session = staffOf(c.get('session'));
+    const id = idParam(c);
+    const body = await readBody(c, z.discriminatedUnion('status', [
+      z.strictObject({ status: z.literal('arranging'), ownerId: zUuid, nextOn: zDate }),
+      z.strictObject({ status: z.literal('arranged'), ownerId: zUuid, how: z.enum(TRAVEL_HOW), on: zDate }),
+    ]));
+    return c.json(await withTx(pool, async (tx) => {
+      await saveTravel(tx, session, id, body.status === 'arranged' ? { ...body, nextOn: body.on } : body);
+      return clinicTask(tx, session, id);
+    }));
+  });
+
+  app.post('/tasks/:id/teach-back', async (c) => {
+    const session = staffOf(c.get('session'));
+    const id = idParam(c);
+    const { result } = await readBody(c, z.strictObject({ result: z.enum(['clear', 'not_clear']) }));
+    return c.json(await withTx(pool, async (tx) => {
+      await saveTeachBack(tx, session, id, result);
+      return clinicTask(tx, session, id);
+    }));
+  });
+
+  /** The doctor saw that a coordinator cancelled an approved task. */
+  app.post('/cancellations/:id/seen', async (c) => {
+    const session = doctorOf(c.get('session'));
+    const eventId = check(z.string().regex(/^\d{1,18}$/, 'is not valid'), c.req.param('id'));
+    await withTx(pool, (tx) => markCancellationSeen(tx, session, eventId));
+    return c.json({ ok: true });
   });
 
   app.get('/tasks/:id/message-draft', async (c) => {

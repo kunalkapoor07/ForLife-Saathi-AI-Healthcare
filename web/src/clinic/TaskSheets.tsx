@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { ClinicTask, ContactChannel, ContactOutcome, Lang, TaskState } from '../../../shared/types.ts';
+import type { ClinicTask, ContactChannel, ContactOutcome, FamilyContact, Lang, TaskState } from '../../../shared/types.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { copyText, ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
+import { FamilyLine } from './FamilyLine.tsx';
 import { LANG_EN, MOVE, OUTCOME } from './words.ts';
 
-export interface TaskRef { taskId: string; title: string; patientName: string; phone: string; language: Lang; familyContact?: { name: string; relation: string } }
+export interface TaskRef { taskId: string; title: string; patientName: string; phone: string; language: Lang; familyContact?: FamilyContact }
 
 export function CallSheet({ task, onClose, onDone, prefer }: { task: TaskRef; onClose: () => void; onDone: (message: string) => void; prefer?: ContactOutcome }) {
   const { api } = useClinic();
@@ -19,7 +20,7 @@ export function CallSheet({ task, onClose, onDone, prefer }: { task: TaskRef; on
       <p className="mt-0">{task.title}. Speaks {LANG_EN[task.language]}.</p>
       <a className="btn btn-pen mb-1 min-h-12 w-full text-lg" href={`tel:${task.phone}`}><Icon name="phone" />{task.phone}</a>
       <p className="mt-1 text-sm text-soft">Demo number. It does not connect to anyone.</p>
-      {task.familyContact && <p>The patient shared this with {task.familyContact.name} ({task.familyContact.relation}).</p>}
+      <FamilyLine contact={task.familyContact} />
       <fieldset className="m-0 border-0 p-0">
         <legend className="mb-1 p-0 font-semibold">How did you contact them?</legend>
         <div className="flex flex-wrap gap-4">

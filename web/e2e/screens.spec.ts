@@ -91,7 +91,9 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   await check(false);
 
   await page.goto('/clinic');
-  await page.getByTestId('work-row').getByRole('button', { name: 'WhatsApp' }).first().click();
+  const card = page.getByTestId('work-row').filter({ has: page.locator('button', { hasText: 'WhatsApp' }) }).first();
+  await card.getByText('More', { exact: true }).first().click();
+  await card.getByRole('button', { name: 'WhatsApp' }).first().click();
   await expect(page.getByRole('textbox', { name: 'Message' })).not.toHaveValue('');
   await check(false);
 
