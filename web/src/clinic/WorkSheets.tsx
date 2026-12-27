@@ -6,6 +6,7 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
+import { FamilyLine } from './FamilyLine.tsx';
 import { MISSED } from './words.ts';
 
 export interface StepTarget { key: string; title: string; patientName: string; owner?: WorkOwner }
@@ -52,7 +53,7 @@ export function MissedSheet({ item, onClose, onDone }: { item: WorklistItem; onC
       <p className="mt-0">{item.reasonText}</p>
       <a className="btn btn-pen min-h-12 w-full text-lg" href={`tel:${item.phone}`}><Icon name="phone" />{item.phone}</a>
       {!demo.persistent && <p className="mt-1 text-sm text-soft">Fictional demo number.</p>}
-      {item.familyContact && <p>The patient shared their plan with {item.familyContact.name} ({item.familyContact.relation}).</p>}
+      <FamilyLine contact={item.familyContact} />
       <fieldset className="m-0 mt-3 border-0 p-0">
         <legend className="mb-1 p-0 font-semibold">Why did they miss it?</legend>
         <div className="grid gap-2">

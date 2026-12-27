@@ -8,11 +8,12 @@ import { copyText, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
+import { TravelSheet } from './TravelSheet.tsx';
 import { StepSheet } from './WorkSheets.tsx';
 import { VaccinePanel } from './Vaccines.tsx';
-import { auditAction, auditText, HELP, LANG_EN, LIVES, MOVE, OUTCOME, STATE } from './words.ts';
+import { auditAction, auditText, HELP, LANG_EN, LIVES, MOVE, OUTCOME, STATE, travelText } from './words.ts';
 
-type Open = { kind: 'step'; task: ClinicTask } | { kind: 'call' | 'message' | 'edit'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
+type Open = { kind: 'step'; task: ClinicTask } | { kind: 'call' | 'message' | 'edit' | 'travel'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
 
 export function PatientPage({ id }: { id: string }) {
   const { api, tick, demo, role, say } = useClinic();
@@ -57,13 +58,13 @@ export function PatientPage({ id }: { id: string }) {
             </p>
           ))}
 
-          <VaccinePanel id={id} name={patient.name} version={data} />
-
           <h2 className="mt-0 mb-2 text-xl">Open tasks ({openTasks.length})</h2>
           {openTasks.length === 0 && <p>No open tasks. Start a new plan after the next visit.</p>}
           <ul className="sheet m-0 list-none p-0">
             {openTasks.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}
           </ul>
+
+          <div className="mt-8"><VaccinePanel id={id} name={patient.name} version={data} /></div>
 
           {closed.length > 0 && (
             <>
@@ -91,7 +92,7 @@ export function PatientPage({ id }: { id: string }) {
           <section className="sheet p-4">
             <h2 className="mt-0 mb-2 text-lg">Consent</h2>
             {active.length === 0 && <p className="mt-0">Not shared with family. Only the patient can share, from their own link.</p>}
-            {active.map((c) => <p key={c.id} className="mt-0">Shared with <strong>{c.name}</strong> ({c.relation}) since {stamp(c.since)}. {c.canAct ? 'Can arrange and ask for help.' : 'Can only look.'}{c.scheduleAccess ? ' Sees appointments and reminders.' : ''}</p>)}
+            {active.map((c) => <p key={c.id} className="mt-0">Shared with <strong>{c.name}</strong> ({c.relation}) since {stamp(c.since)}. {c.canAct ? 'Can arrange and ask for help.' : 'Can only look.'}{c.scheduleAccess ? ' Sees appointments and reminders.' : ''}{c.phone && <> The clinic may call <a className="inline-flex min-h-11 items-center" href={`tel:${c.phone}`}>{c.phone}</a>.</>}</p>)}
             {data.caregivers.filter((c) => c.revokedAt).map((c) => <p key={c.id} className="mt-0 text-soft">{c.name}: stopped {stamp(c.revokedAt!)}</p>)}
             <p className="mb-0">Voice questions: {data.consents.some((c) => c.purpose === 'voice' && c.granted && !c.revokedAt) ? 'agreed' : 'not agreed yet'}.</p>
           </section>
@@ -101,6 +102,7 @@ export function PatientPage({ id }: { id: string }) {
       {open?.kind === 'call' && <CallSheet task={asRef(open.task)} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={asRef(open.task)} onClose={() => setOpen(null)} />}
       {open?.kind === 'step' && <StepSheet item={{ key: `task:${open.task.id}`, title: open.task.title, patientName: patient.name, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'travel' && <TravelSheet item={{ taskId: open.task.id, title: open.task.title, patientName: patient.name, travel: open.task.travel, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'edit' && <EditTaskSheet task={open.task} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onClose={() => setOpen(null)} onDone={done} />}
     </>
@@ -126,6 +128,8 @@ function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: st
         {t.sourceQuote && <p className="mt-1 mb-0 text-soft">From the note: “{t.sourceQuote}”</p>}
         {t.doctorNote && <p className="mt-1 mb-0">Note to patient: {t.doctorNote}</p>}
         {t.owner && !closed && <p className="mt-1 mb-0">Next step: <strong>{t.owner.name}</strong>, {longDate(t.owner.nextOn)}</p>}
+        {t.travel && !closed && <p className="mt-1 mb-0"><strong>{travelText(t.travel)}</strong></p>}
+        {t.teachBack && !closed && <p className="mt-1 mb-0">{t.teachBack.result === 'clear' ? 'Said the task back clearly' : 'Could not say the task back clearly yet'}, {stamp(t.teachBack.at)}.</p>}
         {t.contacts[0] && <p className="mt-1 mb-0 text-soft">Last contact {stamp(t.contacts[0].at)}: {OUTCOME[t.contacts[0].outcome].toLowerCase()}{t.contacts[0].note ? ` (${t.contacts[0].note})` : ''}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {primary && <button className={`btn ${primary.to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} onClick={() => onOpen({ kind: 'move', task: t, option: primary })}>{MOVE[primary.to]}</button>}
@@ -136,6 +140,7 @@ function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: st
               <summary className="inline-flex min-h-10 items-center font-semibold text-pen">More</summary>
               <div className="flex flex-wrap gap-2 pt-1">
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'call', task: t })}>Log a contact</button>}
+                {t.helpReason === 'transport' && ['needs_help', 'arranged'].includes(t.state) && <button className="btn" onClick={() => onOpen({ kind: 'travel', task: t })}>Travel help</button>}
                 {others.map((o) => <button key={o.to} className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: o })}>{MOVE[o.to]}</button>)}
                 {role === 'doctor' && !closed && <button className="btn" onClick={() => onOpen({ kind: 'edit', task: t })}>Change task or date</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'step', task: t })}>{t.owner ? 'Change owner' : 'Name an owner'}</button>}

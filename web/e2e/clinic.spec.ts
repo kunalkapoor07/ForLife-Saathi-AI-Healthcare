@@ -11,9 +11,9 @@ test('phone call mode records the patient’s answer without a smartphone', asyn
     if (!task) continue;
     await page.goto(`/clinic/patients/${p.id}/call?task=${task.id}`);
     await expect(page.getByRole('heading', { name: 'Say this' })).toBeVisible();
-    await page.getByRole('button', { name: 'Needs help' }).click();
+    await page.getByRole('button', { name: 'Needs help' }).first().click();
     await page.getByRole('button', { name: 'Needs someone to come along' }).click();
-    await expect(page.getByText('Saved: needs someone to come along.')).toBeVisible();
+    await expect(page.locator('#main').getByText('Saved: needs someone to come along.')).toBeVisible();
     const after = (await patientDetail(request, demo, p.id)).tasks.find((t) => t.id === task.id)!;
     expect(after.state).toBe('needs_help');
     expect(after.helpReason).toBe('alone');
