@@ -137,3 +137,33 @@ test('sign-up opens in English even where another language was used before', asy
   await expectNoOverflow(page);
   await expectNoAxeViolations(page);
 });
+
+test('a doctor joins with the clinic’s code and signs in under Doctor / Staff', async ({ page, request }) => {
+  const post = async (path: string, token: string, data: object) =>
+    (await request.post(path, { headers: token ? { Authorization: 'Bearer ' + token } : {}, data })).json();
+  const admin = (await post('/api/accounts/register-clinic', '', { username: 'admin_' + randomUUID().slice(0, 8), password })).token as string;
+  const clinics = await (await request.get('/api/workspace/clinics', { headers: { Authorization: 'Bearer ' + admin } })).json();
+  const { code } = await post(`/api/workspace/clinics/${clinics.clinics[0].id}/staff`, admin, { name: 'Fictional doctor', role: 'doctor' });
+  const username = 'doctor_' + randomUUID().slice(0, 8);
+
+  await page.goto('/signup');
+  await page.getByRole('button', { name: 'Join an existing clinic' }).click();
+  await page.getByLabel('Clinic invitation code').fill(code);
+  await fillSignupDetails(page);
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page.getByRole('button', { name: 'I have saved my code' }).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Doctor / Staff' }).click();
+  await expect(page.getByText('For doctors, clinic staff and admins.')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+  await page.goto('/clinic/settings');
+  await expect(page.getByText(/· Doctor$/)).toBeVisible();
+});
