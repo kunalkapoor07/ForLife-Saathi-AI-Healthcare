@@ -7,7 +7,7 @@ import { go, Link, usePath, useSearch } from '../lib/router.tsx';
 import { endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
-import { ADMIN_KEY } from '../lib/account.ts';
+import { ADMIN_KEY, sessionEndedPath } from '../lib/account.ts';
 import { AlertBar, AlertsCard } from './Alerts.tsx';
 import { Appointments } from './Appointments.tsx';
 import { Notifications } from './Notifications.tsx';
@@ -75,7 +75,11 @@ function Shell() {
   const say = useCallback((m: string) => setMessage(m), []);
 
   useEffect(() => { document.title = 'Clinic | ForLife Saathi (prototype)'; }, []);
-  useEffect(() => { if (me.error?.status === 401) endDemo(); }, [me.error]);
+  useEffect(() => {
+    if (me.error?.status !== 401) return;
+    endDemo();
+    if (demo.persistent) go(sessionEndedPath(location.pathname), true);
+  }, [me.error, demo.persistent]);
   useEffect(() => { setMessage(''); setMenu(false); }, [path]);
   useEffect(() => {
     if (!message) return;
