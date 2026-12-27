@@ -49,8 +49,6 @@ export function Numbers() {
       </div>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="These numbers may be out of date" />}
 
-      <OperationalPanels operations={m.operations} last={last?.operations ?? null} window={m.window} />
-
       <section aria-labelledby="lead" className="sheet mt-5 p-5">
         <h2 id="lead" className="mt-0 mb-3 text-xl">Do we know what happened?</h2>
         {due === 0 ? <p className="mb-0">No task has reached its due date in this period.{!demo.persistent && ' Use the demo clock to preview later results.'}</p> : (
@@ -69,7 +67,11 @@ export function Numbers() {
         )}
       </section>
 
-      <h2 className="mt-8 mb-2 text-xl">Other measures</h2>
+      <OperationalPanels operations={m.operations} last={last?.operations ?? null} window={m.window} />
+
+      <details className="clinic-more-numbers mt-6">
+      <summary className="btn min-h-12">More measures</summary>
+      <h2 className="mt-5 mb-2 text-xl">Other measures</h2>
       <dl className="sheet m-0">
             <RatioRow label="Confirmed on time" r={m.onTime} />
             <RatioRow label="Patient said it was clear" r={m.understood} extra={`${m.understood.byPhone} of these said so on a phone call.`} />
@@ -130,6 +132,7 @@ export function Numbers() {
           <p className="m-0 flex flex-wrap gap-x-8 gap-y-1">{m.byLanguage.map((b) => <span key={b.language}>{LANG_EN[b.language]}: <strong>{b.den ? `${b.num} of ${b.den}` : 'none due yet'}</strong></span>)}</p>
         </section>
       </div>
+      </details>
     </>
   );
 }
@@ -148,12 +151,18 @@ function Meaning({ of, children }: { of: string; children: string }) {
   return <details><summary className="flex min-h-11 cursor-pointer items-center text-[0.95rem] text-pen underline underline-offset-3">What this counts<span className="sr-only">: {of}</span></summary><p className="mt-0 mb-1 text-[0.95rem] text-soft">{children}</p></details>;
 }
 
+/** Below this many, a percentage says more than the numbers do. */
+const FEW = 20;
+const share = (r: Ratio) => r.den >= FEW ? ` (${pct(r.rate)})` : '';
+
 /** This period next to the one before it, always with the counts, because a clinic’s numbers are small. */
 function Change({ now, last }: { now: Ratio; last: Ratio | undefined }) {
   if (!last) return null;
   if (last.rate === null) return <p className="my-1 text-[0.95rem] text-soft">Nothing to compare with in the period before.</p>;
-  const earlier = `${last.num} of ${last.den} (${pct(last.rate)}) in the period before`;
-  if (now.rate === null) return <p className="my-1 text-[0.95rem] text-soft">{earlier}</p>;
+  // With a handful of tasks one answer moves the rate by many points, so only the counts are shown.
+  const few = Math.min(now.den, last.den) < FEW;
+  const earlier = `${last.num} of ${last.den}${few ? '' : ` (${pct(last.rate)})`} in the period before`;
+  if (now.rate === null || few) return <p className="my-1 text-[0.95rem] text-soft">{earlier}{now.rate !== null && '. Too few to compare.'}</p>;
   const points = Math.round(now.rate * 100) - Math.round(last.rate * 100);
   return <p className="my-1 text-[0.95rem]"><strong>{points === 0 ? 'No change' : `${points > 0 ? 'Up' : 'Down'} ${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'}`}</strong> <span className="text-soft">from {earlier}</span></p>;
 }
@@ -248,13 +257,13 @@ function Lead({ label, r, last }: { label: string; r: Ratio; last: Ratio | undef
   return (
     <div className="max-w-[440px]">
       <p className="m-0 text-lg font-semibold">{label}</p>
-      <p className="m-0 text-4xl leading-tight font-bold">{r.num} of {r.den} <span className="text-xl font-semibold text-soft">({pct(r.rate)})</span></p>
+      <p className="m-0 text-4xl leading-tight font-bold">{r.num} of {r.den}<span className="text-xl font-semibold text-soft">{share(r)}</span></p>
       <Change now={r} last={last} /><Meaning of={label}>{r.definition}</Meaning>
     </div>
   );
 }
 function RatioRow({ label, r, extra = '' }: { label: string; r: Ratio; extra?: string }) {
-  return <Row label={label} count={r.den ? `${r.num} of ${r.den} (${pct(r.rate)})` : 'None yet'} text={r.definition} extra={extra} />;
+  return <Row label={label} count={r.den ? `${r.num} of ${r.den}${share(r)}` : 'None yet'} text={r.definition} extra={extra} />;
 }
 function Row({ label, count, text, extra = '' }: { label: string; count: string; text: string; extra?: string }) {
   return (

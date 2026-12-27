@@ -8,6 +8,7 @@ import { AppError, notFound } from '../errors.ts';
 import { answerSafetyCheck, ask } from '../services/ask.ts';
 import { addCaregiver, buildHome, changeCaregiver, homeTasks, renewCaregiverLink, revokeCaregivers, setVoiceConsent } from '../services/home.ts';
 import { moveFromHome } from '../services/tasks.ts';
+import { phoneSchema } from './accounts.ts';
 import { check, idParam, readBody, zHelpReason, zLang, zNote, zUuid } from '../validate.ts';
 
 function patientOf(session: Session): HomeSession {
@@ -84,6 +85,7 @@ export function patientRoutes(services: Services) {
       relation: z.string().trim().min(1, 'cannot be empty').max(40, 'can be at most 40 characters').optional(),
       canAct: z.boolean().default(false),
       scheduleAccess: z.boolean().default(false),
+      phone: phoneSchema.optional(),
       linkDays: z.literal(LINK_DAYS).optional(),
     }));
     if (body.purpose === 'voice') return c.json(await withTx(pool, (tx) => setVoiceConsent(tx, session, body.granted)));
@@ -92,14 +94,14 @@ export function patientRoutes(services: Services) {
     if (!body.granted) return c.json(await withTx(pool, (tx) => revokeCaregivers(tx, session, body.caregiverId)));
     const { caregiverName: name, relation } = body;
     if (!name || !relation) throw new AppError('bad_request', 'caregiverName and relation are needed.');
-    return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct, scheduleAccess: body.scheduleAccess, linkDays: body.linkDays })), 201);
+    return c.json(await withTx(pool, (tx) => addCaregiver(tx, session, { name, relation, canAct: body.canAct, scheduleAccess: body.scheduleAccess, phone: body.phone, linkDays: body.linkDays })), 201);
   });
 
   app.patch('/caregivers/:id', async (c) => {
     const session = patientOf(c.get('session'));
     const id = idParam(c);
-    const rights = await readBody(c, z.strictObject({ canAct: z.boolean().optional(), scheduleAccess: z.boolean().optional() })
-      .refine((b) => b.canAct !== undefined || b.scheduleAccess !== undefined, 'Say what to change.'));
+    const rights = await readBody(c, z.strictObject({ canAct: z.boolean().optional(), scheduleAccess: z.boolean().optional(), phone: phoneSchema.nullable().optional() })
+      .refine((b) => Object.values(b).some((v) => v !== undefined), 'Say what to change.'));
     return c.json(await withTx(pool, (tx) => changeCaregiver(tx, session, id, rights)));
   });
 

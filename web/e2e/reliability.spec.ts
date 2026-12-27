@@ -9,7 +9,7 @@ const PAGES = 8;
 /** Opens every tile of the patient dashboard, one after the other. "Call clinic" is a phone link. */
 async function openEveryPage(page: Page, lang: Lang, check: (name: string) => Promise<void>) {
   const dashboard = page.locator('.patient-dashboard');
-  const tiles = dashboard.locator('.patient-action');
+  const tiles = dashboard.locator('.patient-action, .patient-link');
   await expect(tiles).toHaveCount(PAGES);
   await check('dashboard');
   for (let i = 0; i < PAGES; i++) {

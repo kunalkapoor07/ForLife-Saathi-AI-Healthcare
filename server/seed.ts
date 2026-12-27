@@ -236,8 +236,8 @@ export async function createSandbox(tx: pg.PoolClient, ipHash: string, showcase=
 
     if (seed.caregiver) {
       const g = await one<{ id: string }>(
-        tx, 'insert into caregivers (clinic_id, patient_id, name, relation, can_act, language, created_at) values ($1, $2, $3, $4, $5, $6, $7) returning id',
-        [clinicId, patientId, seed.caregiver.name, seed.caregiver.relation, seed.caregiver.canAct, seed.language, at(10)],
+        tx, 'insert into caregivers (clinic_id, patient_id, name, relation, can_act, language, created_at, phone, phone_agreed_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $7) returning id',
+        [clinicId, patientId, seed.caregiver.name, seed.caregiver.relation, seed.caregiver.canAct, seed.language, at(10), '+91 00000 00000'],
       );
       await tx.query(`insert into consents (clinic_id, patient_id, purpose, caregiver_id, granted_at) values ($1, $2, 'caregiver_share', $3, $4)`, [clinicId, patientId, g!.id, at(10)]);
       await audit(at(10), 'patient', seed.name, 'consent.grant', null, { purpose: 'caregiver_share', canAct: seed.caregiver.canAct });
