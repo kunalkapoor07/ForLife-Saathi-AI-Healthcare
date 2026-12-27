@@ -11,6 +11,21 @@ One phase at a time. Each phase is its own pull request, and the next one starts
 | 5. Clinical review, calls, reminders and analytics | Not started |
 | 6. Regression testing and release readiness | Not started |
 
+## Quick fixes before phase 2
+
+Six small fixes from a review of the whole app on 27 December 2026.
+
+- A consultation note, report text, changed report words and a half-typed question are still there after a look at another page. They live in the tab's memory only, belong to one patient, and go when someone signs out or opens another clinic. Closing the tab asks staff first. The tick "I have checked" has to be given again.
+- A visit stops being the "next appointment" when its booked time ends, whether or not its outcome is recorded.
+- The Notifications button shows how many items its page lists, in red when one is urgent.
+- An unknown address shows "This page does not exist", still with status 404. A missing file or API address gets no page.
+- Patient page headings have one size, and the date on a follow-up no longer touches the text on phones.
+- Every clinic page has its own title, without patient names, and starts at its heading for keyboards and screen readers.
+
+The database is unchanged, and rollback is a redeploy of the previous version. Tests are in `web/e2e/quick-fixes.spec.ts` and `tests/visit-over.test.ts`. One older browser test booked a visit for 10:00 today, which is now over after 10:30, so it books tomorrow instead.
+
+A Hindi and a Kannada sentence on the "does not exist" page are new. A native speaker should check them.
+
 ## Phase 1
 
 Baseline: `0c84fa5` (main on 27 December 2026).

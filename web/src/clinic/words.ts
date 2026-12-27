@@ -175,3 +175,6 @@ export function auditText(a: AuditEntry): string {
   return rest;
 }
 export const auditAction = (a: AuditEntry) => ACTION[a.action] ?? plain(a.action.replace('.', ' ')).replace(/^./, (c) => c.toUpperCase());
+/** What the Notifications page lists, and what the number on its button counts. */
+export const needsAttention = (items: WorklistItem[]) =>
+  items.filter((item) => groupOf(item) === 'urgent' || item.daysOverdue > 0 || item.state === 'needs_help' || item.type === 'message' || !!item.callback);

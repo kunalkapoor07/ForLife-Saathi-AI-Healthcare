@@ -34,6 +34,8 @@ export function relDays(iso: string, today: string) {
   if (n > 0) return `in ${n} days`;
   return n === -1 ? '1 day late' : `${-n} days late`;
 }
+/** The time in India now, as 'HH:MM'. The demo clock moves days, never the time of day. */
+export const timeNow = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 export function stamp(ts: string) {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return ts;

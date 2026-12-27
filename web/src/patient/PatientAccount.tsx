@@ -118,7 +118,7 @@ export function PatientAccount({ login, renderClinic }: { login: string; renderC
           onClick={() => { rememberAccountLang(l); setLang(l); }}>{LANG_NAME[l]}</button>)}
       </div>
       {expired ? <section className="sheet mt-5 p-5">
-        <h1>{w.signInTitle}</h1><p>{w.ended}</p>
+        <h1 className="text-[1.5rem]">{w.signInTitle}</h1><p>{w.ended}</p>
         <Link className="btn btn-pen" to={signIn} onClick={clearPatientLogin}>{w.signIn}</Link>
       </section> : directory.error ? <ErrorNote error={directory.error} onRetry={() => void reload()} /> : !directory.data
         ? <p role="status">{w.loadingClinics}</p>
@@ -127,7 +127,7 @@ export function PatientAccount({ login, renderClinic }: { login: string; renderC
           onOpen={async clinicId => { await reload(); choose(clinicId); }}
           onCancel={() => { setInvite(null); go('/p', true); }} />
         : <section className="sheet mt-5 p-5">
-          <h1>{w.clinics}</h1>
+          <h1 className="text-[1.5rem]">{w.clinics}</h1>
           <p>{w.intro}</p>
           <RequestStatus lang={lang} requests={requests} refresh={reload}/>
           <form onSubmit={event => {
@@ -197,7 +197,7 @@ function ConnectClinic({ lang, login, invite, username, accountPhone, onRequeste
   const details = useLoad(() => call<InviteDetails>('POST','/api/accounts/patient/invite/details',login,{invite}),[login,invite]);
   const info = details.data;
   return <section className="sheet mt-5 p-5">
-    <h1>{w.title}</h1>
+    <h1 className="text-[1.5rem]">{w.title}</h1>
     {info&&<h2>{info.clinicName}</h2>}
     {details.error&&<><ErrorNote error={details.error} onRetry={()=>void details.reload()}/><button className="btn" type="button" onClick={onCancel}>{w.cancel}</button></>}
     <p>{w.signedInAs} <strong>{username}</strong>. <button type="button" className="btn btn-plain" disabled={action.busy} onClick={()=>void signOutPatient(login,'/login?role=patient#invite='+invite)}>{w.other}</button></p>

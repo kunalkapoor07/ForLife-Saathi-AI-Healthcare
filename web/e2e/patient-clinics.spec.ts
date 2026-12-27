@@ -57,7 +57,8 @@ test('switching clinics clears the chat, reports, appointments and open page of 
   const report = await post(request, `/api/clinic/patients/${atHill}/reports`, hill.doctor, { kind: 'other', text: 'Fictional laboratory report.', manual: true }, 201);
   await post(request, `/api/clinic/reports/${report.reportId}/release`, hill.doctor, { checked: true, reviewedText: 'Fictional laboratory report.', explanation: { en: 'Hill only explanation.', hi: 'केवल हिल।', kn: 'ಹಿಲ್ ಮಾತ್ರ.' } });
   const { today } = await (await request.get('/api/me', { headers: hill.staff })).json();
-  await post(request, '/api/clinic/operations/appointments', hill.staff, { patientId: atHill, day: today, slot: '10:00', purpose: 'consultation' }, 201);
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  await post(request, '/api/clinic/operations/appointments', hill.staff, { patientId: atHill, day: tomorrow, slot: '10:00', purpose: 'consultation' }, 201);
 
   await signIn(page, username);
   await expect(page.getByRole('heading', { name: 'Hello, Fictional Hill patient' })).toBeVisible();

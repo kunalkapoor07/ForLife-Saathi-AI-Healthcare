@@ -46,7 +46,7 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
 
   return (
     <>
-      <h1 className="mt-5 mb-1 text-[1.35rem]">{t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
+      <h1 className="mt-5 mb-1 text-[1.5rem]">{t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
       {caregiver ? (
         <div className="mb-5 rounded-xl border-2 border-pen bg-wash p-4">
           <p className="m-0 font-semibold">{t('careBanner', { name: home.patient.name })}</p>

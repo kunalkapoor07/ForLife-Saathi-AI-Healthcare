@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { StaffRole } from '../../../shared/types.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { StaffRole, WorklistItem } from '../../../shared/types.ts';
 import { call } from '../lib/http.ts';
 import { clinicApi } from '../lib/api.ts';
 import { longDate } from '../lib/dates.ts';
@@ -26,6 +26,7 @@ import { Review } from './Review.tsx';
 import { Reminders } from './Reminders.tsx';
 import { Today } from './Today.tsx';
 import { VaccineList } from './Vaccines.tsx';
+import { groupOf, needsAttention } from './words.ts';
 import './clinic.css';
 
 const NAV:{to:string;label:string;icon:IconName}[] = [
@@ -40,6 +41,18 @@ const NAV:{to:string;label:string;icon:IconName}[] = [
 /** Lists that change while staff watch them. Pages where people write are left alone. */
 const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines', '/clinic/review'];
 const REFRESH_MS = 30_000;
+/** These two pages load the follow-ups themselves. */
+const LOADS_WORK = ['/clinic', '/clinic/notifications'];
+
+/** The browser tab says which page this is. It never names a patient, because titles stay in the browser's history. */
+function pageTitle(path: string) {
+  const [first, second, third] = path.split('/').slice(2);
+  if (first === 'patients' && second === 'vaccines') return 'Vaccines to discuss';
+  if (first === 'patients' && second) return ({ call: 'Phone call', plan: 'New plan', report: 'Report' } as Record<string, string>)[third ?? ''] ?? 'Patient record';
+  if (first === 'notifications') return 'Notifications';
+  if (first === 'switches') return 'Settings';
+  return NAV.find((item) => item.to === (first ? `/clinic/${first}` : '/clinic'))?.label ?? 'Clinic';
+}
 
 export function ClinicApp() {
   const demo = useDemo();
@@ -74,7 +87,44 @@ function Shell() {
   const path = usePath();
   const say = useCallback((m: string) => setMessage(m), []);
 
-  useEffect(() => { document.title = 'Clinic | ForLife Saathi (prototype)'; }, []);
+  useEffect(() => { document.title = `${pageTitle(path)} | ForLife Saathi (prototype)`; }, [path]);
+  const main = useRef<HTMLElement>(null);
+  const shown = useRef(path);
+  // A new page starts at its heading, for keyboards and screen readers. A page that puts the focus somewhere itself keeps it there.
+  useEffect(() => {
+    const box = main.current;
+    if (!box || shown.current === path) return;
+    shown.current = path;
+    const placed = () => document.querySelector('dialog[open]') !== null || (box !== document.activeElement && box.contains(document.activeElement));
+    if (placed()) return;
+    box.focus({ preventScroll: true });
+    const toHeading = () => {
+      const heading = box.querySelector('h1');
+      // Only while nobody has moved on: the heading may arrive after the data.
+      if (document.activeElement !== box || placed()) return true;
+      if (!heading) return false;
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      return true;
+    };
+    if (toHeading()) return;
+    const waiting = new MutationObserver(() => { if (toHeading()) waiting.disconnect(); });
+    waiting.observe(box, { childList: true, subtree: true });
+    return () => waiting.disconnect();
+  }, [path]);
+
+  const [work, setWork] = useState<{ count: number; urgent: boolean } | null>(null);
+  const countWork = useCallback((items: WorklistItem[]) => {
+    const found = needsAttention(items);
+    setWork({ count: found.length, urgent: found.some((item) => groupOf(item) === 'urgent') });
+  }, []);
+  // The number is extra: if it cannot load, the button simply stays without one.
+  useEffect(() => {
+    if (LOADS_WORK.includes(path)) return;
+    let active = true;
+    void api.worklist().then((list) => { if (active) countWork(list.items); }, () => undefined);
+    return () => { active = false; };
+  }, [api, path, tick, countWork]);
   useEffect(() => {
     if (me.error?.status !== 401) return;
     endDemo();
@@ -139,7 +189,7 @@ function Shell() {
     return <><h1 className="text-2xl">This page does not exist</h1><Link to="/clinic">Go to today’s list</Link></>;
   };
 
-  const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, refreshMe: me.reload, openAlert, receivers: alerts.data?.receivers ?? null, reloadAlerts } : null;
+  const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, countWork, refreshMe: me.reload, openAlert, receivers: alerts.data?.receivers ?? null, reloadAlerts } : null;
 
   const englishPatient = demo.demoPatients.find((p) => p.language === 'en') ?? demo.demoPatients[0];
   const patientDemo = !demo.authenticated && englishPatient && <Link className="btn btn-plain" to={`/p?showcase=1#t=${englishPatient.patientToken}`}><Icon name="people"/> Patient demo</Link>;
@@ -164,12 +214,12 @@ function Shell() {
         </aside>
         <div className="min-w-0">
           <header className="clinic-topbar flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-7">
-            <div className="clinic-identity min-w-0"><span className="clinic-metric-icon"><Icon name="clinic" size={22} /></span><div className="min-w-0"><p className="m-0 font-bold truncate">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div></div>
-            <div className="flex flex-none items-center gap-2"><span className="hidden lg:block">{patientDemo}</span><Link className="btn" to="/clinic/notifications" aria-current={path==='/clinic/notifications'?'page':undefined}><Icon name="bell"/> Notifications</Link>
+            <div className="clinic-identity min-w-0"><span className="clinic-metric-icon"><Icon name="clinic" size={22} /></span><div className="min-w-0"><p className="m-0 font-bold leading-tight line-clamp-2 break-words">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div></div>
+            <div className="flex flex-none items-center gap-2"><span className="hidden lg:block">{patientDemo}</span><Link className="btn" to="/clinic/notifications" aria-current={path==='/clinic/notifications'?'page':undefined}><Icon name="bell"/> Notifications{!!work?.count&&<span className="clinic-count" data-urgent={work.urgent||undefined}>{work.count}<span className="sr-only"> {work.count===1?'needs':'need'} attention{work.urgent&&', some urgent'}</span></span>}</Link>
             <div className="hidden lg:block">{roleSwitch}</div></div>
           </header>
           {clockControls&&<section aria-label="Demo clock" className="clinic-demo-controls hidden flex-wrap items-center justify-end gap-2 px-7 py-2 text-sm lg:flex">{clockControls}</section>}
-          <main id="main" className="mx-auto max-w-[1180px] px-4 pt-6 pb-20 md:px-7">
+          <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto max-w-[1180px] px-4 pt-6 pb-20 md:px-7">
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
             {!ctx&&!me.error&&<p role="status">Opening the clinic…</p>}

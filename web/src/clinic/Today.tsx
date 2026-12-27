@@ -58,8 +58,9 @@ function Metric({ icon, label, value, detail }: { icon: IconName; label: string;
 const ref = (i: WorklistItem): TaskRef => ({ taskId: i.taskId ?? '', title: i.title, patientName: i.patientName, phone: i.phone, language: i.language, ...(i.familyContact ? { familyContact: i.familyContact } : {}) });
 
 export function Today() {
-  const { api, me, tick, role, say, demo, openAlert } = useClinic();
+  const { api, me, tick, role, say, demo, openAlert, countWork } = useClinic();
   const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick]);
+  useEffect(() => { if (data) countWork(data.items); }, [data, countWork]);
   const [open, setOpen] = useState<Open | null>(null);
   const people=useLoad(()=>api.patients(),[api,tick]);
   const appointments=useLoad(()=>api.appointments(),[api,tick]);

@@ -16,7 +16,7 @@ kn:{none:'ಇನ್ನೂ ಜ್ಞಾಪನೆಗಳಿಲ್ಲ.',appointment:
 type Job={id:string;scheduled_on:string;next_attempt_on:string|null;status:'queued'|'ready'|'answered'|'cancelled'|'handoff';template_key:TemplateKey|null;custom_title:string|null;appointment_id:string|null;appointment_day:string|null;appointment_slot:string|null;appointment_status:AppointmentStatus|null;reminder_window:'morning'|'afternoon'|'evening'};
 export function PatientReminders({ctx}:{ctx:PatientCtx}){
  const w=words[ctx.lang],load=useLoad(()=>call<{jobs:Job[]}>('GET','/api/p/operations/reminders',ctx.token),[ctx.token]);
- return <><h1>{ownerWords(ctx.home,ctx.lang).reminders}</h1><p className="rounded-xl bg-white border border-line p-3 text-soft">{w.simulation}</p>{load.error&&<PatientError error={load.error} t={ctx.t} onRetry={()=>void load.reload()}/>}
+ return <><h1 className="mt-5 mb-3 text-[1.5rem]">{ownerWords(ctx.home,ctx.lang).reminders}</h1><p className="rounded-xl bg-white border border-line p-3 text-soft">{w.simulation}</p>{load.error&&<PatientError error={load.error} t={ctx.t} onRetry={()=>void load.reload()}/>}
  {load.loading&&!load.data&&<p role="status">{ctx.t('loading')}…</p>}{load.data?.jobs.length===0&&<p className="sheet p-4">{w.none}</p>}
  {load.data&&load.data.jobs.length > 0&&<ul className="grid gap-3 list-none p-0">{load.data.jobs.map(j=><li key={j.id} className="sheet flex items-start gap-3 p-4"><Icon name={j.appointment_id?'calendar':'bell'} size={24}/><div className="min-w-0">
    <strong>{j.appointment_id?w.appointment:j.custom_title||(j.template_key?TEMPLATES[j.template_key]?.title[ctx.lang]:null)||ctx.t('next')}</strong>

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { useLoad } from '../lib/useLoad.ts';
@@ -5,14 +6,15 @@ import { ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
-import { GROUPS, groupOf } from './words.ts';
+import { GROUPS, groupOf, needsAttention } from './words.ts';
 
 /** A short view of the worklist. Nothing is handled here: each alert opens its own work item. */
 export function Notifications() {
-  const { api, tick } = useClinic();
+  const { api, tick, countWork } = useClinic();
   const queue = useLoad(() => api.worklist(), [api, tick]);
   const joining = useJoinRequests();
-  const alerts = queue.data?.items.filter((item) => groupOf(item) === 'urgent' || item.daysOverdue > 0 || item.state === 'needs_help' || item.type === 'message' || item.callback) ?? [];
+  const alerts = needsAttention(queue.data?.items ?? []);
+  useEffect(() => { if (queue.data) countWork(queue.data.items); }, [queue.data, countWork]);
 
   return <>
     <div className="clinic-page-heading"><div><h1>Notifications</h1><p>Open an alert to handle it in the follow-up list.</p></div><Link to="/clinic" className="btn">See all follow-ups</Link></div>

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -26,9 +26,15 @@ function localOcrLanguage(): Plugin {
   };
 }
 
+/** A static host sends 404.html for an address it does not know. It is the app itself, which then says that the page does not exist. */
+function notFoundPage(): Plugin {
+  const dist = (file: string) => fileURLToPath(new URL(`./dist/${file}`, import.meta.url));
+  return { name: 'not-found-page', apply: 'build', closeBundle() { copyFileSync(dist('index.html'), dist('404.html')); } };
+}
+
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [react(), tailwindcss(), localOcrLanguage()],
+  plugins: [react(), tailwindcss(), localOcrLanguage(), notFoundPage()],
   build: { outDir: 'dist', emptyOutDir: true, assetsDir: 'assets', target: 'es2022', assetsInlineLimit: 0 },
   server: {
     port: Number(process.env.WEB_PORT ?? 5173),
