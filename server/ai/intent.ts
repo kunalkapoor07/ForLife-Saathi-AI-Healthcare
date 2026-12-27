@@ -1,6 +1,6 @@
 import type { Intent, PatientTask, TemplateKey } from '../../shared/types.ts';
 import { guessIntent, THRESHOLD } from './classifier.ts';
-import { INSTRUCTION_LIKE } from './extract.ts';
+import { INSTRUCTION_LIKE } from './noteCues.ts';
 import { normalise } from './normalise.ts';
 import { checkRedFlags } from './redflags.ts';
 
