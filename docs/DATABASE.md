@@ -15,6 +15,7 @@ erDiagram
   plans ||--o{ tasks : contains
   tasks ||--o{ task_events : records
   tasks ||--o{ contacts : followed_by
+  tasks ||--o| travel_help : gets
   patients ||--o{ reports : has
   tasks |o--o{ reports : answered_by
   patients ||--o{ messages : asks
@@ -35,6 +36,7 @@ erDiagram
   tasks { uuid id PK  uuid plan_id FK  text template_key  text state  date due_on  text source_quote  bool done_elsewhere }
   task_events { bigint id PK  uuid task_id FK  text from_state  text to_state  text actor_role  text via }
   contacts { uuid id PK  uuid task_id FK  text channel  text outcome }
+  travel_help { uuid task_id PK  text status  text how  date travel_on }
   reports { uuid id PK  uuid patient_id FK  uuid task_id FK  jsonb parsed  text status  jsonb explanation }
   messages { uuid id PK  uuid patient_id FK  text body  text intent  bool handoff  bool urgent  text safety_sign }
   work_steps { bigint id PK  text item_key  uuid owner_id FK  date next_on  timestamptz at }
@@ -83,6 +85,8 @@ The rollback deletes no records. The older release knows one clinic per login: a
 ## Good to know
 
 - `task_events` has one row per change. All metrics come from it.
+- `task_events.note` holds why a coordinator cancelled an approved task, for the doctor. `seen_at` is when the doctor saw it.
+- `caregivers.phone` is there only with the patient's agreement (`phone_agreed_at`). It is erased when sharing ends.
 - `audit_log.detail` holds codes and counts, never free text.
 - `sandboxes.clock_offset_days` moves the demo clock. Limits and expiry always use the real clock.
 - Deleting a sandbox deletes everything in it. This happens when the next visitor starts a demo.
