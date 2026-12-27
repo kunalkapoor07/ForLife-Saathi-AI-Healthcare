@@ -1,6 +1,7 @@
 import type {
-  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, MissedReason, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, UnmatchedWhy, VaccineReason, WorklistItem,
+  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, MissedReason, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, TravelHelp, TravelHow, UnmatchedWhy, VaccineReason, WorklistItem,
 } from '../../../shared/types.ts';
+import { longDate } from '../lib/dates.ts';
 
 export const LANG_EN: Record<Lang, string> = { en: 'English', hi: 'Hindi', kn: 'Kannada' };
 export const LIVES: Record<LivesWith, string> = { alone: 'Lives alone', spouse: 'Lives with spouse', family: 'Lives with family' };
@@ -78,6 +79,17 @@ export const MISSED: Record<MissedReason, string> = {
   other: 'Another reason',
 };
 
+export const TRAVEL: Record<TravelHow, string> = {
+  family: 'A family member takes them',
+  clinic: 'The clinic arranges a vehicle',
+  taxi: 'They take an auto or taxi',
+  home_visit: 'Someone visits them at home',
+  other: 'Another way',
+};
+/** One line on where travel help stands. */
+export const travelText = (t: TravelHelp): string =>
+  t.status === 'arranged' && t.how && t.on ? `Travel arranged for ${longDate(t.on)}: ${TRAVEL[t.how].replace(/^./, (c) => c.toLowerCase())}.` : 'Travel is being arranged.';
+
 export const VACCINE_REASON: Record<VaccineReason, string> = {
   already_given: 'Already had it',
   complete: 'Course is complete',
@@ -152,7 +164,7 @@ const ACTION: Record<string, string> = {
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
   'work.step': 'Next step given to a person', 'alert.opened': 'Urgent alert opened', 'appointment.missed_reason': 'Reason for a missed visit recorded',
   'vaccine.decide': 'Vaccine decision recorded', 'vaccine.undo': 'Vaccine decision undone',
-  'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved',
+  'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved', 'task.travel': 'Travel help updated', 'task.teach_back': 'Patient said the task back', 'task.cancel_seen': 'Doctor saw a cancelled task',
 };
 const plain = (s: unknown) => String(s ?? '').replaceAll('_', ' ');
 export function auditText(a: AuditEntry): string {

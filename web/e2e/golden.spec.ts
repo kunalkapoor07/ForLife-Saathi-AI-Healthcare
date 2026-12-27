@@ -48,9 +48,11 @@ test('one task goes from the doctor’s note to confirmed', async ({ page, brows
   // Long groups show three items at first. Staff who want one patient search for them.
   const findPatient = () => page.getByLabel('Search follow-ups').fill(patient.name);
   await findPatient();
-  const row = page.getByTestId('work-row').filter({ hasText: patient.name }).filter({ hasText: title.en });
+  // One card per patient, with one line for each task.
+  const row = page.getByTestId('work-row').filter({ hasText: patient.name }).locator('.clinic-work-item').filter({ hasText: title.en });
   await expect(row).toContainText('Needs help to travel.');
-  await row.getByRole('button', { name: 'Call and arrange' }).click();
+  await row.getByRole('button', { name: 'Arrange travel' }).click();
+  await page.getByLabel('Travel is arranged').check();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(row.filter({ hasText: 'Needs help to travel.' })).toHaveCount(0);
 

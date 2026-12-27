@@ -3,7 +3,7 @@ import type { Appointment, AppointmentBlock, AppointmentPurpose, AppointmentStat
 import type {
   AlertSettings, ApproveResult, AskKnowledgeTopic, AskResult, Caregiver, ClinicReport, ClinicReview, ClinicTask, ConsentResult, ContactChannel, ContactOutcome, DemoStart, DraftResult, Features,
   HelpReason, Lang, Localized, ManualTaskInput, Me, Metrics, MissedReason, OpenAlert, PatientDetail, PatientHome, PatientLinks, PatientMove, PatientSummary, PatientTask, PhoneAnswer,
-  ReportDraft, ImportWarning, PatientVaccines, ReportKind, SafetyAnswer, StaffName, StaffRole, Suggestion, TaskState, TemplateKey, TextSize, VaccineKey, VaccineListRow, VaccineReason, Worklist,
+  ReportDraft, ImportWarning, PatientVaccines, ReportKind, SafetyAnswer, StaffName, StaffRole, Suggestion, TaskState, TeachBack, TemplateKey, TextSize, TravelHow, VaccineKey, VaccineListRow, VaccineReason, Worklist,
 } from '../../../shared/types.ts';
 import { ApiFailure, call } from './http.ts';
 
@@ -66,6 +66,10 @@ export function clinicApi(token: string) {
     move: (id: string, to: TaskState, note?: string) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/transition`, { to, ...(note ? { note } : {}) }),
     contact: (id: string, channel: ContactChannel, outcome: ContactOutcome, note?: string) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/contact`, { channel, outcome, ...(note ? { note } : {}) }),
     phoneAnswer: (id: string, body: PhoneAnswerBody) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/phone-answer`, body),
+    travel: (id: string, body: { status: 'arranging'; ownerId: string; nextOn: string } | { status: 'arranged'; ownerId: string; how: TravelHow; on: string }) =>
+      c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/travel`, body),
+    teachBack: (id: string, result: TeachBack) => c<ClinicTask>('POST', `/clinic/tasks/${enc(id)}/teach-back`, { result }),
+    cancellationSeen: (id: string) => c<{ ok: true }>('POST', `/clinic/cancellations/${enc(id)}/seen`, {}),
     messageDraft: (id: string, lang: Lang) => c<{ text: string }>('GET', `/clinic/tasks/${enc(id)}/message-draft?lang=${lang}`),
     resolveMessage: (id: string, note?: string) => c<{ ok: true }>('POST', `/clinic/messages/${enc(id)}/resolve`, note ? { note } : {}),
     report: (id: string, body: { kind: ReportKind; text: string; taskId?: string; manual?: boolean; importWarnings?: ImportWarning[] }) => c<ReportDraft>('POST', `/clinic/patients/${enc(id)}/reports`, body),
@@ -97,9 +101,9 @@ export function patientApi(token: string, onEnded?: () => void) {
     safetyCheck: (messageId: string, sign: SafetyAnswer, lang: Lang) =>
       c<{ result: AskResult | null }>('POST', `/ask/${enc(messageId)}/check`, { sign, lang }),
     voiceConsent: (granted: boolean) => c<ConsentResult>('POST', '/consent', { purpose: 'voice', granted }),
-    share: (caregiverName: string, relation: string, canAct: boolean, scheduleAccess: boolean, linkDays: LinkDays) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct, scheduleAccess, linkDays }),
+    share: (caregiverName: string, relation: string, canAct: boolean, scheduleAccess: boolean, linkDays: LinkDays, phone?: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: true, caregiverName, relation, canAct, scheduleAccess, linkDays, ...(phone ? { phone } : {}) }),
     unshare: (caregiverId: string) => c<ConsentResult>('POST', '/consent', { purpose: 'caregiver_share', granted: false, caregiverId }),
-    changeCaregiver: (caregiverId: string, rights: { canAct?: boolean; scheduleAccess?: boolean }) => c<Caregiver>('PATCH', `/caregivers/${enc(caregiverId)}`, rights),
+    changeCaregiver: (caregiverId: string, rights: { canAct?: boolean; scheduleAccess?: boolean; phone?: string | null }) => c<Caregiver>('PATCH', `/caregivers/${enc(caregiverId)}`, rights),
     renewCaregiverLink: (caregiverId: string, linkDays: LinkDays) => c<NonNullable<ConsentResult['caregiver']>>('POST', `/caregivers/${enc(caregiverId)}/link`, { linkDays }),
   };
 }
