@@ -97,3 +97,62 @@ it('one clinic cannot reset an account that another clinic also uses', async () 
   expect(refused.status).toBe(409);
   expect(refused.body.error.message).toContain('another clinic');
 });
+
+it('a signed-in person changes the password and stays signed in only here', async () => {
+  const name = unique('change');
+  const made = (await call(null, 'POST', auth + '/register-clinic', { username: name, password }, headers())).body;
+  const here = made.token as string, clinicId = (await call(here, 'GET', ws + '/clinics')).body.clinics[0].id;
+  const open = async (token: string) => (await call(token, 'POST', `${auth}/admin/clinic/${clinicId}/open`, {})).body.sessions.coordinator as string;
+  const clinicHere = await open(here), elsewhere = (await signIn(name, password)).body.token as string, clinicElsewhere = await open(elsewhere);
+  const change = (body: object, token: string | null = clinicHere) => call(token, 'POST', auth + '/password', body, headers());
+  const works = async (token: string) => (await call(token, 'GET', auth + '/me', undefined, headers())).status;
+
+  expect((await change({ currentPassword: password, password: newPassword }, null)).status).toBe(401);
+  expect((await change({ currentPassword: 'not the password', password: newPassword })).status).toBe(400);
+  expect((await change({ currentPassword: password, password: 'only letters here' })).status).toBe(400);
+  expect((await signIn(name, password)).status).toBe(200);
+  // Another person's token in the list of logins to keep changes nothing.
+  expect((await change({ currentPassword: password, password: newPassword, keep: [here, clinic.staff] })).status).toBe(200);
+  expect(await works(clinicHere)).toBe(200);
+  expect(await works(here)).toBe(200);
+  expect(await works(clinic.staff)).toBe(200);
+  expect(await works(elsewhere)).toBe(401);
+  expect(await works(clinicElsewhere)).toBe(401);
+  expect((await signIn(name, password)).status).toBe(401);
+  expect((await signIn(name, newPassword)).status).toBe(200);
+});
+
+it('a lost recovery code can be replaced with the password, and the old one stops working', async () => {
+  const name = unique('code');
+  const made = (await call(null, 'POST', auth + '/register-patient', { username: name, password }, headers())).body;
+  const replace = (currentPassword: string) => call(made.token, 'POST', auth + '/recovery-code', { currentPassword }, headers());
+  expect((await replace('not the password')).status).toBe(400);
+  const { recoveryCode } = (await replace(password)).body;
+  expect((await recover(name, made.recoveryCode)).status).toBe(401);
+  expect((await recover(name, recoveryCode)).status).toBe(200);
+});
+
+it('wrong guesses are limited, and a correct password starts the count again', async () => {
+  const name = unique('guess');
+  const { token } = (await call(null, 'POST', auth + '/register-patient', { username: name, password }, headers())).body;
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 9; i++) expect((await signIn(name, 'wrong')).status).toBe(401);
+    expect((await signIn(name, password)).status).toBe(200);
+  }
+  for (let i = 0; i < 10; i++) expect((await signIn(name, 'wrong')).status).toBe(401);
+  const blocked = await signIn(name, password);
+  expect(blocked.status).toBe(429);
+  expect(blocked.body.error.message).toBe('Too many attempts. Try again in about 15 minutes.');
+  // Settings has its own count, so nobody can guess the password from an open phone either.
+  const guess = (currentPassword: string) => call(token, 'POST', auth + '/recovery-code', { currentPassword }, headers());
+  for (let i = 0; i < 10; i++) expect((await guess('wrong')).status).toBe(400);
+  expect((await guess(password)).status).toBe(429);
+});
+
+it('recovery asks for the same strong password as sign-up', async () => {
+  const name = unique('strong');
+  const made = (await call(null, 'POST', auth + '/register-patient', { username: name, password }, headers())).body;
+  const weak = await call(null, 'POST', auth + '/recover', { username: name, recoveryCode: made.recoveryCode, password: 'onlylettershere' }, headers());
+  expect(weak.status).toBe(400);
+  expect((await recover(name, made.recoveryCode)).status).toBe(200);
+});
