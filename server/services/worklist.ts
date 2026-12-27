@@ -1,10 +1,11 @@
-import type { AppointmentPurpose, CallbackReason, Contact, HelpReason, Intent, IsoDate, Lang, LivesWith, MissedReason, NextAction, SafetyAnswer, Worklist, WorklistItem } from '../../shared/types.ts';
+import type { AppointmentPurpose, CallbackReason, Contact, FamilyContact, HelpReason, Intent, IsoDate, Lang, LivesWith, MissedReason, NextAction, SafetyAnswer, TaskState, TravelHelp, Worklist, WorklistItem } from '../../shared/types.ts';
 import type { StaffSession } from '../context.ts';
 import { many, type Db } from '../db.ts';
 import { daysBetween, toIsoDate } from '../domain/dates.ts';
+import { OPEN_STATES } from '../domain/stateMachine.ts';
 import { compareItems, judgeCallback, judgeMessage, judgeMissedVisit, judgePlan, judgeTask } from '../domain/worklist.ts';
 import { currentSteps } from './workSteps.ts';
-import { CONTACTS_SQL, staffTitle, type TaskRow } from './tasks.ts';
+import { CONTACTS_SQL, staffTitle, TRAVEL_SQL, unseenCancellations, type TaskRow } from './tasks.ts';
 
 interface PatientColumns {
   patient_id: string;
@@ -13,11 +14,11 @@ interface PatientColumns {
   age: number;
   language: Lang;
   lives_with: LivesWith;
-  family: { name: string; relation: string } | null;
+  family: FamilyContact | null;
 }
 
 /** The newest caregiver whose access is still on. */
-const FAMILY_SQL = `(select jsonb_build_object('name', g.name, 'relation', g.relation) from caregivers g
+const FAMILY_SQL = `(select jsonb_strip_nulls(jsonb_build_object('name', g.name, 'relation', g.relation, 'phone', g.phone)) from caregivers g
   where g.patient_id = p.id and g.revoked_at is null order by g.created_at desc limit 1)`;
 const PATIENT_SQL = `p.id as patient_id, p.name as patient_name, p.phone, p.age, p.language, p.lives_with, ${FAMILY_SQL} as family`;
 
@@ -38,10 +39,10 @@ const person = (r: PatientColumns) => ({
 
 export async function buildWorklist(db: Db, session: StaffSession): Promise<Worklist> {
   const { clinicId, today } = session;
-  const [tasks, messages, plans, callbacks, visits, steps] = await Promise.all([
-    many<TaskRow & PatientColumns & { contacts: Contact[] }>(
+  const [tasks, messages, plans, callbacks, visits, steps, cancelled] = await Promise.all([
+    many<TaskRow & PatientColumns & { contacts: Contact[]; travel: TravelHelp | null }>(
       db,
-      `select t.*, ${PATIENT_SQL}, ${CONTACTS_SQL} as contacts
+      `select t.*, ${PATIENT_SQL}, ${CONTACTS_SQL} as contacts, ${TRAVEL_SQL} as travel
        from tasks t join patients p on p.id = t.patient_id
        where t.clinic_id = $1 and not p.archived and t.state not in ('suggested', 'confirmed', 'cancelled')`,
       [clinicId],
@@ -76,6 +77,7 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
       [clinicId],
     ),
     currentSteps(db, clinicId),
+    unseenCancellations(db, session),
   ]);
 
   const items: WorklistItem[] = [];
@@ -97,6 +99,7 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
       ...judged,
       ...(task.help_reason ? { helpReason: task.help_reason as HelpReason } : {}),
       ...(task.help_note ? { helpNote: task.help_note } : {}),
+      ...(task.travel ? { travel: task.travel } : {}),
       // The doctor reads reports and talks to those who said no.
       assignee: ['report_to_review', 'declined'].includes(judged.reason) ? 'doctor' : task.assignee,
       lastContactAt: last ? new Date(last.at).toISOString() : null,
@@ -165,10 +168,11 @@ export async function buildWorklist(db: Db, session: StaffSession): Promise<Work
     counts: {
       urgent: count((i) => i.priority === 1),
       help: count((i) => i.reason === 'help_requested'),
-      overdue: count((i) => i.daysOverdue > 0 && ['approved', 'understood', 'arranged'].includes(i.state ?? '')),
+      overdue: count((i) => i.daysOverdue > 0 && (OPEN_STATES as readonly (TaskState | null)[]).includes(i.state)),
       review: count((i) => i.reason === 'report_to_review'),
       dueSoon: count((i) => i.reason === 'due_soon'),
       callbacks: callbacks.length,
     },
+    cancelled,
   };
 }

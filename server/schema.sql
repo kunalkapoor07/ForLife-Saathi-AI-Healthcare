@@ -691,3 +691,33 @@ create index if not exists urgent_alerts_open_idx on urgent_alerts (clinic_id) w
 alter table clinics add column if not exists alert_after_hours_id uuid references staff (id) on delete set null;
 alter table clinics add column if not exists alert_second_id uuid references staff (id) on delete set null;
 alter table clinics add column if not exists alert_wait_minutes integer not null default 10 check (alert_wait_minutes between 5 and 60);
+
+-- Follow-up extras -----------------------------------------------------------------
+
+-- A family member's number, given by the patient with their agreement. It is erased when sharing ends.
+alter table caregivers add column if not exists phone text check (length(phone) <= 16);
+alter table caregivers add column if not exists phone_agreed_at timestamptz;
+
+-- Teach-back: the patient said the task back in their own words, and staff judged whether it was clear.
+alter table tasks add column if not exists teach_back text check (teach_back in ('clear', 'not_clear'));
+alter table tasks add column if not exists teach_back_at timestamptz;
+alter table tasks add column if not exists teach_back_by uuid references staff (id) on delete set null;
+
+-- Why a coordinator cancelled an approved task, and when the doctor saw it.
+alter table task_events add column if not exists note text check (length(note) <= 500);
+alter table task_events add column if not exists seen_at timestamptz;
+
+-- Travel help. No row: the patient asked and nobody has taken it up yet.
+create table if not exists travel_help (
+  task_id     uuid primary key,
+  clinic_id   uuid not null,
+  patient_id  uuid not null,
+  status      text not null check (status in ('arranging', 'arranged')),
+  how         text check (how in ('family', 'clinic', 'taxi', 'home_visit', 'other')),
+  travel_on   date,
+  updated_at  timestamptz not null,
+  check (status = 'arranging' or (how is not null and travel_on is not null)),
+  foreign key (task_id, clinic_id) references tasks (id, clinic_id) on delete cascade,
+  foreign key (patient_id, clinic_id) references patients (id, clinic_id) on delete cascade
+);
+create index if not exists travel_help_clinic_idx on travel_help (clinic_id);
