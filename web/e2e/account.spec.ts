@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { expectNoAxeViolations, expectNoOverflow } from './helpers.ts';
+import { expectNoAxeViolations, expectNoOverflow, fillSignupDetails } from './helpers.ts';
 
 const password = 'SaathiDemo1!';
 
@@ -14,6 +14,9 @@ test('sign-up, staying signed in and signing out work in Kannada on a phone', as
   await expectNoAxeViolations(page);
   // The invitation is optional, so it waits behind its own button.
   await expect(page.getByLabel('ಕ್ಲಿನಿಕ್ ಆಹ್ವಾನ ಕೋಡ್ (ಕಡ್ಡಾಯವಲ್ಲ)')).toHaveCount(0);
+  await page.getByLabel('ಪೂರ್ಣ ಹೆಸರು').fill('Fictional person');
+  await page.getByLabel('ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', { exact: true }).fill('+910000000008');
+  await page.getByLabel(/ಸಂಪರ್ಕ ವಿವರಗಳನ್ನು ಉಳಿಸಲು/).check();
   await page.getByLabel('ಬಳಕೆದಾರ ಹೆಸರು', { exact: true }).fill(username);
   await page.getByLabel('ಪಾಸ್‌ವರ್ಡ್', { exact: true }).fill(password);
   await page.getByLabel('ಈ ಫೋನ್‌ನಲ್ಲಿ ನನ್ನನ್ನು ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇಡಿ').check();
@@ -49,6 +52,7 @@ test('password, recovery code and an ended session work for a clinic', async ({ 
   await page.getByRole('button', { name: 'Join an existing clinic' }).click();
   await expect(page.getByLabel('Clinic invitation code')).toBeVisible();
   await page.getByRole('button', { name: 'Start a new clinic instead' }).click();
+  await fillSignupDetails(page, 'Fictional clinic');
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
@@ -58,6 +62,7 @@ test('password, recovery code and an ended session work for a clinic', async ({ 
   // A taken username keeps what was typed and leads to sign-in.
   const other = await context.newPage();
   await other.goto('/signup');
+  await fillSignupDetails(other, 'Another fictional clinic');
   await other.getByLabel('Username', { exact: true }).fill(username);
   await other.getByLabel('Password', { exact: true }).fill(password);
   await other.getByRole('button', { name: 'Create account', exact: true }).click();
@@ -112,4 +117,23 @@ test('password, recovery code and an ended session work for a clinic', async ({ 
   await page.goto('/login?ended=1&next=' + encodeURIComponent('//example.com/clinic'));
   await signIn(recovered);
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/clinic$|localhost:\d+\/clinic$/);
+});
+
+test('sign-up opens in English even where another language was used before', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'हिन्दी' }).click();
+  await page.goto('/signup');
+  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
+  // The browser refuses the form until the details are there.
+  await page.getByLabel('Username', { exact: true }).fill('nobody');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByLabel('Full name')).toBeFocused();
+  // A language picked during this visit is kept from page to page.
+  await page.getByRole('button', { name: 'हिन्दी' }).click();
+  await page.getByRole('link', { name: 'साइन इन', exact: true }).click();
+  await page.getByRole('link', { name: 'खाता बनाएँ' }).click();
+  await expect(page.getByRole('heading', { name: 'खाता बनाएँ' })).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page);
 });

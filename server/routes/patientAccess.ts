@@ -34,7 +34,7 @@ export function patientAccessRoutes({ pool }: Services) {
 
   app.get('/requests', async c => {
     const doctor = doctorOf(c.get('session'));
-    const requests = await many(pool, `select r.id,a.username,r.phone,r.phone_verified as "phoneVerified",r.created_at as "createdAt",
+    const requests = await many(pool, `select r.id,a.username,a.name,r.phone,r.phone_verified as "phoneVerified",r.created_at as "createdAt",
         r.patient_id as "invitedRecordId"
       from patient_clinic_requests r join accounts a on a.id=r.account_id
       where r.clinic_id=$1 and r.status='pending' and a.role='patient' and a.disabled_at is null

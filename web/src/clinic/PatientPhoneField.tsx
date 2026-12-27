@@ -1,10 +1,13 @@
 import { useId } from 'react';
 import { compactPhone, indiaDialCode, indianPhoneHint, patientPhonePattern } from '../../../shared/patientPhone.ts';
 
-export function PatientPhoneField({ label, value, onChange }: {
+export function PatientPhoneField({ label, value, onChange, required = true, hint = indianPhoneHint, className = 'field' }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  required?: boolean;
+  hint?: string;
+  className?: string;
 }) {
   const id = useId();
 
@@ -12,10 +15,10 @@ export function PatientPhoneField({ label, value, onChange }: {
     <label htmlFor={id}>{label}</label>
     <input
       id={id}
-      className="field"
+      className={className}
       type="tel"
-      autoComplete="tel"
-      required
+      autoComplete={required ? 'tel' : 'off'}
+      required={required}
       pattern={patientPhonePattern.source}
       aria-describedby={id + '-hint'}
       value={value}
@@ -36,6 +39,6 @@ export function PatientPhoneField({ label, value, onChange }: {
         }
       }}
     />
-    <span id={id + '-hint'} className="text-sm text-soft">{indianPhoneHint}</span>
+    <span id={id + '-hint'} className="text-sm text-soft">{hint}</span>
   </div>;
 }

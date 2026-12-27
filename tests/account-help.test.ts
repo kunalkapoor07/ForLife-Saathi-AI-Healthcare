@@ -156,3 +156,23 @@ it('recovery asks for the same strong password as sign-up', async () => {
   expect(weak.status).toBe(400);
   expect((await recover(name, made.recoveryCode)).status).toBe(200);
 });
+
+it('sign-up keeps the name and number, and a clinic may leave its own phone for later', async () => {
+  const contact = { name: 'Fictional person', phone: '0000000008', email: '', contactPermission: true };
+  const details = { phone: '', email: '', address: '', hours: '', registrationNumber: '' };
+  const admin = await call(null, 'POST', auth + '/register-clinic', { identity: { username: unique('named'), password, ...contact }, clinic: { ...details, name: 'Fictional clinic' } }, headers());
+  expect(admin.status).toBe(201);
+  expect((await call(admin.body.token, 'GET', auth + '/me')).body).toMatchObject({ name: 'Fictional person', phone: '+910000000008', phoneVerified: false });
+  expect((await call(admin.body.token, 'GET', ws + '/clinics')).body.clinics[0]).toMatchObject({ name: 'Fictional clinic', phone: '' });
+
+  const name = unique('patient');
+  const sign = (profile: object) => call(null, 'POST', auth + '/register-patient', { username: name, password, profile }, headers());
+  expect((await sign({ ...contact, phone: '12345' })).status).toBe(400);
+  expect((await sign({ ...contact, contactPermission: false })).status).toBe(400);
+  const patient = (await sign(contact)).body.token;
+  expect((await call(patient, 'GET', auth + '/patient/clinics', undefined, headers())).body.phone).toBe('+910000000008');
+  const joined = await newClinic();
+  const { code } = (await call(joined.staff, 'POST', access + '/invite-code', {})).body;
+  expect((await call(patient, 'POST', auth + '/patient/clinics/connect', { invite: code, phone: contact.phone }, headers())).status).toBe(202);
+  expect((await call(joined.doctor, 'GET', access + '/requests')).body.requests[0]).toMatchObject({ username: name, name: 'Fictional person' });
+});

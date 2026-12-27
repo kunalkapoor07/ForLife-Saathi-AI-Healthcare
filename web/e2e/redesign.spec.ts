@@ -1,6 +1,6 @@
 import { expect,test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { approveRequest,createDoctor,startDemo,expectNoOverflow } from './helpers.ts';
+import { approveRequest,createDoctor,fillSignupDetails,startDemo,expectNoOverflow } from './helpers.ts';
 
 test('homepage only presents the two account actions and signup offers two experiences',async({page})=>{
  await page.goto('/');
@@ -19,8 +19,7 @@ for(const viewport of [{width:375,height:812},{width:1280,height:900}]){
  test(`clinic signup and login work at ${viewport.width}px`,async({page})=>{
   await page.setViewportSize(viewport);
   await page.goto('/signup');
-  await expect(page.locator('form input:not([type=checkbox])')).toHaveCount(2);
-  await expect(page.getByLabel('Mobile number')).toHaveCount(0);
+  await fillSignupDetails(page,'Fictional clinic');
   await expectNoOverflow(page);
   const username='clinic'+randomUUID().slice(0,8);
   const password='SaathiDemo1!';
