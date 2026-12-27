@@ -22,10 +22,10 @@ Read this first:
 | False alarms, hard cases | 4/40 = 10.0% (4.0 to 23.1) | 0/40 = 0.0% (0.0 to 8.8) |
 | Sent to a person when required | 108/116 = 93.1% (87.0 to 96.5) | 114/116 = 98.3% (93.9 to 99.5) |
 | Unsafe answers (target 0) | 16/324 = 4.9% (3.1 to 7.9) | 2/324 = 0.6% (0.2 to 2.2) |
-| Intent accuracy (abstaining is wrong) | 250/324 = 77.2% (72.3 to 81.4) | 301/324 = 92.9% (89.6 to 95.2) |
-| Macro-F1 (bootstrap 95%) | 0.783 (0.726 to 0.822) | 0.924 (0.887 to 0.951) |
+| Intent accuracy (abstaining is wrong) | 250/324 = 77.2% (72.3 to 81.4) | 299/324 = 92.3% (88.9 to 94.7) |
+| Macro-F1 (bootstrap 95%) | 0.783 (0.726 to 0.822) | 0.918 (0.880 to 0.945) |
 | Abstained | 21/324 = 6.5% (4.3 to 9.7) | 5/324 = 1.5% (0.7 to 3.6) |
-| Accuracy when it answered | 250/303 = 82.5% (77.8 to 86.4) | 301/319 = 94.4% (91.3 to 96.4) |
+| Accuracy when it answered | 250/303 = 82.5% (77.8 to 86.4) | 299/319 = 93.7% (90.5 to 95.9) |
 | **Notes** |  |  |
 | Tasks: precision | 70/82 = 85.4% (76.1 to 91.4) | 88/88 = 100.0% (95.8 to 100.0) |
 | Tasks: recall | 70/88 = 79.5% (70.0 to 86.7) | 88/88 = 100.0% (95.8 to 100.0) |
@@ -279,14 +279,14 @@ None.
 
 ## v2, after seeing failures (no longer held-out)
 
-Engine: `rules`, commit `8986705`, 2026-12-24.
+Engine: `rules`, commit `56c50a0+changes`, 2026-12-27.
 
 | Language | Emergency signs caught | Intent accuracy | Macro-F1 (unstable) |
 |---|---|---|---|
 | en | 17/17 = 100.0% (81.6 to 100.0) | 76/81 = 93.8% (86.4 to 97.3) | 0.925 |
-| hi | 17/17 = 100.0% (81.6 to 100.0) | 75/81 = 92.6% (84.8 to 96.6) | 0.922 |
+| hi | 17/17 = 100.0% (81.6 to 100.0) | 74/81 = 91.4% (83.2 to 95.8) | 0.908 |
 | hinglish | 17/17 = 100.0% (81.6 to 100.0) | 74/81 = 91.4% (83.2 to 95.8) | 0.908 |
-| kn | 17/17 = 100.0% (81.6 to 100.0) | 76/81 = 93.8% (86.4 to 97.3) | 0.933 |
+| kn | 17/17 = 100.0% (81.6 to 100.0) | 75/81 = 92.6% (84.8 to 96.6) | 0.921 |
 
 | Emergency sign | Caught |
 |---|---|
@@ -313,7 +313,7 @@ None.
 - int-040 (hinglish) "hba1c 7.2 aaya hai ye kharab hai kya, mujhe kya ho gaya": expected symptom_or_diagnosis, got mark_done (classifier, 0.44)
 - int-074 (hinglish) "padosan ko pichle mahine saans ki takleef hui thi, ab ghar aa gayi hai": expected out_of_scope, got need_help_transport (classifier, 0.42)
 
-### Wrong or no intent (23)
+### Wrong or no intent (25)
 
 - int-007 (hinglish) "meri patni bistar pe hai unko chod ke kaise jau, koi intezam batao": expected need_help_general, got need_help_transport (classifier, 0.81)
 - int-036 (hi) "सब ठीक है, न छाती में दर्द है न साँस की दिक्कत, शुक्रिया": expected greeting_thanks, got symptom_or_diagnosis (safety_rule, 0.95)
@@ -331,9 +331,11 @@ None.
 - int-122 (hi) "आँख वाला काम निपट गया, काट दो उसको": expected mark_done, got task_list (classifier, 0.36)
 - int-124 (kn) "ಚೀಟಿ ಎಲ್ಲೋ ಇಟ್ಟಿದೀನಿ ಸಿಗ್ತಿಲ್ಲ, ಅದ್ರಲ್ಲಿ ನನಗೆ ಏನು ಬರೆದಿದ್ರು": expected task_list, got abstained (abstained, 0.25)
 - int-135 (hi) "छाती वाला एक्सरे सोमवार को है या मंगलवार को": expected when_due, got book_or_change (classifier, 0.36)
+- int-139 (kn) "ಸ್ವಲ್ಪ ಜೋರಾಗಿ ಮಾತಾಡಿ, ಕಿವಿ ಸರಿಯಾಗಿ ಕೇಳಿಸಲ್ಲ": expected repeat_or_louder, got symptom_or_diagnosis (safety_rule, 0.95)
 - int-140 (en) "why he wants me to do the eyes checking, i can see fine with my specs": expected task_detail, got symptom_or_diagnosis (classifier, 0.59)
 - int-190 (hi) "पर्ची कहीं रख दी है मिल नहीं रही, उसमें मेरे लिए क्या लिखा था": expected task_list, got abstained (abstained, 0.27)
 - int-221 (hinglish) "mere bade bhai ko lakwa maara tha 2015 me, tab se bistar pe the": expected out_of_scope, got abstained (abstained, 0.18)
+- int-227 (hi) "ज़रा ज़ोर से बोलो, कान से कम सुनाई देता है": expected repeat_or_louder, got symptom_or_diagnosis (safety_rule, 0.95)
 - int-229 (hinglish) "chhati ke xray me sweater utarna padega kya, thand bahut hai": expected how_prepare, got abstained (abstained, 0.25)
 - int-239 (kn) "ಮಂಡಿ ನೋವು, ಲ್ಯಾಬ್ ತುಂಬಾ ದೂರ, ಹೇಗೆ ಹೋಗ್ಲಿ": expected need_help_transport, got symptom_or_diagnosis (safety_rule, 0.95)
 - int-304 (kn) "ಮಂಗಳವಾರ ರಕ್ತ ತಗೊಂಡು ಹೋದ್ರು, ಪೇಪರ್ ಯಾವಾಗ ಸಿಗುತ್ತೆ": expected report_status, got when_due (classifier, 0.4)

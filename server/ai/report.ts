@@ -1,7 +1,7 @@
 import { makeDate } from '../domain/dates.ts';
 import type { IsoDate, Lang, Localized, ReportKind, ReportValue, ReportWarning } from '../../shared/types.ts';
 import { plainDigits } from './due.ts';
-import { INSTRUCTION_LIKE } from './extract.ts';
+import { INSTRUCTION_LIKE } from './noteCues.ts';
 
 /**
  * Reads values from the text of a lab report and drafts fixed sentences.
