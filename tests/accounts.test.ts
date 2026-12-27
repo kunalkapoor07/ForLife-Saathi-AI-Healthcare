@@ -108,14 +108,14 @@ it('supports persistent admin, role-bound staff and patient signup, recovery, co
  expect((await call(null,'POST',auth+'/login',{username:doctorName,password:master},headers())).status).toBe(401);
  const audit=await call(admin,'GET',auth+'/admin/audit');
  expect(audit.body.events.some((e:any)=>e.action==='staff.revoked')).toBe(true);
- const reset=await call(null,'POST',auth+'/recover',{username,recoveryCode:recovery,password:'New long recovery password 123'},headers());
+ const reset=await call(null,'POST',auth+'/recover',{username,recoveryCode:recovery,password:'New long recovery password 123!'},headers());
  expect(reset.status).toBe(200);
  expect(reset.body.recoveryCode).not.toBe(recovery);
  expect((await call(admin,'GET',ws+'/clinics')).status).toBe(401);
  expect((await call(coordinator,'GET','/api/me')).status).toBe(401);
  expect((await call(null,'POST',auth+'/recover',{username,recoveryCode:recovery,password:master},headers())).status).toBe(401);
  expect((await call(null,'POST',auth+'/login',{username,password:master},headers())).status).toBe(401);
- const again=await call(null,'POST',auth+'/login',{username,password:'New long recovery password 123'},headers());
+ const again=await call(null,'POST',auth+'/login',{username,password:'New long recovery password 123!'},headers());
  expect(again.status).toBe(200);
  const clinicSession=await call(again.body.token,'POST',auth+'/admin/clinic/'+id+'/open',{});
  expect((await call(clinicSession.body.sessions.coordinator,'GET','/api/clinic/patients')).body.patients).toHaveLength(1);

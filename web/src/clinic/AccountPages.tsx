@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { staffSignedIn } from '../lib/session.ts';
 import { LANG_NAME, UI_LANGS } from '../../../shared/i18n.ts';
-import { clinicPasswordRules, usernamePattern } from '../../../shared/signup.ts';
+import { usernamePattern } from '../../../shared/signup.ts';
 import { inviteInputPattern, normalizePatientInvite } from '../../../shared/patientInvite.ts';
 import { call } from '../lib/http.ts';
 import { Link,usePath,go } from '../lib/router.tsx';
-import { finishLogin, patientInviteFromUrl, patientInvitePath, patientLoginToken, type LoginResult } from '../lib/account.ts';
+import { finishLogin, nextClinicPage, patientInviteFromUrl, patientInvitePath, patientLoginToken, type LoginResult } from '../lib/account.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { accountLang, rememberAccountLang } from '../patient/PatientAccount.tsx';
-import { copyText,ErrorNote,PrototypeLabel,Wordmark } from '../ui/common.tsx';
+import { ErrorNote,PrototypeLabel,Wordmark } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ACCOUNT_WORDS } from './accountWords.ts';
+import { PasswordField, passwordMeetsRules } from './PasswordField.tsx';
+import { RecoveryCode } from './RecoveryCode.tsx';
+
+/** A username typed on one account page is still there on the next one, for example after "that username is taken". */
+let typedUsername='';
 
 export type ClinicInput={name:string;phone:string;email:string;address:string;hours:string;registrationNumber:string};
 export const emptyClinic:ClinicInput={name:'',phone:'',email:'',address:'',hours:'',registrationNumber:''};
@@ -31,16 +36,16 @@ export function AccountPages(){
  const query=new URLSearchParams(location.search);
  const initial=query.get('role');
  const [kind,setKind]=useState<'clinic'|'patient'>(initial==='patient'?'patient':'clinic');
+ const sessionEnded=path==='/login'&&query.get('ended')==='1';
  // Both sign in with the same form. The choice only leaves out what does not concern the person.
- const [who,setWho]=useState<'patient'|'staff'|null>(initial==='patient'?'patient':null);
+ const [who,setWho]=useState<'patient'|'staff'|null>(initial==='patient'?'patient':sessionEnded?'staff':null);
  const staffSignIn=!signup&&!recover&&who==='staff';
  const [staffInvite,setStaffInvite]=useState(query.get('invite')==='1');
  const joiningStaff=signup&&kind==='clinic'&&staffInvite;
- const usingSignupRules=signup&&!joiningStaff;
  const linkInvite=initial==='patient'?patientInviteFromUrl():null;
  const [patientCode,setPatientCode]=useState(linkInvite??'');
  const [invited,setInvited]=useState(!!linkInvite);
- const [remember,setRemember]=useState(false),[copyStatus,setCopyStatus]=useState('');
+ const [remember,setRemember]=useState(false);
  const patientInvite=normalizePatientInvite(patientCode);
  const inviteSuffix=patientInvite?'?role=patient#invite='+patientInvite:'';
  useEffect(()=>{
@@ -51,63 +56,80 @@ export function AccountPages(){
    if(new URLSearchParams(location.search).get('app')!=='1') return;
    if(patientLoginToken()) go('/p',true); else if(staffSignedIn()) go('/clinic',true);
  },[]);
- const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
+ const [username,setUsernameState]=useState(typedUsername),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
  const [name,setName]=useState(''),[phone,setPhone]=useState('');
  const [invite,setInvite]=useState(''),[permission,setPermission]=useState(false);
  const [recovery,setRecovery]=useState(''),[result,setResult]=useState<LoginResult|null>(null),[newCode,setNewCode]=useState('');
  const [show,setShow]=useState(false),[localError,setLocalError]=useState('');
  const [submitted,setSubmitted]=useState(false);
+ const setUsername=(value:string)=>{typedUsername=value;setUsernameState(value);};
+ const usernameBox=useRef<HTMLInputElement>(null);
+ // Read once: signing in below must not flash this note before the page changes.
+ const [here]=useState<'clinic'|'patient'|null>(()=>recover||linkInvite?null:staffSignedIn()?'clinic':patientLoginToken()?'patient':null);
  const action=useAction();
  const validUsername=usernamePattern.test(username.trim().toLowerCase());
- const validPassword=clinicPasswordRules.every(rule=>rule.met(password));
- const usernameError=usingSignupRules&&(submitted&&!validUsername?w.usernameHint:action.error?.status===409?w.errors[409]??action.error.message:'');
- const passwordError=usingSignupRules&&submitted&&!validPassword;
+ const validPassword=passwordMeetsRules(password);
+ const usernameTaken=signup&&!joiningStaff&&action.error?.status===409;
+ const usernameError=signup&&(submitted&&!validUsername?w.usernameHint:usernameTaken?w.errors[409]??action.error!.message:'');
+ const passwordError=(signup||recover)&&submitted&&!validPassword;
  const submit=()=>void action.run(async()=>{
    setLocalError('');
+   if(signup||recover){
+     setSubmitted(true);
+     if(signup&&!validUsername){usernameBox.current?.focus();return;}
+     if(!validPassword) return;
+   }
    if(recover&&password!==confirm){setLocalError(w.mismatch);return;}
    if(recover){const r=await call<{recoveryCode:string}>('POST','/api/accounts/recover',undefined,{username,recoveryCode:recovery,password});setNewCode(r.recoveryCode);return;}
    if(signup){
-     setSubmitted(true);
-     if(usingSignupRules&&(!validUsername||!validPassword)) return;
      const r=joiningStaff
        ? await call<LoginResult>('POST','/api/accounts/register-invite',undefined,{identity:{username,password,name,phone,email:'',contactPermission:permission},invite:invite.trim(),audience:'clinic'})
        : await call<LoginResult>('POST','/api/accounts/'+(kind==='patient'?'register-patient':'register-clinic'),undefined,{username,password,...(kind==='patient'?{remember}:{})});
      setResult(r);setNewCode(r.recoveryCode!);
-   }else await finishLogin(await call<LoginResult>('POST','/api/accounts/login',undefined,{username,password,remember,...(patientInvite?{audience:'patient'}:{})}),patientInvite,remember);
+   }else await finishLogin(await call<LoginResult>('POST','/api/accounts/login',undefined,{username,password,remember,...(patientInvite?{audience:'patient'}:{})}),patientInvite,remember,nextClinicPage());
+   // The next person at a shared computer should not see who signed in last.
+   typedUsername='';
  });
+ // A new password was just set, so sign in with it instead of asking for it again. If that fails, the sign-in page takes over.
+ const afterRecovery=async()=>{
+   try{
+     await finishLogin(await call<LoginResult>('POST','/api/accounts/login',undefined,{username,password,...(patientInvite?{audience:'patient'}:{})}),patientInvite);
+     typedUsername='';
+   }catch{go('/login'+inviteSuffix);}
+ };
 
  // The server answers in English. The other languages get their own line for the answers people meet here.
- const failure=action.error&&!(usingSignupRules&&action.error.status===409)?action.error:null;
+ const failure=action.error&&!usernameTaken?action.error:null;
  const rememberChoice=(!signup||kind==='patient')&&!recover&&!staffSignIn&&<label className="flex items-start gap-2"><input className="mt-1.5" type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{w.remember}<span className="block text-sm text-soft">{w.rememberHelp}</span></span></label>;
  return <div className="min-h-dvh bg-paper" lang={lang}><div className="no-print"><PrototypeLabel lang={lang}/></div><main className="mx-auto max-w-[560px] px-5 py-6 md:py-10"><div className="no-print flex flex-wrap items-center justify-between gap-3"><Wordmark/><Link to="/" className="inline-flex min-h-11 items-center">{w.home}</Link></div>
  <div role="group" aria-label={w.language} className="no-print mt-3 flex flex-wrap gap-2">{UI_LANGS.map(l=><button key={l} type="button" lang={l} aria-pressed={l===lang} className={`btn min-h-11 ${l===lang?'border-pen bg-wash':''}`} onClick={()=>{rememberAccountLang(l);setLang(l);}}>{LANG_NAME[l]}</button>)}</div>
  <section className="mt-4 rounded-[24px] border border-line bg-white p-5 sm:p-9">
  <h1 className="mt-0 text-3xl">{signup?(linkInvite?w.createPatientTitle:w.createTitle):recover?w.recoverTitle:linkInvite?w.requestTitle:w.welcome}</h1>
  {newCode?<><h2>{w.saveTitle}</h2><p>{w.saveIntro}</p><p className="hidden print:block">{w.username}: <strong>{username.trim().toLowerCase()}</strong></p>
- <label>{w.recoveryCode}<input readOnly className="field font-mono text-[0.85rem]" value={newCode} onFocus={e=>e.target.select()}/></label>
- <div className="no-print mt-3 flex flex-wrap items-center gap-2"><button type="button" className="btn min-h-11" onClick={async()=>setCopyStatus(await copyText(newCode)?w.copied:w.copyFailed)}>{w.copy}</button><button type="button" className="btn min-h-11" onClick={()=>window.print()}><Icon name="print"/>{w.print}</button><span role="status">{copyStatus}</span></div>
+ <RecoveryCode lang={lang} code={newCode} print/>
  {failure&&<ErrorNote error={failure}/>}
- <button className="no-print btn btn-pen mt-5 min-h-12" disabled={action.busy} onClick={()=>result?void action.run(()=>finishLogin(result,patientInvite,remember&&result.role==='patient')):go('/login'+inviteSuffix)}>{w.saved}</button></>:
+ <button className="no-print btn btn-pen mt-5 min-h-12" disabled={action.busy} onClick={()=>void action.run(()=>result?finishLogin(result,patientInvite,remember&&result.role==='patient').then(()=>{typedUsername='';}):afterRecovery())}>{w.saved}</button></>:
  <form onSubmit={e=>{e.preventDefault();submit();}}>
+ {sessionEnded&&<p role="status" className="mt-0 rounded-lg bg-wash px-4 py-3">{w.ended}</p>}
+ {here&&!sessionEnded&&<div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-wash px-4 py-3"><span>{w.signedIn}</span><Link className="btn min-h-11" to={here==='clinic'?'/clinic':'/p'}>{here==='clinic'?w.openClinic:w.openPatient}</Link></div>}
  {patientInvite&&signup&&kind==='patient'&&<p>{w.haveAccount} <Link to={'/login'+inviteSuffix}>{w.requestTitle}</Link>.</p>}
- {signup&&!linkInvite&&<div role="group" aria-label={w.accountType} className="grid grid-cols-2 gap-2 mb-4">{(['clinic','patient'] as const).map(k=><button key={k} type="button" className={`btn min-h-12 ${kind===k?'btn-pen':'btn-plain border border-line'}`} aria-pressed={kind===k} onClick={()=>{setKind(k);setStaffInvite(false);if(k==='clinic'){setPatientCode('');setInvited(false);}}}><Icon name={k==='clinic'?'clinic':'people'}/>{w[k]}</button>)}</div>}
+ {signup&&!linkInvite&&<div role="group" aria-label={w.accountType} className="grid grid-cols-2 gap-2 mb-2">{(['clinic','patient'] as const).map(k=><button key={k} type="button" className={`btn min-h-12 ${kind===k?'btn-pen':'btn-plain border border-line'}`} aria-pressed={kind===k} onClick={()=>{setKind(k);setStaffInvite(false);if(k==='clinic'){setPatientCode('');setInvited(false);}}}><Icon name={k==='clinic'?'clinic':'people'}/>{w[k]}</button>)}</div>}
+ {signup&&!joiningStaff&&<p className="mt-0 mb-2 text-soft">{kind==='clinic'?w.clinicStart:w.patientStart}</p>}
+ {signup&&kind==='clinic'&&(joiningStaff?<button type="button" className="btn btn-plain min-h-11 px-0" onClick={()=>setStaffInvite(false)}>{w.newClinic}</button>
+   :<p className="mt-0 mb-2 flex flex-wrap items-center gap-x-2">{w.staffCode} <button type="button" className="btn btn-plain min-h-11 px-0" onClick={()=>setStaffInvite(true)}>{w.join}</button></p>)}
  {joiningStaff&&<>
  <label className="block mb-3">{w.invite}<input className="field" required autoComplete="off" value={invite} onChange={e=>setInvite(e.target.value)}/><span className="text-sm text-soft">{w.inviteHelp}</span></label>
  <div className="grid gap-3 sm:grid-cols-2"><label>{w.fullName}<input className="field" required autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>{w.mobile}<input className="field" required type="tel" autoComplete="tel" placeholder="+91 …" value={phone} onChange={e=>setPhone(e.target.value)}/></label></div>
  </>}
  {!signup&&!recover&&<>
  {!linkInvite&&<div role="group" aria-label={w.whoAreYou} className="grid gap-3 sm:grid-cols-2">{(['patient','staff'] as const).map(k=><button key={k} type="button" className={`btn min-h-16 justify-start px-4 text-left text-[1.1rem] ${who===k?'btn-pen':''}`} aria-pressed={who===k} onClick={()=>{setWho(k);if(k==='staff'){setRemember(false);setInvited(false);setPatientCode('');}}}><Icon name={k==='staff'?'clinic':'people'}/>{k==='staff'?w.iAmStaff:w.iAmPatient}</button>)}</div>}
- <p className="text-soft">{who==='patient'?w.introPatient:who==='staff'?w.introStaff:w.intro}</p></>}
- <div className="grid gap-3 mt-3"><div><label>{w.username}<input className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!usernameError||undefined} aria-describedby={usingSignupRules?'signup-username-hint':undefined} value={username} onChange={e=>{setUsername(e.target.value);action.clear();}}/></label>
- {usingSignupRules&&<p id="signup-username-hint" className={usernameError?'text-sm font-semibold':'text-sm text-soft'} role={usernameError?'alert':undefined}>{usernameError||w.usernameHint}</p>}</div>
- {recover&&<label>{w.code}<input className="field" required autoComplete="off" type={show?'text':'password'} aria-describedby="recovery-code-help" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/><span id="recovery-code-help" className="text-sm text-soft">{w.codeHelp}</span></label>}
- <label>{recover?w.newPassword:w.password}<input className="field min-h-12" required type={show?'text':'password'} autoComplete={signup||recover?'new-password':'current-password'} minLength={joiningStaff||recover?12:undefined} maxLength={128} aria-invalid={passwordError||undefined} aria-describedby={usingSignupRules?'signup-password-rules':undefined} value={password} onChange={e=>setPassword(e.target.value)}/></label>
- {usingSignupRules&&<ul id="signup-password-rules" className="m-0 grid gap-1 list-none p-0 text-sm text-soft">{clinicPasswordRules.map((rule,i)=><li key={rule.label}>
-   <span aria-hidden="true">{rule.met(password)?'✓':'○'} </span><span className="sr-only">{rule.met(password)?w.met:w.required}: </span>{w.rules[i]}
- </li>)}</ul>}
- {passwordError&&<p role="alert" className="m-0 text-sm">{w.rulesError}</p>}
- <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> {w.show}</label>
- {recover&&<label>{w.confirm}<input className="field" type={show?'text':'password'} required minLength={12} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)}/></label>}
+ {!sessionEnded&&<p className="text-soft">{who==='patient'?w.introPatient:who==='staff'?w.introStaff:w.intro}</p>}</>}
+ <div className="grid gap-3 mt-3"><div><label>{w.username}<input ref={usernameBox} className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!usernameError||undefined} aria-describedby={signup?'signup-username-hint':undefined} value={username} onChange={e=>{setUsername(e.target.value);action.clear();}}/></label>
+ {signup&&<p id="signup-username-hint" className={usernameError?'text-sm font-semibold':'text-sm text-soft'} role={usernameError?'alert':undefined}>{usernameError||w.usernameHint}</p>}
+ {usernameTaken&&<Link to={'/login'+inviteSuffix} className="inline-flex min-h-11 items-center">{w.signInInstead}</Link>}</div>
+ {recover&&<label>{w.code}<input className="field min-h-12" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="recovery-code-help" value={recovery} onChange={e=>setRecovery(e.target.value.trim())}/><span id="recovery-code-help" className="text-sm text-soft">{w.codeHelp}</span></label>}
+ <PasswordField lang={lang} label={recover?w.newPassword:w.password} value={password} onChange={setPassword} show={show} onShow={setShow} rules={signup||recover} error={passwordError?w.rulesError:undefined} autoComplete={signup||recover?'new-password':'current-password'}/>
+ {recover&&<PasswordField lang={lang} label={w.confirm} value={confirm} onChange={setConfirm} show={show} autoComplete="new-password"/>}
  {rememberChoice}
  </div>
  {!recover&&!staffSignIn&&(!signup||kind==='patient')&&(invited?<label className="block mt-3">{linkInvite?w.invite:w.inviteOptional}
@@ -118,6 +140,6 @@ export function AccountPages(){
  {failure&&(lang==='en'?<ErrorNote error={failure}/>:<div role="alert" className="my-3 rounded-lg border-2 border-marigold-ink bg-marigold-wash px-4 py-3"><p className="m-0 font-semibold">{failure.offline?w.offline:w.errorTitle}</p>{!failure.offline&&<p className="m-0">{w.errors[failure.status]??failure.message}</p>}</div>)}
  <button className="btn btn-pen min-h-14 mt-4 w-full" disabled={action.busy}>{action.busy?w.wait:signup?w.create:recover?w.reset:w.signIn}</button>
  </form>}
- {!newCode&&<nav className="mt-5 flex flex-wrap gap-x-4 border-t border-line pt-3 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">{path!=='/login'&&!patientInvite&&<Link to="/login">{w.signIn}</Link>}{!signup&&<Link to={'/signup'+(inviteSuffix||(who==='patient'?'?role=patient':''))}>{w.create}</Link>}{!recover&&!signup&&<Link to={'/recover'+inviteSuffix}>{w.forgot}</Link>}{signup&&kind==='clinic'&&!joiningStaff&&<button type="button" className="btn btn-plain px-0" onClick={()=>setStaffInvite(true)}>{w.join}</button>}<Link to="/demo">{w.demo}</Link></nav>}
+ {!newCode&&<nav className="mt-5 flex flex-wrap gap-x-4 border-t border-line pt-3 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">{path!=='/login'&&!patientInvite&&<Link to="/login">{w.signIn}</Link>}{!signup&&<Link to={'/signup'+(inviteSuffix||(who==='patient'?'?role=patient':''))}>{w.create}</Link>}{!recover&&!signup&&<Link to={'/recover'+inviteSuffix}>{w.forgot}</Link>}<Link to="/demo">{w.demo}</Link></nav>}
  </section></main></div>;
 }
