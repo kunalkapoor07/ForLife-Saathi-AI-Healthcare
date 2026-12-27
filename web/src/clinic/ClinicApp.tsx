@@ -139,7 +139,7 @@ function Shell() {
     return <><h1 className="text-2xl">This page does not exist</h1><Link to="/clinic">Go to today’s list</Link></>;
   };
 
-  const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, refreshMe: me.reload, openAlert } : null;
+  const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, refreshMe: me.reload, openAlert, receivers: alerts.data?.receivers ?? null, reloadAlerts } : null;
 
   const englishPatient = demo.demoPatients.find((p) => p.language === 'en') ?? demo.demoPatients[0];
   const patientDemo = !demo.authenticated && englishPatient && <Link className="btn btn-plain" to={`/p?showcase=1#t=${englishPatient.patientToken}`}><Icon name="people"/> Patient demo</Link>;
@@ -173,7 +173,7 @@ function Shell() {
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
             {!ctx&&!me.error&&<p role="status">Opening the clinic…</p>}
-            <AlertBar alerts={alerts.data?.alerts ?? []}/>
+            <AlertBar alerts={alerts.data?.alerts ?? []} offers={alerts.data?.offers ?? []}/>
             {ctx&&<ClinicProvider value={ctx}>{page()}</ClinicProvider>}
           </main>
         </div>

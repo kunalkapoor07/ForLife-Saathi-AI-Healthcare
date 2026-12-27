@@ -10,7 +10,7 @@ import { PhoneVerification } from '../clinic/PhoneVerification.tsx';
 import { PATIENT_KEY, patientLoginToken } from '../lib/account.ts';
 import { PatientAccount, rememberAccountLang, signOutPatient, type AccountLang } from './PatientAccount.tsx';
 import { ownerWords } from './ownerWords.ts';
-import { ContactPreferences } from './ContactPreferences.tsx';
+import { CallbackButton, ContactPreferences } from './ContactPreferences.tsx';
 import { Ask, clearChat } from './Ask.tsx';
 import { CareTimeline, PortalGuide } from './CareTimeline.tsx';
 import { Family } from './Family.tsx';
@@ -39,7 +39,12 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
 }) {
   const p = usePatient(token, !!login);
   const { load, t, lang } = p;
-  const [view, setView] = useView<View>('home');
+  const [wanted, setView] = useView<View>('home');
+  // The patient can take a family member's rights back while a page is open. That page then gives way to the plan.
+  const viewer = load.data;
+  const patientOnly = wanted === 'family' || wanted === 'reports';
+  const schedule = wanted === 'appointments' || wanted === 'reminders';
+  const view: View = viewer?.role === 'caregiver' && (patientOnly || (schedule && viewer.viewer?.scheduleAccess !== true)) ? 'home' : wanted;
   const [pickLang, setPickLang] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [record, setRecord] = useState<string>();
@@ -166,7 +171,7 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
         {view === 'reminders' && canSeeSchedule && <PatientReminders ctx={ctx}/>}
         {view === 'timeline' && <CareTimeline ctx={ctx} open={open} canSeeSchedule={canSeeSchedule}/>}
         {view === 'settings' && <><h1>{patientWords(lang).settings}</h1><div className="grid gap-3">{home.role==='patient'&&<button className="btn btn-xl justify-start" onClick={()=>open('family')}><Icon name="people"/>{t('familyTitle')}</button>}<a className="btn btn-xl justify-start" href={account?"/p/print":`/p/print#t=${token}`}><Icon name="print"/>{t('print')}</a></div><ContactPreferences ctx={ctx}/><details className="my-4 rounded-xl border border-line p-4"><summary>{patientWords(lang).more}</summary><PatientTools ctx={ctx}/>{account&&<><AccountProfile token={login??token} lang={lang} clinicToken={token}/><PhoneVerification token={login??token}/></>}</details>{account&&<button className="btn btn-xl w-full mt-3" onClick={()=>void signOutPatient(login??token)}>{patientWords(lang).signout}</button>}</>}
-        {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} onOpenRecord={open} />:<div className="sheet mt-4 p-4"><p>{patientWords(lang).askDisabled}</p><ClinicContact ctx={ctx} className="btn btn-xl" /></div>)}
+        {view === 'ask' && (home.qaEnabled?<Ask ctx={ctx} {...(next ? { focusTask: next } : {})} onSent={(n) => toHome(n)} onOpenRecord={open} />:<AskOff ctx={ctx} />)}
         {view === 'family' && home.role === 'patient' && <Family ctx={ctx} />}
         {view === 'reports' && home.role === 'patient' && <Reports reports={home.reports} ctx={ctx} />}
       </main>
@@ -210,9 +215,9 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
 
 
 const WORDS = {
- en:{hello:'Hello',care:'My care plan',settings:'Settings',next:'Next appointment',none:'No upcoming appointments',pending:'Care tasks to do',more:'More tools and phone verification',signout:'Sign out',askDisabled:'Saathi is not enabled by your clinic yet. Please call the clinic.',help:'For changes, call your clinic.',loading:'Loading appointments…',purposes:{consultation:'Consultation',follow_up:'Follow-up',report_review:'Report review',other:'Clinic visit'},statuses:{booked:'Booked',completed:'Completed',cancelled:'Cancelled'}},
- hi:{hello:'नमस्ते',care:'मेरी देखभाल योजना',settings:'सेटिंग्स',next:'अगली अपॉइंटमेंट',none:'कोई आगामी अपॉइंटमेंट नहीं है',pending:'देखभाल के बाकी काम',more:'अन्य सुविधाएँ और फ़ोन सत्यापन',signout:'साइन आउट',askDisabled:'आपके क्लिनिक में साथी अभी उपलब्ध नहीं है। कृपया क्लिनिक को फ़ोन करें।',help:'बदलाव के लिए क्लिनिक को फ़ोन करें।',loading:'अपॉइंटमेंट लोड हो रही हैं…',purposes:{consultation:'परामर्श',follow_up:'फॉलो-अप',report_review:'रिपोर्ट की समीक्षा',other:'क्लिनिक में मुलाकात'},statuses:{booked:'बुक की गई',completed:'पूरी हुई',cancelled:'रद्द हुई'}},
- kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇತರ ಸಾಧನಗಳು ಮತ್ತು ಫೋನ್ ಪರಿಶೀಲನೆ',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
+ en:{hello:'Hello',care:'My care plan',settings:'Settings',next:'Next appointment',none:'No upcoming appointments',pending:'Care tasks to do',more:'More tools and phone verification',signout:'Sign out',askDisabled:'Saathi is not enabled by your clinic yet.',help:'For changes, call your clinic.',loading:'Loading appointments…',purposes:{consultation:'Consultation',follow_up:'Follow-up',report_review:'Report review',other:'Clinic visit'},statuses:{booked:'Booked',completed:'Completed',cancelled:'Cancelled'}},
+ hi:{hello:'नमस्ते',care:'मेरी देखभाल योजना',settings:'सेटिंग्स',next:'अगली अपॉइंटमेंट',none:'कोई आगामी अपॉइंटमेंट नहीं है',pending:'देखभाल के बाकी काम',more:'अन्य सुविधाएँ और फ़ोन सत्यापन',signout:'साइन आउट',askDisabled:'आपके क्लिनिक में साथी अभी उपलब्ध नहीं है।',help:'बदलाव के लिए क्लिनिक को फ़ोन करें।',loading:'अपॉइंटमेंट लोड हो रही हैं…',purposes:{consultation:'परामर्श',follow_up:'फॉलो-अप',report_review:'रिपोर्ट की समीक्षा',other:'क्लिनिक में मुलाकात'},statuses:{booked:'बुक की गई',completed:'पूरी हुई',cancelled:'रद्द हुई'}},
+ kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇತರ ಸಾಧನಗಳು ಮತ್ತು ಫೋನ್ ಪರಿಶೀಲನೆ',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
 };
 const DETAILS = {
   en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed', details: 'See details', also: 'Also here' },
@@ -227,6 +232,18 @@ function ClinicContact({ ctx, className, size }: { ctx: PatientCtx; className: s
   const icon = <Icon name="phone" {...(size ? {size} : {})} />;
   return phone ? <a className={className} href={`tel:${phone}`}>{icon}{t('callClinic')}</a> :
     <span className={`${className} patient-contact-unavailable`}>{icon}{patientWords(lang).noContact}</span>;
+}
+/** An old link or an open tab can still lead here after the clinic turned questions off. "Call clinic" is in the bar below. */
+function AskOff({ ctx }: { ctx: PatientCtx }) {
+  const { home, lang, t } = ctx;
+  const canRequest = home.role === 'patient' || home.canAct;
+  return <>
+    <h1 className="mt-5 mb-3 text-[1.5rem]">{t('askTitle')}</h1>
+    <div className="sheet grid gap-3 p-4">
+      <p role="status" className="m-0 text-[1.15rem]">{patientWords(lang).askDisabled}</p>
+      {canRequest && <CallbackButton ctx={ctx} className="btn btn-xl btn-pen w-full" />}
+    </div>
+  </>;
 }
 function patientDate(day:string,slot:string,lang:PatientCtx['lang']){
  const locale={en:'en-IN',hi:'hi-IN',kn:'kn-IN'}[lang];
@@ -251,7 +268,7 @@ function PatientOverview({ctx,open,onSent}:{onSent:(n:Notice)=>void;ctx:PatientC
    {nextTask.allowed.includes('needs_help')&&<button className="btn btn-xl btn-help" onClick={()=>setFlow('help')}><Icon name="help"/>{t('iNeedHelp')}</button>}
   </div></section>}</div>
  {flow&&nextTask&&<TaskFlow flow={flow} task={nextTask} ctx={ctx} onClose={()=>setFlow(null)} onSent={onSent}/>}
- <div className="patient-tiles">{action('care','list',w.care,true)}{action('appointments','calendar',ownerWords(home,lang).appointments)}{action('ask','mic',t('askSaathi'))}<ClinicContact ctx={ctx} className="patient-action" size={30}/></div>
+ <div className="patient-tiles">{action('care','list',w.care,true)}{action('appointments','calendar',ownerWords(home,lang).appointments)}{home.qaEnabled?action('ask','mic',t('askSaathi')):<CallbackButton ctx={ctx} className="patient-action" size={30}/>}<ClinicContact ctx={ctx} className="patient-action" size={30}/></div>
  <h2 className="mt-6 mb-2 text-[1.1rem]">{w.also}</h2>
  <div className="patient-links">{link('reminders','bell',ownerWords(home,lang).reminders)}{link('timeline','later',ownerWords(home,lang).timeline)}{link('reports','file',t('reports'))}{link('settings','settings',w.settings)}</div>
  {openTasks.length>0&&<p className="text-soft mt-2">{w.pending}: <strong>{openTasks.length}</strong></p>}</>;
@@ -275,5 +292,5 @@ function PatientAppointments({ctx,recordId}:{ctx:PatientCtx;recordId:string|unde
  {act.error&&<PatientError error={act.error} t={t}/>}
  {load.data&&<section><h2>{w.upcoming}</h2>{upcoming.length > 0 ? list(upcoming) : <p>{w.none}</p>}</section>}
  {past.length > 0 && <section><h2>{w.history}</h2>{list(past)}</section>}
- {home.clinic.phone.trim()&&<p>{w.help}</p>}<ClinicContact ctx={ctx} className="btn btn-xl w-full" /></>;
+ {home.clinic.phone.trim()&&<p>{w.help}</p>}</>;
 }

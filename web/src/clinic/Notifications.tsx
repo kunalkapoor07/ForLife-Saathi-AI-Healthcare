@@ -30,6 +30,7 @@ export function Notifications() {
               <p className="text-sm font-semibold">{group.title}</p>
               <Link to={`/clinic/patients/${alert.patientId}`} className="font-bold">{alert.patientName}</Link>
               <p>{alert.title} · {alert.reasonText}</p>
+              {group.id === 'urgent' && <p className="font-semibold">{alert.accepted ? `${alert.accepted.by.name} is handling this.` : 'Nobody is handling this yet.'}</p>}
               {alert.callback && <p>{alert.type !== 'callback' && `Call back wanted. ${alert.callback.reasonText} `}{stamp(alert.callback.at)}</p>}
             </div>
             <Link className={`btn ${group.id === 'urgent' ? 'btn-urgent' : ''}`} aria-label={`Open follow-up for ${alert.patientName}: ${alert.title}`} to={`/clinic?item=${encodeURIComponent(alert.key)}`}>Open follow-up</Link>

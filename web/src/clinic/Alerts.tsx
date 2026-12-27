@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { AlertSettings, OpenAlert } from '../../../shared/types.ts';
+import { useEffect, useRef, useState } from 'react';
+import type { AlertSettings, OpenAlert, OpenAlerts, WorklistItem } from '../../../shared/types.ts';
 import { ApiFailure } from '../lib/http.ts';
 import { stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
@@ -10,19 +10,72 @@ import { useClinic } from './ctx.tsx';
 
 const WAITS = [5, 10, 15, 20, 30, 45, 60];
 
-/** Stays on every page until someone opens the message. */
-export function AlertBar({ alerts }: { alerts: OpenAlert[] }) {
+/** Stays on every page until someone accepts the message. Looking at it is not enough. */
+export function AlertBar({ alerts, offers }: { alerts: OpenAlert[]; offers: OpenAlerts['offers'] }) {
   const first = alerts[0];
-  if (!first) return null;
+  return <>
+    {first && (
+      <section role="alert" className="clinic-banner clinic-urgent">
+        <Icon name="alert" size={23} />
+        <div>
+          <h2>{alerts.length === 1 ? 'Nobody is handling an urgent message' : `Nobody is handling ${alerts.length} urgent messages`}</h2>
+          <p>{alerts.length === 1 ? 'It arrived' : 'The first arrived'} {stamp(first.at)}.{first.openedBy && ` ${first.openedBy} looked at it.`}{first.late && ' It has waited too long.'}</p>
+        </div>
+        <Link className="btn btn-urgent" to={`/clinic?item=message:${first.messageId}`}>Open it</Link>
+      </section>
+    )}
+    {offers.map((offer) => (
+      <section key={offer.messageId} role="status" className="clinic-banner clinic-urgent">
+        <Icon name="people" size={23} />
+        <div><h2>{offer.from} asks you to take over an urgent message</h2><p>{offer.from} stays responsible until you accept.</p></div>
+        <Link className="btn btn-urgent" to={`/clinic?item=message:${offer.messageId}`}>Open it</Link>
+      </section>
+    ))}
+  </>;
+}
+
+/** On the overview while no browser of the clinic can be rung. */
+export function NoReceivers() {
+  const { receivers } = useClinic();
+  if (receivers !== 0) return null;
   return (
-    <section role="alert" className="clinic-banner clinic-urgent">
-      <Icon name="alert" size={23} />
-      <div>
-        <h2>{alerts.length === 1 ? 'Nobody has opened an urgent message' : `Nobody has opened ${alerts.length} urgent messages`}</h2>
-        <p>{alerts.length === 1 ? 'It arrived' : 'The first arrived'} {stamp(first.at)}.{first.late && ' It has waited too long.'}</p>
-      </div>
-      <Link className="btn btn-urgent" to={`/clinic?item=message:${first.messageId}`}>Open it</Link>
+    <section className="clinic-banner clinic-no-receivers" aria-labelledby="no-receivers">
+      <Icon name="bell" size={23} />
+      <div><h2 id="no-receivers">Urgent messages ring nobody</h2><p>Alerts are off in every browser.</p></div>
+      <Link className="btn" to="/clinic/settings#alerts">Set up alerts</Link>
     </section>
+  );
+}
+
+/** Who has an urgent message, and the button to accept it. `about` tells screen readers which message the button is for. */
+export function Responsible({ item, about, onChanged }: { item: WorklistItem; about: string; onChanged: () => Promise<void> }) {
+  const { api, me, say, reloadAlerts } = useClinic();
+  const act = useAction();
+  const state = useRef<HTMLParagraphElement>(null);
+  const { accepted } = item;
+  const mine = accepted?.by.id === me.user?.id;
+  const offered = accepted?.offeredTo?.id === me.user?.id;
+  const accept = () => void act.run(async () => {
+    try {
+      await api.acceptAlert(item.messageId!);
+      say('You are handling this message.');
+    } finally {
+      // Also after a refusal: the list then shows who was faster.
+      await Promise.all([onChanged(), reloadAlerts()]);
+    }
+    // The button is gone, so the keyboard goes to what replaced it.
+    state.current?.focus();
+  });
+  return (
+    <div className="clinic-responsible">
+      <p ref={state} tabIndex={-1} className="m-0 flex items-start gap-2 font-semibold"><Icon name={accepted ? 'check' : 'alert'} size={20} /><span>
+        {!accepted ? <>Nobody is handling this yet.{item.owner && ` ${item.owner.name} is named, but has not accepted.`}</>
+          : <>{mine ? 'You are handling this' : `${accepted.by.name} is handling this`}, since {stamp(accepted.at)}.</>}
+      </span></p>
+      {accepted?.offeredTo && <p className="m-0">{offered ? `${accepted.by.name} asks you to take over.` : `Waiting for ${accepted.offeredTo.name} to take over.`}</p>}
+      {act.error && <p role="alert" className="m-0 font-semibold text-alarm">{act.error.offline ? 'No internet right now, so this was not saved. Press the button again.' : act.error.message}</p>}
+      {(!accepted || offered) && <button className="btn btn-urgent min-h-11" aria-label={`I’ll handle this: ${about}`} disabled={act.busy} onClick={accept}><Icon name="check" size={18} />I’ll handle this</button>}
+    </div>
   );
 }
 
@@ -60,15 +113,19 @@ async function subscribe(publicKey: string): Promise<string> {
 }
 
 export function AlertsCard() {
-  const { api, me } = useClinic();
+  const { api, me, reloadAlerts } = useClinic();
   const settings = useLoad(() => api.alertSettings(), [api]);
+  const title = useRef<HTMLHeadingElement>(null);
+  const loaded = settings.data !== null;
+  // The warning on the overview links straight to this card.
+  useEffect(() => { if (loaded && location.hash === '#alerts') title.current?.focus(); }, [loaded]);
   return (
     <section className="sheet my-5 p-5" aria-labelledby="alerts-title">
-      <h2 id="alerts-title" className="mt-0">Alerts for urgent messages</h2>
-      <p className="max-w-[70ch]">When a patient sends an urgent message, Saathi rings the browsers where staff turned alerts on. The alert only says “Urgent item in Saathi”. It shows no name and no symptom.</p>
+      <h2 id="alerts-title" ref={title} tabIndex={-1} className="mt-0">Alerts for urgent messages</h2>
+      <p className="max-w-[70ch]">When a patient sends an urgent message, Saathi rings the browsers where staff turned alerts on. The alert only says “Urgent item in Saathi”. It shows no name and no symptom. If nobody presses “I’ll handle this” in time, a second person is rung.</p>
       {settings.error && <ErrorNote error={settings.error} onRetry={() => void settings.reload()} />}
       {settings.data && <>
-        <ThisBrowser publicKey={settings.data.publicKey} onChange={() => void settings.reload()} />
+        <ThisBrowser publicKey={settings.data.publicKey} onChange={() => { void settings.reload(); void reloadAlerts(); }} />
         <People key={me.clinic.id} settings={settings.data} onSaved={settings.setData} />
       </>}
     </section>
@@ -140,7 +197,7 @@ function People({ settings, onSaved }: { settings: AlertSettings; onSaved: (s: A
       {!settings.hoursSet && <p>The clinic has no opening hours yet, so it always counts as open. <Link to="/clinic/appointments">Set them under Appointments</Link>.</p>}
       <div className="grid gap-3 md:grid-cols-3">
         <label className="font-semibold">After clinic hours, ring<select className="field mt-1 font-normal" value={afterHours} onChange={(event) => setAfterHours(event.target.value)}><option value="">Everyone with alerts on</option>{options}</select></label>
-        <label className="font-semibold">If nobody opens it, ring<select className="field mt-1 font-normal" value={second} onChange={(event) => setSecond(event.target.value)}><option value="">Everyone with alerts on</option>{options}</select></label>
+        <label className="font-semibold">If nobody accepts it, ring<select className="field mt-1 font-normal" value={second} onChange={(event) => setSecond(event.target.value)}><option value="">Everyone with alerts on</option>{options}</select></label>
         <label className="font-semibold">Wait before that<select className="field mt-1 font-normal" value={wait} onChange={(event) => setWait(Number(event.target.value))}>{WAITS.map((n) => <option key={n} value={n}>{n} minutes</option>)}</select></label>
       </div>
       <p className="text-soft">During clinic hours, everyone with alerts on is rung first.</p>

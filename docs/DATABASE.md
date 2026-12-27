@@ -44,7 +44,7 @@ erDiagram
   audit_log { bigint id PK  uuid clinic_id FK  text action  jsonb detail }
 ```
 
-`urgent_alerts` records when an urgent message arrived, who opened it and when the second person was rung. `alert_devices` holds the browser addresses staff turned on. `push_keys` holds the one key pair that proves an alert comes from this site; it is made on first use.
+`urgent_alerts` records when an urgent message arrived, who looked at it first (`opened_by`), who said "I'll handle this" (`accepted_by`), who is asked to take over (`offered_to`) and when the second person was rung. Looking is never counted as accepting. An acceptance counts from the latest `raised_at`, and only while that person still works at the clinic. `alert_devices` holds the browser addresses staff turned on. `push_keys` holds the one key pair that proves an alert comes from this site; it is made on first use.
 
 Two tables stand alone: `rate_limits` (counters) and `llm_calls` (size and cost of model calls).
 

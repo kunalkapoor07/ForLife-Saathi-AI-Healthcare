@@ -29,12 +29,17 @@ a.clinic-metric:hover, button.clinic-metric:hover, button.clinic-metric[aria-pre
 .clinic-metric-detail { font-size: .82rem; color: var(--color-soft); }
 
 .clinic-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; padding: 13px 15px; border-radius: 13px; }
+.clinic-page-heading + .clinic-banner { margin-top: 16px; }
 .clinic-banner > div { flex: 1 1 150px; }
 .clinic-banner h2, .clinic-banner p { margin: 0; }
 .clinic-banner h2 { font-size: 1.05rem; }
 .clinic-banner p { color: var(--color-soft); }
 .clinic-urgent { border: 1px solid #e9adab; background: #fff3f2; color: #9a211c; }
 .clinic-urgent p { color: #732924; }
+.clinic-no-receivers { border: 1px solid var(--color-marigold-ink); background: var(--color-marigold-wash); color: var(--color-marigold-ink); }
+.clinic-no-receivers p { color: inherit; }
+.clinic-responsible { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; margin-block: 10px; }
+.clinic-responsible .btn { white-space: normal; }
 
 /* Enhanced status colors for better visual hierarchy */
 .clinic-queue-group[data-priority='urgent'] { border-color: #d94848; box-shadow: 0 2px 8px #d948481a; }

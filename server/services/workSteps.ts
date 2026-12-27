@@ -1,14 +1,10 @@
-import type { IsoDate, StaffName, StaffRole, WorkOwner } from '../../shared/types.ts';
+import type { IsoDate, StaffRole, WorkOwner } from '../../shared/types.ts';
 import { audit } from '../audit.ts';
 import type { StaffSession } from '../context.ts';
 import { many, one, type Db } from '../db.ts';
 import { AppError, notFound } from '../errors.ts';
-
-export const WORKING_STAFF = `not exists (select 1 from accounts a where a.staff_id = s.id and a.disabled_at is not null)`;
-
-/** Who can be named as an owner: staff of this clinic whose account still works. */
-export const staffNames = (db: Db, clinicId: string): Promise<StaffName[]> =>
-  many<StaffName>(db, `select s.id, s.name, s.role from staff s where s.clinic_id = $1 and ${WORKING_STAFF} order by s.name, s.id`, [clinicId]);
+import { offerUrgent } from './alerts.ts';
+import { staffNames, WORKING_STAFF } from './staff.ts';
 
 /** The latest owner and date of every item. Someone who left the clinic no longer owns anything. */
 export async function currentSteps(db: Db, clinicId: string): Promise<Map<string, WorkOwner>> {
@@ -24,19 +20,21 @@ export async function currentSteps(db: Db, clinicId: string): Promise<Map<string
 /** Only open work can be given to someone. */
 const OPEN_ITEM: Record<string, string> = {
   task: `select patient_id from tasks where id = $1 and clinic_id = $2 and state not in ('suggested', 'confirmed', 'cancelled') for update`,
-  message: `select patient_id from messages where id = $1 and clinic_id = $2 and handoff and resolved_at is null`,
+  message: `select patient_id, urgent from messages where id = $1 and clinic_id = $2 and handoff and resolved_at is null for update`,
   plan: `select patient_id from plans where id = $1 and clinic_id = $2 and status = 'draft'`,
   callback: `select patient_id from callback_requests where id = $1 and clinic_id = $2 and resolved_at is null`,
   visit: `select patient_id from appointments where id = $1 and clinic_id = $2 and status = 'no_show' and missed_at is not null and missed_closed_at is null`,
 };
 
-export async function setStep(tx: Db, session: StaffSession, input: { key: string; ownerId: string; nextOn: IsoDate }): Promise<void> {
+/** Returns true when someone is already responsible for this urgent message, so the person named has to accept first. */
+export async function setStep(tx: Db, session: StaffSession, input: { key: string; ownerId: string; nextOn: IsoDate }): Promise<boolean> {
   const [type, id] = input.key.split(':') as [string, string];
-  const item = await one<{ patient_id: string }>(tx, OPEN_ITEM[type]!, [id, session.clinicId]);
+  const item = await one<{ patient_id: string; urgent?: boolean }>(tx, OPEN_ITEM[type]!, [id, session.clinicId]);
   if (!item) throw notFound('This work item');
   if (input.nextOn < session.today) throw new AppError('bad_request', 'nextOn: choose today or a later date.');
   const owner = (await staffNames(tx, session.clinicId)).find((s) => s.id === input.ownerId);
   if (!owner) throw notFound('This person');
+  if (item.urgent && await offerUrgent(tx, session, { messageId: id, patientId: item.patient_id }, owner)) return true;
   await one(
     tx,
     'insert into work_steps (clinic_id, patient_id, item_key, owner_id, next_on, set_by, at) values ($1, $2, $3, $4, $5, $6, $7)',
@@ -44,4 +42,5 @@ export async function setStep(tx: Db, session: StaffSession, input: { key: strin
   );
   if (type === 'task') await one(tx, 'update tasks set assignee = $3 where id = $1 and clinic_id = $2', [id, session.clinicId, owner.role]);
   await audit(tx, session, 'work.step', { patientId: item.patient_id, taskId: type === 'task' ? id : null }, { owner: owner.name, nextOn: input.nextOn });
+  return false;
 }

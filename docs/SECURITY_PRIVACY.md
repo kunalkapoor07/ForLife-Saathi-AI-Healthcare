@@ -53,10 +53,10 @@
 | | | Server refuses voice questions without consent, except an emergency | BUILT, tested |
 | 11 | Harmful script runs in the page | Strict content security policy. No outside scripts, fonts or trackers | BUILT |
 | 12 | Bots flood the public demo | Limits per IP address and per session, body size limit. IP stored only as a keyed hash | BUILT, tested. The address is the last entry of `x-forwarded-for`, which the host's proxy adds. This is right only behind one trusted proxy. There is also a total limit of 1,000 sandboxes an hour, and a cap on plans, reports and questions per sandbox |
-| 13 | Shared clinic computer left open | Nothing in the demo. The browser keeps the demo tokens until the demo ends or expires | **Gap.** Real use needs sign-in and a time limit |
+| 13 | Shared clinic computer left open | Nothing in the demo. The browser keeps the demo tokens until the demo ends or expires | **Gap** for the demo. Clinic accounts sign out after twelve hours; there is no shorter limit for an idle screen |
 | 14 | An insider reads or changes data | Changes go to an audit log | BUILT. Reading is not logged. Someone with database access can edit the log |
 | 15 | Emergency message is missed | Fixed 112 or 108 message does not wait for staff | BUILT. It is not reliable: on fresh test sentences the software caught 63 of 80 emergency signs. A rule also catches wrong doses and dangerous sugar, oxygen and pressure readings, with limits no clinician has approved yet. So questions are off by default for a clinic, and on in this demo only, marked as a trial. Every patient screen has a 112 button that uses no AI |
-| | | Staff browsers ring for an urgent message. A second person is rung if nobody opens it in time | BUILT, tested. It depends on the browser, the phone's settings and the push service of Google, Mozilla, Microsoft or Apple, so it can fail. It never replaces 112 |
+| | | Staff browsers ring for an urgent message. A second person is rung if nobody presses "I'll handle this" in time. Looking at the message does not stop that | BUILT, tested. It depends on the browser, the phone's settings and the push service of Google, Mozilla, Microsoft or Apple, so it can fail. It never replaces 112 |
 | | | The alert is an empty push. Its words are fixed on the device: "Urgent item in Saathi" | BUILT. The push service learns the time and the browser's address, not who or what it is about. The delayed check on Vercel's queue carries only a message id |
 | 16 | A supplier package is compromised | Lock file fixes versions | BUILT. No automatic scan |
 
@@ -150,7 +150,7 @@ The Digital Personal Data Protection Act 2023 and Rules 2025. Dates and duties c
 ## 7. What has not been done
 
 1. No penetration test, code audit or privacy impact assessment.
-2. No real sign-in for staff. The demo gives each visitor a doctor and a coordinator session. Real use needs named accounts and a second factor.
+2. No second factor and no managed identity provider. Clinics created at `/signup` have named staff accounts with passwords. The public demo still gives each visitor a doctor and a coordinator session.
 3. No expiry date per patient link, and no one-tap way to stop a lost link. Making a new link stops the old one.
 4. No notice or consent for the service as a whole.
 5. No log of who viewed a record.

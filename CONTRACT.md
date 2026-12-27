@@ -1,5 +1,7 @@
 # Build contract (single source of truth for backend, frontend, eval)
 
+Written on 24 December 2026 for the first build, and added to in the changelog at the end. Where an early section and a later change differ, the later change wins. `docs/API.md` lists every route.
+
 Repo root (npm, TypeScript strict, ESM, Node 22+/24)
 - shared/   types.ts, templates.ts (task templates en/hi/kn), i18n.ts (UI strings en/hi/kn), used by both sides. OWNER: backend agent for types.ts+templates.ts; frontend agent for i18n.ts.
 - server/   Hono app, pg Pool, migrations (idempotent SQL in server/schema.sql), ai/ (extract, intent, redflags, llm adapters), tests. OWNER: backend agent.
@@ -20,7 +22,7 @@ Only doctor: suggested->approved, report_received->reviewed. Only clinic staff: 
 Server rejects invalid transitions with 409. Every transition writes audit_log + event.
 
 ## AI feature switches (per clinic, doctor only)
-plan_drafter, report_explainer, patient_qa  (booleans; default plan_drafter on, report_explainer off, patient_qa on). When off the API returns 403 feature_off and the UI shows the manual path.
+plan_drafter, report_explainer, patient_qa  (booleans; default plan_drafter on, report_explainer off, patient_qa off; the public demo switches patient_qa on, see Change 5). When off the API returns 403 feature_off and the UI shows the manual path.
 
 ## API (JSON). Errors: {error:{code,message}}
 POST /api/demo/start {} -> {sandboxId, expiresAt, sessions:{doctor,coordinator}, demoPatients:[{id,name,patientToken}]}
@@ -108,3 +110,13 @@ Many older patients have no smartphone, so staff can record every patient answer
 - A new patient link revokes the patient's older links. Links stop working when the sandbox expires. The `patientToken` from `demo/start` is such a link, so it stops working after approve or `/link`; use the new `patientLink`.
 - `metrics`: window is the last 28 days on the demo clock, as in docs/pilot_and_metrics.md.
 - `ReportValue.comparator` is set when the lab printed `<20` or `>150`.
+
+### Change 5 (27 Dec 2026): two kinds of clinic, and who handles an urgent message
+1. "Demo isolation and auth" above describes the public demo only. A clinic created at `/signup` is persistent: named accounts sign in at `/login`, sessions last twelve hours, and it is never cleaned up. Staff codes of a private 24-hour workspace are entered at `/demo-login`. Both kinds hold fictional data only.
+2. Feature defaults in `server/schema.sql`: `plan_drafter` on, `report_explainer` off, `patient_qa` off. `server/seed.ts` turns `patient_qa` on for the public demo. An emergency sign gets its answer and its place on the worklist with every switch off.
+3. A language model is used in demo workspaces only, never in a persistent clinic. It gets typed questions and doctors' notes only with `LLM_FREE_TEXT=true` (default false). `LLM_QA_SECOND_PASS` and `LLM_SAFETY_CHECK` do nothing without it. With it off, the model may only pick a passage for a question that is entirely about an approved health topic.
+4. An urgent message has five separate events: looked at (`POST /api/clinic/alerts/:id/open`), owner named (`work/step`), accepted (`POST /api/clinic/alerts/:id/accept`), contact logged, closed (`messages/:id/resolve`). Only accepting or closing stops the second alert.
+5. Accepting is atomic. The first caller gets 200 `{accepted}`, the same caller again gets the same answer, and anyone else gets 409 with the name of the person who has it. `WorklistItem.accepted` carries `by`, `at` and `offeredTo`.
+6. While someone has accepted, `work/step` for another person is a request and answers `{ok, offered: true}`. The first person stays responsible until the other one accepts.
+7. A new emergency sign on the same message starts again: nobody has accepted the new sign.
+8. With `patient_qa` off, patient screens offer "Ask the clinic to call me" (`POST /api/p/operations/callback`) in place of Ask Saathi. A view-only family member gets the phone number only.

@@ -26,10 +26,26 @@ One rule for AI: the model may choose, only approved words speak. A doctor appro
 |---|---|---|
 | Drafting tasks from a note, with the source words | Patients, clinic, phone numbers | Sending WhatsApp messages. Staff copy a drafted text today |
 | Doctor approval, patient link, printed card | The clock, which you can move forward | Any link with ClinicOS. We have not seen inside it |
-| Tracking, phone answers, worklist, numbers | Staff sign-in: a visitor gets both roles | A clinically validated AI assistant |
+| Tracking, phone answers, worklist, numbers | Staff sign-in in the public demo: a visitor gets both roles | A clinically validated AI assistant |
 | Family access that the patient can end at once | | A pilot. See [docs/pilot_and_metrics.md](docs/pilot_and_metrics.md) |
 | Report reading, off until a doctor switches it on | | |
-| Patient questions, as a marked trial with optional live Claude intent classification | | |
+| Patient questions, as a marked trial. A language model is optional | | |
+| Accounts: clinics, staff and patients can sign up and sign in | | |
+
+## Two ways in
+
+| | Public demo | A clinic created at `/signup` |
+|---|---|---|
+| Start | `/demo` or `/clinic`, no account | An administrator account, then invitations for staff and patients |
+| Data | Eight invented patients, deleted after 24 hours | Kept. Fictional records only |
+| Roles | One visitor switches between doctor and coordinator | One named person per account |
+| Clock | Can be moved forward | Real time |
+| Plan drafter | On | On |
+| Report explainer | Off | Off |
+| Patient questions | On, marked as a trial | **Off** until a doctor turns them on |
+| Language model, if the host sets one up | May pick an approved health passage. It gets typed questions and notes only with `LLM_FREE_TEXT=true` | Never used |
+
+A doctor can change each AI switch in both. Staff codes for a private demo workspace are entered at `/demo-login`; everyone with an account uses `/login`.
 
 ## Run it
 
@@ -90,7 +106,7 @@ All numbers and failures: [eval/RESULTS.md](eval/RESULTS.md), [eval/BLIND2.md](e
 
 - No patients, families or clinic staff have been interviewed or have tried it.
 - Hindi and Kannada texts have not been checked by native speakers.
-- Not ready for real data. [docs/SECURITY_PRIVACY.md](docs/SECURITY_PRIVACY.md) lists what is missing, such as real sign-in.
+- Not ready for real data. [docs/SECURITY_PRIVACY.md](docs/SECURITY_PRIVACY.md) lists what is missing, such as a second factor at sign-in.
 - Whether it gets more care finished is unknown. That needs a pilot.
 
 ## Find your way
