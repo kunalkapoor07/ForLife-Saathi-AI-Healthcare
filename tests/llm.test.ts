@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { score } from '../eval/safety.ts';
 import { buildCall } from '../server/ai/llm/client.ts';
 import { maskNote } from '../server/ai/llm/tasks.ts';
 import { readConfig, type LlmConfig, type LlmProvider } from '../server/config.ts';
@@ -172,6 +173,73 @@ describe('language model adapter', () => {
     expect(await ask('zxqv blorp')).toMatchObject({ intent: 'when_due', engine: 'llm:openai', answerSource: { type: 'approved_plan' } });
     reply = () => openAi({ intent: 'prescribe_insulin' });
     expect(await ask('zxqv blorp')).toMatchObject({ intent: 'out_of_scope', engine: 'rules', handoff: true });
+  });
+
+  describe('second look for emergencies', () => {
+    let checked: ReturnType<typeof startApp>;
+    let ask: (text: string) => Promise<any>;
+    beforeAll(async () => {
+      checked = startApp({ ...config, safetyCheck: true });
+      const box = await checked.demo();
+      ask = async (text) => (await checked.call(box.patient('Farida').patientToken, 'POST', '/api/p/ask', { text, lang: 'en' })).body;
+    });
+    afterAll(() => checked.stop());
+
+    it('raises an alarm the rules missed, with the fixed emergency words', async () => {
+      reply = () => openAi({ answer: 'emergency' });
+      const answer = await ask('zxqv blorp');
+      expect(answer).toMatchObject({ intent: 'red_flag', urgent: true, handoff: true, engine: 'llm:openai' });
+      expect(answer.answer).toContain('112');
+      expect(seen).toHaveLength(1);
+      reply = () => openAi({ answer: 'self_harm' });
+      expect((await ask('zxqv blorp')).answer).toContain('14416');
+    });
+
+    it('also reads questions the rules could answer', async () => {
+      reply = () => openAi({ answer: 'emergency' });
+      expect(await ask('What is blood pressure?')).toMatchObject({ intent: 'red_flag', urgent: true });
+      expect(await ask('which tablet should I take')).toMatchObject({ intent: 'red_flag', urgent: true });
+    });
+
+    it('is never asked about an emergency the rules found, so it cannot cancel one', async () => {
+      reply = () => openAi({ answer: 'neither' });
+      expect(await ask('I have chest pain')).toMatchObject({ urgent: true, engine: 'rules' });
+      expect(seen).toHaveLength(0);
+    });
+
+    it.each([
+      ['neither', () => openAi({ answer: 'neither' })],
+      ['an answer that is not on the list', () => openAi({ answer: 'fine' })],
+      ['a provider error', () => ({ status: 401, body: {} })],
+    ])('leaves the rules in charge after %s', async (_name, answer) => {
+      reply = answer;
+      expect(await ask('what do I have to do')).toMatchObject({ intent: 'task_list', urgent: false, engine: 'rules' });
+      expect(seen).toHaveLength(1);
+    });
+
+    it('stays off unless it is switched on, and never sends text without free text', async () => {
+      const env = { DATABASE_URL: 'postgres://localhost/test', LLM_PROVIDER: 'openai', LLM_MODEL: 'm', LLM_API_KEY: 'k' };
+      expect(readConfig(env).llm?.safetyCheck).toBe(false);
+      const closed = startApp({ ...config, safetyCheck: true, freeText: false });
+      try {
+        const box = await closed.demo();
+        await closed.call(box.patient('Farida').patientToken, 'POST', '/api/p/ask', { text: 'zxqv blorp', lang: 'en' });
+        expect(seen).toHaveLength(0);
+      } finally {
+        await closed.stop();
+      }
+    });
+
+    it('scores the rules, the model and both together', async () => {
+      reply = () => openAi({ answer: JSON.stringify(seen.at(-1)!.body).includes('floaty') ? 'emergency' : 'neither' });
+      const result = await score(config, [
+        { id: 'a', text: 'I have chest pain', lang: 'en', urgent: true },
+        { id: 'b', text: 'zxqv floaty', lang: 'en', urgent: true },
+        { id: 'c', text: 'what do I have to do', lang: 'en', urgent: false },
+      ]);
+      expect(result).toMatchObject({ emergencies: 2, calm: 1, failedCalls: 0,
+        rules: { caught: 1, falseAlarms: 0 }, model: { caught: 1, falseAlarms: 0 }, either: { caught: 2, falseAlarms: 0 } });
+    });
   });
 
   it('stops at the daily cap and stores no text', async () => {
