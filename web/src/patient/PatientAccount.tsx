@@ -12,7 +12,7 @@ import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
 
 type Clinic = { id: string; name: string };
 type JoinRequest = { id: string; name: string; status: 'pending' | 'approved' | 'declined' };
-type Directory = { clinics: Clinic[]; requests: JoinRequest[]; username: string };
+type Directory = { clinics: Clinic[]; requests: JoinRequest[]; username: string; phone: string };
 type Selector = (lang: AccountLang) => ReactNode;
 type ClinicView = (scope: string, selector: Selector, refresh: () => Promise<void>) => ReactNode;
 type InviteDetails = { clinicId: string; clinicName: string; status: 'new' | 'pending' | 'approved' | 'used' | 'expired'; phoneRequired: boolean; inviteOtpAvailable: boolean };
@@ -122,7 +122,7 @@ export function PatientAccount({ login, renderClinic }: { login: string; renderC
         <Link className="btn btn-pen" to={signIn} onClick={clearPatientLogin}>{w.signIn}</Link>
       </section> : directory.error ? <ErrorNote error={directory.error} onRetry={() => void reload()} /> : !directory.data
         ? <p role="status">{w.loadingClinics}</p>
-        : invite ? <ConnectClinic key={invite} lang={lang} login={login} invite={invite} username={directory.data.username}
+        : invite ? <ConnectClinic key={invite} lang={lang} login={login} invite={invite} username={directory.data.username} accountPhone={directory.data.phone}
           onRequested={async () => { await reload(); setInvite(null); go('/p',true); }}
           onOpen={async clinicId => { await reload(); choose(clinicId); }}
           onCancel={() => { setInvite(null); go('/p', true); }} />
@@ -186,11 +186,11 @@ function PatientClinicScope({ login, clinicId, selector, refresh, renderClinic }
   </main>;
 }
 
-function ConnectClinic({ lang, login, invite, username, onRequested, onOpen, onCancel }: {
-  lang: AccountLang; login: string; invite: string; username: string; onRequested: ()=>Promise<void>; onOpen:(clinicId:string)=>Promise<void>; onCancel:()=>void;
+function ConnectClinic({ lang, login, invite, username, accountPhone, onRequested, onOpen, onCancel }: {
+  lang: AccountLang; login: string; invite: string; username: string; accountPhone: string; onRequested: ()=>Promise<void>; onOpen:(clinicId:string)=>Promise<void>; onCancel:()=>void;
 }) {
   const w = WORDS[lang];
-  const [phone, setPhone] = useState(indiaDialCode);
+  const [phone, setPhone] = useState(accountPhone || indiaDialCode);
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const action = useAction();

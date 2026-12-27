@@ -41,7 +41,8 @@ export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.un
 const identityForm=z.strictObject({username:user,password:newPassword,name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)});
 const clinicSignup=z.union([
   z.strictObject({username:user,password:newPassword}),
-  z.strictObject({identity:identityForm,clinic:clinicForm}),
+  // The clinic phone is the number patients call. It can be added later, so sign-up does not insist on it.
+  z.strictObject({identity:identityForm,clinic:clinicForm.extend({phone:z.union([phoneSchema,z.literal('')])})}),
 ]);
 type Account={id:string;sandbox_id:string|null;clinic_id:string|null;staff_id:string|null;role:'admin'|'doctor'|'coordinator'|'patient';username:string;password_hash:string;name:string;email:string;phone:string;phone_verified_at:Date|null;disabled_at:Date|null};
 type PatientInvite={id:string;clinic_id:string;patient_id:string;sandbox_id:string;phone:string;name:string};
@@ -75,7 +76,7 @@ async function accountSession(db:Db,authorization:string|undefined){
 async function patientLogin(db:Db,authorization:string|undefined,lock=false){
   const token=bearer(authorization);
   if(!token) throw new AppError('unauthorized','Sign in with your patient account.');
-  const login=await one<{account_id:string;username:string;expires_at:Date}>(db,`select a.id as account_id,a.username,s.expires_at
+  const login=await one<{account_id:string;username:string;phone:string;expires_at:Date}>(db,`select a.id as account_id,a.username,a.phone,s.expires_at
     from account_sessions s join accounts a on a.id=s.account_id
     where s.token_hash=$1 and s.revoked_at is null and s.expires_at>now() and a.role='patient' and a.disabled_at is null`,[hashToken(token)]);
   if(!login) throw new AppError('unauthorized','Sign in with your patient account.');
@@ -135,10 +136,10 @@ async function requestPatientClinic(db:Db,invite:RequestTarget,accountId:string,
   if(invite.id) await db.query('update account_invites set used_at=now() where id=$1',[invite.id]);
   return {clinicId:invite.clinic_id,status:'pending' as const};
 }
-async function createPatientAccount(db:Db,details:{username:string;name:string;phone:string;passwordHash:string;recoveryCode:string}){
-  const account=await one<Account>(db,`insert into accounts(role,username,name,phone,password_hash,recovery_hash)
-    values('patient',$1,$2,$3,$4,$5) on conflict(username) do nothing returning *`,
-    [details.username,details.name,details.phone,details.passwordHash,hashToken(details.recoveryCode)]);
+async function createPatientAccount(db:Db,details:{username:string;name:string;phone:string;email?:string;passwordHash:string;recoveryCode:string}){
+  const account=await one<Account>(db,`insert into accounts(role,username,name,phone,password_hash,recovery_hash,email)
+    values('patient',$1,$2,$3,$4,$5,$6) on conflict(username) do nothing returning *`,
+    [details.username,details.name,details.phone,details.passwordHash,hashToken(details.recoveryCode),details.email??'']);
   if(!account) throw new AppError('conflict','That username is unavailable. Sign in if you already have an account.');
   return account;
 }
@@ -254,13 +255,15 @@ export function accountRoutes({pool,config}:Services){
     }),201);
   });
   app.post('/register-patient',async c=>{
-    const {username,password,remember}=await readBody(c,z.strictObject({username:user,password:newPassword,remember:z.boolean().optional()}));
+    // Someone with a private invitation gives no name or number: the clinic already holds both.
+    const {username,password,remember,profile}=await readBody(c,z.strictObject({username:user,password:newPassword,remember:z.boolean().optional(),
+      profile:z.strictObject({name:zTitle,phone:patientPhoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)}).optional()}));
     // Patients in one waiting room share the clinic's internet address, so this allows more than a clinic sign-up.
     await limit('identity-patient-signup:'+clientIpHash(c,config.secret),20,3600);
     await limit('identity-signup:all',100,3600);
     const hashed=await passwordHash(password), recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
-      const a=await createPatientAccount(tx,{username,name:username,phone:'',passwordHash:hashed,recoveryCode});
+      const a=await createPatientAccount(tx,{username,name:profile?.name??username,phone:profile?.phone??'',email:profile?.email,passwordHash:hashed,recoveryCode});
       await identityAudit(tx,null,a.id,'patient.registered');
       return {...await loginResult(tx,a,remember),recoveryCode};
     }),201);
@@ -278,7 +281,7 @@ export function accountRoutes({pool,config}:Services){
       select 1 from patient_clinic_links l join patients p on p.id=l.patient_id and p.clinic_id=l.clinic_id
       where l.account_id=$1 and l.clinic_id=latest.clinic_id and l.revoked_at is null and not p.archived))
     order by latest.created_at desc limit 50`,[login.account_id]);
-    return c.json({clinics,requests,username:login.username});
+    return c.json({clinics,requests,username:login.username,phone:login.phone});
   });
   app.post('/patient/invite/details',async c=>{
     const {invite}=await readBody(c,z.strictObject({invite:patientCodeSchema}));

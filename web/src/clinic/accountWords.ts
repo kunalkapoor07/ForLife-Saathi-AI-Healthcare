@@ -2,6 +2,11 @@ import type { Lang } from '../../../shared/types.ts';
 
 /** Sign-in, sign-up and recovery. The Hindi and Kannada still need a check by a native speaker. */
 const en = {
+  clinicName: 'Clinic name',
+  clinicPhone: 'Clinic phone number (optional)',
+  clinicPhoneHint: 'Patients see and call this number. You can add it later.',
+  email: 'Email (optional)',
+  mobileHint: 'Enter 10 digits after +91.',
   signedIn: 'You are already signed in on this device.',
   openClinic: 'Open my clinic',
   openPatient: 'Open my pages',
@@ -43,6 +48,11 @@ const en = {
 type Words = typeof en;
 
 const hi: Words = {
+  clinicName: 'क्लिनिक का नाम',
+  clinicPhone: 'क्लिनिक का फ़ोन नंबर (ज़रूरी नहीं)',
+  clinicPhoneHint: 'मरीज़ इसी नंबर को देखते और फ़ोन करते हैं। बाद में भी जोड़ सकते हैं।',
+  email: 'ईमेल (ज़रूरी नहीं)',
+  mobileHint: '+91 के बाद 10 अंक डालें।',
   signedIn: 'आप इस डिवाइस पर पहले से साइन इन हैं।',
   openClinic: 'मेरा क्लिनिक खोलें',
   openPatient: 'मेरे पेज खोलें',
@@ -84,6 +94,11 @@ const hi: Words = {
 };
 
 const kn: Words = {
+  clinicName: 'ಕ್ಲಿನಿಕ್ ಹೆಸರು',
+  clinicPhone: 'ಕ್ಲಿನಿಕ್ ಫೋನ್ ಸಂಖ್ಯೆ (ಕಡ್ಡಾಯವಲ್ಲ)',
+  clinicPhoneHint: 'ರೋಗಿಗಳು ಈ ಸಂಖ್ಯೆಯನ್ನು ನೋಡಿ ಕರೆ ಮಾಡುತ್ತಾರೆ. ನಂತರವೂ ಸೇರಿಸಬಹುದು.',
+  email: 'ಇಮೇಲ್ (ಕಡ್ಡಾಯವಲ್ಲ)',
+  mobileHint: '+91 ನಂತರ 10 ಅಂಕಿಗಳನ್ನು ಹಾಕಿ.',
   signedIn: 'ನೀವು ಈ ಸಾಧನದಲ್ಲಿ ಈಗಾಗಲೇ ಸೈನ್ ಇನ್ ಆಗಿದ್ದೀರಿ.',
   openClinic: 'ನನ್ನ ಕ್ಲಿನಿಕ್ ತೆರೆಯಿರಿ',
   openPatient: 'ನನ್ನ ಪುಟಗಳನ್ನು ತೆರೆಯಿರಿ',
