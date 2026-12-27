@@ -46,6 +46,8 @@ export function rememberPatientLink(patientId: string, link: string) {
 }
 /** True while a staff member is signed in with an account in this browser. A demo does not count. */
 export const staffSignedIn = () => Boolean(parsed?.authenticated);
+/** The clinic session in this tab, so a password change does not sign this tab out. */
+export const staffToken = () => parsed?.authenticated ? parsed.sessions[parsed.role] || null : null;
 export function endDemo() { set(null); }
 
 export function adoptStaffSession(d: DemoSession) { set(d); }

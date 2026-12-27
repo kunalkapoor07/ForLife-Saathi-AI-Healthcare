@@ -36,3 +36,80 @@ test('sign-up, staying signed in and signing out work in Kannada on a phone', as
   await later.getByRole('button', { name: 'ಸೈನ್ ಇನ್', exact: true }).click();
   await expect(later.getByRole('alert')).toContainText('ಸರಿಯಾಗಿಲ್ಲ');
 });
+
+test('password, recovery code and an ended session work for a clinic', async ({ page, context }) => {
+  const username = 'desk_' + randomUUID().slice(0, 8), changed = 'SaathiDemo2!', recovered = 'SaathiDemo3!';
+  const signIn = async (secret: string) => {
+    await page.getByLabel('Username', { exact: true }).fill(username);
+    await page.getByLabel('Password', { exact: true }).fill(secret);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  };
+  await page.goto('/signup');
+  await expect(page.getByText('Starts a new clinic, with you as its admin.')).toBeVisible();
+  await page.getByRole('button', { name: 'Join an existing clinic' }).click();
+  await expect(page.getByLabel('Clinic invitation code')).toBeVisible();
+  await page.getByRole('button', { name: 'Start a new clinic instead' }).click();
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page.getByRole('button', { name: 'I have saved my code' }).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+
+  // A taken username keeps what was typed and leads to sign-in.
+  const other = await context.newPage();
+  await other.goto('/signup');
+  await other.getByLabel('Username', { exact: true }).fill(username);
+  await other.getByLabel('Password', { exact: true }).fill(password);
+  await other.getByRole('button', { name: 'Create account', exact: true }).click();
+  await other.getByRole('link', { name: 'Sign in with this username' }).click();
+  await expect(other.getByLabel('Username', { exact: true })).toHaveValue(username);
+  await other.close();
+
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Open my clinic' }).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+
+  await page.goto('/clinic/settings');
+  await page.getByText('Password and recovery code').click();
+  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Change password' }) });
+  await form.getByLabel('Current password').fill('wrong password');
+  await form.getByLabel('New password').fill(changed);
+  await form.getByRole('button', { name: 'Change password' }).click();
+  await expect(form.getByRole('alert')).toContainText('Your current password is not correct.');
+  await form.getByLabel('Current password').fill(password);
+  await form.getByRole('button', { name: 'Change password' }).click();
+  await expect(form.getByRole('status')).toContainText('Password changed.');
+  const codeForm = page.locator('form').filter({ hasText: 'Lost your recovery code?' });
+  await codeForm.getByLabel('Current password').fill(changed);
+  await codeForm.getByRole('button', { name: 'Make a new code' }).click();
+  const code = await codeForm.getByLabel('Recovery code').inputValue();
+  expect(code).toMatch(/^[\w-]{43}$/);
+  await expectNoAxeViolations(page);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+
+  // The session ends on the server while the page is open.
+  const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('saathi.demo')!).sessions.coordinator as string);
+  await page.request.post('/api/accounts/logout', { headers: { Authorization: 'Bearer ' + token }, data: {} });
+  await page.goto('/clinic/appointments');
+  await expect(page).toHaveURL(/\/login\?ended=1/);
+  await expect(page.getByText('You were signed out to keep records safe.')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await signIn(changed);
+  await expect(page).toHaveURL(/\/clinic\/appointments$/);
+
+  // After recovery the new password is used at once.
+  await page.goto('/recover');
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Saved recovery code').fill(code);
+  await page.getByLabel('New password', { exact: true }).fill(recovered);
+  await page.getByLabel('Confirm password').fill(recovered);
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await page.getByRole('button', { name: 'I have saved my code' }).click();
+  await expect(page).toHaveURL(/\/clinic$/);
+
+  // A link cannot use sign-in to send someone to another site.
+  await page.goto('/login?ended=1&next=' + encodeURIComponent('//example.com/clinic'));
+  await signIn(recovered);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/clinic$|localhost:\d+\/clinic$/);
+});
