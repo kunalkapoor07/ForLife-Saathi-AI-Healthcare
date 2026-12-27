@@ -4,7 +4,7 @@ import { ui } from '../../shared/i18n.ts';
 import type { Lang } from '../../shared/types.ts';
 import { approveRequest, createDoctor, expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
 
-const PAGES = 8;
+const PAGES = 9;
 
 /** Opens every tile of the patient dashboard, one after the other. "Call clinic" is a phone link. */
 async function openEveryPage(page: Page, lang: Lang, check: (name: string) => Promise<void>) {
@@ -174,4 +174,28 @@ test('what a signed-in patient sees is still there after a refresh and a new sig
   await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); });
   await signIn();
   await expectSaved();
+});
+
+test('the home panel copes with a long name, a task without a date and an empty plan', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((p) => p.language === 'en')!;
+  const name = 'Venkatasubramanian Lakshminarasimhamurthy-Chandrasekharan';
+  let tasks: (all: Array<Record<string, unknown>>) => Array<Record<string, unknown>> =
+    (all) => all.filter((x) => x.step === 'to_do').map((x) => ({ ...x, dueOn: null, dueText: '', overdue: false }));
+  await page.route('**/api/p/home*', async (route) => {
+    const response = await route.fetch();
+    const home = await response.json();
+    await route.fulfill({ response, json: response.ok() ? { ...home, patient: { ...home.patient, name }, tasks: tasks(home.tasks) } : home });
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  await expect(page.getByRole('heading', { level: 1, name: `Hello, ${name}` })).toBeVisible();
+  await expect(page.locator('.patient-next-card .patient-next-title')).toBeVisible();
+  await expectNoOverflow(page);
+  tasks = () => [];
+  await page.reload();
+  await expect(page.locator('.patient-next-card')).toContainText(ui('en', 'nothingNowSub'));
+  await expect(page.locator('.patient-next-answers')).toHaveCount(0);
+  await expectNoOverflow(page);
 });

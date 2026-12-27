@@ -128,3 +128,19 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   await page.getByRole('alertdialog').waitFor();
   await check(true);
 });
+
+test('on a plan link, both answers are on the first screen of a phone', async ({ page }) => {
+  const demo = await startDemo(page);
+  const p = demo.demoPatients.find((x) => x.language === 'en')!;
+  // Earlier tests here leave the largest text saved. This is about the usual size for a new patient.
+  await page.request.patch('/api/p/prefs', { data: { textSize: 'large' }, headers: { Authorization: `Bearer ${p.patientToken}` } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rememberLang(page, p.patientToken, 'en');
+  await page.goto(`/p#t=${p.patientToken}`);
+  await page.locator('.page-leaf').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of [ui('en', 'iHaveDone'), ui('en', 'iNeedHelp')]) {
+    const box = await page.locator('.page-leaf').getByRole('button', { name }).boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+  }
+});

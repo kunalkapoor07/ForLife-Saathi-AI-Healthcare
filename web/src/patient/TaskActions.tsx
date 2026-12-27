@@ -9,7 +9,8 @@ import type { PatientCtx } from './usePatient.ts';
 
 export type Flow = 'done' | 'elsewhere' | 'help' | 'notnow' | 'arranged';
 interface Step { to: PatientMove; helpReason?: HelpReason; note?: string; label: string; sent: UiKey }
-export interface Notice { text: string; undoTaskId?: string }
+/** `detail` says who acts next, where `text` does not already. */
+export interface Notice { text: string; detail?: string; undoTaskId?: string }
 
 const HELP: Array<{ r: HelpReason; icon: IconName }> = [
   { r: 'transport', icon: 'bus' },
@@ -49,7 +50,7 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
     setError(null);
     try {
       const after = await api.move(task.id, s.to, s.helpReason, s.note ?? (note.trim() || undefined));
-      onSent({ text: t(s.sent), ...(after.allowed.includes('undo') ? { undoTaskId: task.id } : {}) });
+      onSent({ text: t(s.sent), ...(after.step === 'waiting_for_clinic' ? { detail: t(`state_${after.state}`) } : {}), ...(after.allowed.includes('undo') ? { undoTaskId: task.id } : {}) });
     } catch (e) {
       const f = toFailure(e);
       if (f.status === 409) onSent({ text: t('alreadyChanged') });

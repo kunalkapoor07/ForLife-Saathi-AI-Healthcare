@@ -10,6 +10,10 @@ import type { PatientCtx } from './usePatient.ts';
 const isOpen = (x: PatientTask) => x.step === 'to_do' || x.step === 'arranged';
 const byDate = (a: PatientTask, b: PatientTask) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
 
+/** The home panel, the care plan and Ask Saathi all talk about the same next task. */
+export const openTasks = (tasks: PatientTask[]) => tasks.filter(isOpen).sort(byDate);
+export const waitingTasks = (tasks: PatientTask[]) => tasks.filter((x) => x.step === 'help_coming' || x.step === 'waiting_for_clinic').sort(byDate);
+
 export function speakable(task: PatientTask, prepareLabel: string) {
   const end = (s: string) => (/[.!?।]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
   return [task.title, task.what, task.why, task.dueText, ...(task.prepare.length ? [prepareLabel, ...task.prepare] : [])].filter(Boolean).map(end).join(' ');
@@ -24,8 +28,8 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
   const noticeRef = useRef<HTMLDivElement>(null);
   const caregiver = home.role === 'caregiver';
 
-  const todo = home.tasks.filter(isOpen).sort(byDate);
-  const waiting = home.tasks.filter((x) => x.step === 'help_coming' || x.step === 'waiting_for_clinic').sort(byDate);
+  const todo = openTasks(home.tasks);
+  const waiting = waitingTasks(home.tasks);
   const finished = home.tasks.filter((x) => x.step === 'done' || x.step === 'declined');
   const task = todo.find((x) => x.id === picked) ?? todo[0];
   const rest = todo.filter((x) => x !== task);
@@ -46,19 +50,20 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
 
   return (
     <>
-      <h1 className="mt-5 mb-1 text-[1.5rem]">{t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
+      <h1 className="mt-3 mb-1 text-[1.5rem]">{t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
       {caregiver ? (
         <div className="mb-5 rounded-xl border-2 border-pen bg-wash p-4">
           <p className="m-0 font-semibold">{t('careBanner', { name: home.patient.name })}</p>
           <p className="mt-1 mb-0">{home.canAct ? t('careCanAct') : t('careViewOnly', { name: home.patient.name })} {t('careOnlyShared')}</p>
         </div>
       ) : (
-        <p className="mt-0 mb-5">{t('from', { clinic: home.clinic.name })}</p>
+        <p className="mt-0 mb-3">{t('from', { clinic: home.clinic.name })}</p>
       )}
 
       {notice && (
         <div ref={noticeRef} tabIndex={-1} role="status" className="mb-6 rounded-xl border-2 border-leaf bg-leaf-wash p-4 outline-none">
           <p className="m-0 flex items-start gap-3 font-semibold"><Icon name="check" size="1.4em" />{notice.text}</p>
+          {notice.detail && <p className="mt-2 mb-0">{notice.detail}</p>}
           <div className="mt-3 flex flex-wrap gap-3">
             {notice.undoTaskId && <button className="btn min-h-14 px-5" disabled={act.busy} onClick={() => void undo(notice.undoTaskId!)}>{t('undo')}</button>}
             <button className="btn min-h-14 px-5" onClick={() => setNotice(null)}>{t('close')}</button>
@@ -73,15 +78,15 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
             <h2 id="leaf-title" className="mt-4 mb-2 text-[1.6rem]"><span id={`patient-record-${task.id}`} tabIndex={-1}>{task.title}</span></h2>
             {task.state === 'arranged' && <p className="mt-0 mb-2"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
             {task.doctorTitle && <p className="mt-0">{t('doctorWrote')}: {task.doctorTitle}</p>}
-            <p className="mt-0 mb-4">{task.what}</p>
             <TravelLine task={task} ctx={ctx} />
-            <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly />
-            {/* The two main answers sit above the details, so they are on the first screen of a phone. */}
-            <div className="mt-4 grid gap-3">
+            {/* The two main answers sit right under the title, so they are on the first screen of a phone. */}
+            <div className="mt-3 grid gap-3">
               {can('done_reported') && <button className="btn btn-xl btn-done" onClick={() => setFlow('done')}><Icon name="check" />{t('iHaveDone')}</button>}
               {caregiver && can('arranged') && <button className="btn btn-xl btn-done" onClick={() => setFlow('arranged')}><Icon name="check" />{t('careArranged')}</button>}
               {can('needs_help') && <button className="btn btn-xl btn-help" onClick={() => setFlow('help')}><Icon name="help" />{t('iNeedHelp')}</button>}
             </div>
+            <p className="mt-4 mb-4">{task.what}</p>
+            <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly />
             <Fact label={t('why')}>{task.why}</Fact>
             {task.prepare.length > 0 && (
               <Fact label={t('prepare')}>
