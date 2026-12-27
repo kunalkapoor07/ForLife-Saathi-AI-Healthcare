@@ -80,3 +80,11 @@ export async function approveRequest(request:APIRequestContext,headers:{Authoriz
  const approval=await request.post('/api/clinic/access/requests/'+pending.id+'/review',{headers,data:{decision:'approve',patientId}});
  expect(approval.ok()).toBeTruthy();
 }
+
+/** The contact details that sign-up asks for, in English. All made up. */
+export async function fillSignupDetails(page: Page, clinicName?: string) {
+  await page.getByLabel('Full name').fill('Fictional person');
+  await page.getByLabel('Mobile number', { exact: true }).fill('+910000000008');
+  if (clinicName) await page.getByLabel('Clinic name').fill(clinicName);
+  await page.getByLabel(/I authorize storing/).check();
+}
