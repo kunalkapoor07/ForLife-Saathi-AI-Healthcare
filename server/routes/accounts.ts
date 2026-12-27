@@ -22,8 +22,8 @@ async function matches(password:string,stored:string){
   return !!value&&timingSafeEqual(Buffer.from(result),Buffer.from(stored));
 }
 const user=z.string().trim().toLowerCase().regex(usernamePattern,usernameHint);
-const pass=z.string().min(12,'Use at least 12 characters.').max(128);
-const clinicPassword=clinicPasswordRules.reduce((schema,rule)=>schema.refine(rule.met,rule.label+'.'),z.string());
+/** Every new password, at sign-up, when joining a clinic, after recovery and in Settings, follows the same rules. */
+const newPassword=clinicPasswordRules.reduce((schema,rule)=>schema.refine(rule.met,rule.label+'.'),z.string());
 const tokenSchema=z.string().regex(/^[\w-]{43}$/);
 /** Ten characters without look-alikes, shown in two groups so that it can be read out over the phone. */
 const RESET_LETTERS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -38,10 +38,10 @@ const patientCodeSchema=z.string().transform((value,c)=>{
 export const phoneSchema=z.string().transform(compactPhone).transform(v=>/^\d{10}$/.test(v)?indiaDialCode+v:v).refine(v=>/^\+[1-9]\d{7,14}$/.test(v),'Use a valid international phone format, e.g. +91 followed by 10 digits.');
 export const patientPhoneSchema=phoneSchema.refine(v=>patientPhonePattern.test(v),indianPhoneHint);
 export const clinicForm=z.strictObject({name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),address:z.string().trim().max(300),hours:z.string().trim().max(120),registrationNumber:z.string().trim().max(100)});
-const identityForm=z.strictObject({username:user,password:pass,name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)});
+const identityForm=z.strictObject({username:user,password:newPassword,name:zTitle,phone:phoneSchema,email:z.union([z.email().max(254),z.literal('')]),contactPermission:z.literal(true)});
 const clinicSignup=z.union([
-  z.strictObject({username:user,password:clinicPassword}),
-  z.strictObject({identity:identityForm.extend({password:clinicPassword}),clinic:clinicForm}),
+  z.strictObject({username:user,password:newPassword}),
+  z.strictObject({identity:identityForm,clinic:clinicForm}),
 ]);
 type Account={id:string;sandbox_id:string|null;clinic_id:string|null;staff_id:string|null;role:'admin'|'doctor'|'coordinator'|'patient';username:string;password_hash:string;name:string;email:string;phone:string;phone_verified_at:Date|null;disabled_at:Date|null};
 type PatientInvite={id:string;clinic_id:string;patient_id:string;sandbox_id:string;phone:string;name:string};
@@ -192,7 +192,21 @@ async function verifyRequest(path:'Verifications'|'VerificationCheck',form:Recor
 export function accountRoutes({pool,config}:Services){
   const app=new Hono<AppEnv>();
   const limit=async(key:string,n:number,seconds:number)=>{
-    if(!await takeToken(pool,key,n,seconds)) throw new AppError('rate_limited','Too many attempts. Try again later.');
+    if(await takeToken(pool,key,n,seconds)) return;
+    const wait=seconds>=3600?'in about an hour':seconds>60?`in about ${Math.round(seconds/60)} minutes`:'in a minute';
+    throw new AppError('rate_limited',`Too many attempts. Try again ${wait}.`);
+  };
+  /** Asks for the password again before a signed-in person changes how the account is opened. */
+  const confirmPassword=async(account:Account,password:string)=>{
+    const key='identity-confirm:'+account.id;
+    await limit(key,10,900);
+    if(!await matches(password,account.password_hash)) throw new AppError('bad_request','Your current password is not correct.');
+    await pool.query('delete from rate_limits where key=$1',[key]);
+  };
+  /** The account row, locked, if its password is still the one that was just checked. */
+  const lockUnchanged=async(db:Db,account:Account)=>{
+    const current=await one<Account>(db,'select * from accounts where id=$1 and disabled_at is null for update',[account.id]);
+    if(!current||current.password_hash!==account.password_hash) throw new AppError('conflict','Your password was changed somewhere else. Sign in again.');
   };
   app.use('*',async(c,next)=>{await limit('identity-ip:'+clientIpHash(c,config.secret),80,60);await next();});
   app.post('/register-clinic',async c=>{
@@ -240,8 +254,9 @@ export function accountRoutes({pool,config}:Services){
     }),201);
   });
   app.post('/register-patient',async c=>{
-    const {username,password,remember}=await readBody(c,z.strictObject({username:user,password:clinicPassword,remember:z.boolean().optional()}));
-    await limit('identity-patient-signup:'+clientIpHash(c,config.secret),5,3600);
+    const {username,password,remember}=await readBody(c,z.strictObject({username:user,password:newPassword,remember:z.boolean().optional()}));
+    // Patients in one waiting room share the clinic's internet address, so this allows more than a clinic sign-up.
+    await limit('identity-patient-signup:'+clientIpHash(c,config.secret),20,3600);
     await limit('identity-signup:all',100,3600);
     const hashed=await passwordHash(password), recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
@@ -354,7 +369,8 @@ export function accountRoutes({pool,config}:Services){
   app.post('/login',async c=>{
     const b=await readBody(c,z.strictObject({username:user,password:z.string().min(1).max(128),audience:z.literal('patient').optional(),remember:z.boolean().optional()}));
     await limit('identity-login-ip:'+clientIpHash(c,config.secret),25,900);
-    await limit('identity-login-user:'+createHmac('sha256',config.secret).update(b.username).digest('hex'),10,900);
+    const userKey='identity-login-user:'+createHmac('sha256',config.secret).update(b.username).digest('hex');
+    await limit(userKey,10,900);
     const a=await one<Account>(pool,'select * from accounts where username=$1',[b.username]);
     const ok=await matches(b.password,a?.password_hash??'00000000000000000000000000000000:'+('0'.repeat(128)));
     if(!ok||!a||a.disabled_at) throw new AppError('unauthorized','Username or password is incorrect.');
@@ -362,12 +378,14 @@ export function accountRoutes({pool,config}:Services){
     return c.json(await withTx(pool,async tx=>{
       const current=await one<Account>(tx,'select * from accounts where id=$1 and disabled_at is null for update',[a.id]);
       if(!current||current.password_hash!==a.password_hash) throw new AppError('unauthorized','Username or password is incorrect.');
+      // Only wrong passwords should count towards the wait, so a correct one starts the count again.
+      await tx.query('delete from rate_limits where key=$1',[userKey]);
       await identityAudit(tx,current.sandbox_id,current.id,'account.signed_in');
       return loginResult(tx,current,b.remember);
     }));
   });
   app.post('/recover',async c=>{
-    const b=await readBody(c,z.strictObject({username:user,recoveryCode:z.union([tokenSchema,resetCodeSchema]),password:pass}));
+    const b=await readBody(c,z.strictObject({username:user,recoveryCode:z.union([tokenSchema,resetCodeSchema]),password:newPassword}));
     await limit('identity-recover:'+clientIpHash(c,config.secret),8,3600);
     const hashed=await passwordHash(b.password),recoveryCode=newToken();
     return c.json(await withTx(pool,async tx=>{
@@ -384,6 +402,35 @@ export function accountRoutes({pool,config}:Services){
       await revoke(tx,a.id);await identityAudit(tx,a.sandbox_id,a.id,'account.password_recovered');
       return {recoveryCode};
     }));
+  });
+  app.post('/password',async c=>{
+    const b=await readBody(c,z.strictObject({currentPassword:z.string().min(1).max(128),password:newPassword,keep:z.array(tokenSchema).max(3).optional()}));
+    const a=await accountSession(pool,c.req.header('authorization'));
+    await confirmPassword(a,b.currentPassword);
+    const hashed=await passwordHash(b.password);
+    // One browser can hold a login and a clinic session. Both stay; every other device is signed out.
+    const keep=[bearer(c.req.header('authorization'))!,...b.keep??[]].map(hashToken);
+    await withTx(pool,async tx=>{
+      await lockUnchanged(tx,a);
+      await tx.query('update accounts set password_hash=$2 where id=$1',[a.id,hashed]);
+      await tx.query('delete from account_reset_codes where account_id=$1',[a.id]);
+      await tx.query('update account_sessions set revoked_at=now() where account_id=$1 and revoked_at is null and token_hash<>all($2)',[a.id,keep]);
+      await tx.query('update sessions set revoked_at=now() where account_id=$1 and revoked_at is null and token_hash<>all($2)',[a.id,keep]);
+      await identityAudit(tx,a.sandbox_id,a.id,'account.password_changed');
+    });
+    return c.json({ok:true});
+  });
+  app.post('/recovery-code',async c=>{
+    const b=await readBody(c,z.strictObject({currentPassword:z.string().min(1).max(128)}));
+    const a=await accountSession(pool,c.req.header('authorization'));
+    await confirmPassword(a,b.currentPassword);
+    const recoveryCode=newToken();
+    await withTx(pool,async tx=>{
+      await lockUnchanged(tx,a);
+      await tx.query('update accounts set recovery_hash=$2 where id=$1',[a.id,hashToken(recoveryCode)]);
+      await identityAudit(tx,a.sandbox_id,a.id,'account.recovery_code_replaced');
+    });
+    return c.json({recoveryCode});
   });
   app.get('/me',async c=>{
     const a=await accountSession(pool,c.req.header('authorization'));
