@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { AskKnowledgeTopic, AskResult, Intent, Lang, SafetyAnswer } from '../../shared/types.ts';
 import { answerFor } from '../ai/answers.ts';
 import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
-import { pickIntent } from '../ai/llm/tasks.ts';
+import { pickIntent, secondLook } from '../ai/llm/tasks.ts';
 import { askLlm, demoLlm, freeTextLlm } from '../ai/llm/client.ts';
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence, TOPIC_TASKS } from '../ai/knowledge.ts';
 import { checkRedFlags, saysTaken } from '../ai/redflags.ts';
@@ -140,7 +140,18 @@ export async function ask(
   const secondPass = process.env.LLM_QA_SECOND_PASS === 'true';
   const eligible = result.decidedBy === 'abstained' ||
     (secondPass && result.decidedBy === 'classifier');
-  const urgent = intent === 'red_flag' || intent === 'self_harm';
+  let urgent = intent === 'red_flag' || intent === 'self_harm';
+  // The rules decide first and need no network. Where they saw nothing, a model may still raise the alarm.
+  if (!urgent && !highPressure && services.config.llm?.safetyCheck) {
+    const reader = await freeTextLlm(services, session.clinicId).catch(() => null);
+    const alarm = reader ? await secondLook(services, maskQuestion(input.text)).catch(() => null) : null;
+    if (reader && alarm) {
+      intent = alarm;
+      confidence = 0.6;
+      engine = `llm:${reader.provider}`;
+      urgent = true;
+    }
+  }
   const allowRetrieval = !flags.urgent && !highPressure && !urgent && intent !== 'medicine_question' && intent !== 'feel_fine_question';
   const record = allowRetrieval ? recordRequest(input.text) : null;
   const practical = allowRetrieval && !record ? clinicQuestion(input.text) : null;
