@@ -4,12 +4,44 @@ One phase at a time. Each phase is its own pull request, and the next one starts
 
 | Phase | State |
 |---|---|
-| 1. Reliable alerts and available actions | Built and tested, see below |
-| 2. Patient home and mobile design | Not started |
+| 1. Reliable alerts and available actions | Live, see below |
+| 2. Patient home and mobile design | Built and tested, see below |
 | 3. Clinic dashboard and staff workflows | Not started |
 | 4. Onboarding, family access and consent | Not started |
 | 5. Clinical review, calls, reminders and analytics | Not started |
 | 6. Regression testing and release readiness | Not started |
+
+## Phase 2
+
+Baseline: `e77b367` (main on 27 December 2026).
+
+**Now**
+- The patient dashboard starts with a small name and clinic line, then the next task with its two answers. Details and Listen follow.
+- A visit on or before the task's day is a short reminder above the task. Otherwise the appointment card sits below it.
+- The demo's way back to the clinic is in a "Demo" menu. "Share with family" is on the dashboard instead of inside Settings.
+- With no task left to do, the panel lists what is with the clinic. After "I have done this", the message says the clinic will check.
+- On a plan link and in the care plan, the two answers moved above the description and Listen.
+- At 320 px with the largest text, the language button no longer spills into the text size buttons.
+- Ask Saathi and the dashboard pick the next task in one place.
+
+**Answer buttons at 390×844 with A+** (same fictional patient and task, one visit booked five days ahead; top and bottom in px)
+
+| | "I have done this" before | after | "I need help" before | after |
+|---|---|---|---|---|
+| Dashboard, English | 775–839 | 535–599 | 856–920 | 616–680 |
+| Dashboard, Hindi | 849–913 | 563–627 | 930–994 | 644–708 |
+| Dashboard, Kannada | 928–1020 | 629–721 | 1037–1101 | 739–803 |
+| Plan link, English | 795–859 | 587–651 | 871–935 | 663–727 |
+| Plan link, Hindi | 897–961 | 678–742 | 973–1037 | 754–818 |
+| Plan link, Kannada | 875–967 | 619–712 | 979–1043 | 724–788 |
+
+At 320 px with A++ the answers need scrolling (dashboard: 857 to 1297 px), and nothing scrolls sideways.
+
+**Checks.** Server tests 372 pass, type checks and build pass. All 103 browser tests passed, in one full run plus a second run of the two files that had four failures. The failures came from the tests themselves: one still counted eight dashboard links, and one inherited the largest text from an earlier test.
+
+**Not checked:** a real phone, a screen reader and native speakers. The only new words are the "Demo" menu label in Hindi and Kannada.
+
+No database, server, clinical wording or emergency rule changed. Rollback is a redeploy of the previous version.
 
 ## Quick fixes before phase 2
 

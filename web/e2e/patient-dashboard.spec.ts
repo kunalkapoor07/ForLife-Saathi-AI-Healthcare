@@ -48,7 +48,7 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await expect(page.locator('.patient-action')).toHaveText([
     'My care plan', 'My appointments', 'Ask Saathi', 'Call clinic',
   ]);
-  await expect(page.locator('.patient-link')).toHaveText(['My reminders', 'My care timeline', 'Your reports', 'Settings']);
+  await expect(page.locator('.patient-link')).toHaveText(['My reminders', 'My care timeline', 'Your reports', 'Share with family', 'Settings']);
 
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -205,4 +205,83 @@ test('without a clinic number, and for a view-only family member, nothing is off
     await expect(page.getByRole('button', { name: CALLBACK.en })).toHaveCount(0);
     await expect(page.getByRole('link', { name: ui('en', 'callClinic'), exact: true })).toHaveCount(1);
   }
+});
+
+/** The two big answers on the home panel, as they sit on the screen. */
+const answers = (page: Page) => page.locator('.patient-next-answers button').evaluateAll((els) => els.map((e) => {
+  const { top, bottom, height } = e.getBoundingClientRect();
+  return { top, bottom, height };
+}));
+
+async function openHome(page: Page, token: string, lang: 'en' | 'hi' | 'kn', size: 'large' | 'xlarge') {
+  await page.request.patch('/api/p/prefs', { data: { textSize: size }, headers: { Authorization: `Bearer ${token}` } });
+  await page.goto('about:blank');
+  await page.goto('/');
+  await rememberLang(page, token, lang);
+  await page.goto(`/p?showcase=1#t=${token}`);
+  await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  await expect(page.locator('.patient-next')).toContainText(/10/);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test('both answers are on the first screen of a phone, in all three languages', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  const staff = { Authorization: `Bearer ${demo.sessions.doctor}` };
+  const { today } = await (await page.request.get('/api/me', { headers: staff })).json();
+  // A visit before the task puts the reminder above it, which is the tightest case.
+  const day = new Date(Date.parse(today) + 5 * 86_400_000).toISOString().slice(0, 10);
+  const booked = await page.request.post('/api/clinic/operations/appointments', { headers: staff, data: { patientId: patient.id, day, slot: '10:00', purpose: 'consultation' } });
+  expect(booked.ok(), await booked.text()).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ['en', 'hi', 'kn'] as const) {
+    await openHome(page, patient.patientToken, lang, 'large');
+    await expect(page.locator('.patient-visit-first')).toBeVisible();
+    await expect(page.locator('.patient-next')).toHaveCount(1);
+    const boxes = await answers(page);
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) {
+      expect(box.bottom).toBeLessThanOrEqual(844);
+      expect(box.height).toBeGreaterThanOrEqual(56);
+    }
+    expect(boxes[0]!.bottom).toBeLessThan(boxes[1]!.top);
+    await expectNoOverflow(page);
+    await expectNoAxeViolations(page, true);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home-${lang}-390.png` });
+  }
+});
+
+test('at 320 px and the largest text the home scrolls down only, and a focused answer is clear of the emergency line', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const lang of ['en', 'hi', 'kn'] as const) {
+    await openHome(page, patient.patientToken, lang, 'xlarge');
+    await expectNoOverflow(page);
+    const language = page.locator('.patient-access-controls > button');
+    expect(await language.evaluate((e) => (e.querySelector('svg')!.getBoundingClientRect().left >= e.getBoundingClientRect().left))).toBe(true);
+    // The sticky bar stays where it is for this one.
+    const bar = page.getByRole('link', { name: ui(lang, 'emergencyBar') });
+    for (const button of await page.locator('.patient-next-answers button').all()) {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await button.focus();
+      const [focused, emergency] = [await button.boundingBox(), await bar.boundingBox()];
+      expect(focused!.y).toBeGreaterThanOrEqual(emergency!.y + emergency!.height);
+      expect(focused!.y + focused!.height).toBeLessThanOrEqual(640);
+    }
+    await expectNoAxeViolations(page, true);
+  }
+});
+
+test('the demo link sits in a menu, and family sharing is one press away', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  await openHome(page, patient.patientToken, 'en', 'large').catch(() => {});
+  const link = page.getByRole('link', { name: 'Clinic demo' });
+  await expect(link).toBeHidden();
+  await page.locator('.patient-demo-menu > summary').click();
+  await expect(link).toHaveAttribute('href', '/clinic');
+  await page.getByRole('button', { name: ui('en', 'familyTitle') }).click();
+  await expect(page.getByRole('heading', { level: 1, name: ui('en', 'familyTitle') })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
 });

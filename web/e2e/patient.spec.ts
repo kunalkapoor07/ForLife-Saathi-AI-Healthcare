@@ -228,3 +228,19 @@ test('in the help sheet the way back is always on screen', async ({ page }) => {
     }
   }
 });
+
+test('a saved answer says who acts next, and the home shows what the clinic has', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((p) => p.language === 'en')!;
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  const panel = page.locator('.patient-next-card');
+  await panel.getByRole('button', { name: en('iHaveDone') }).click();
+  await page.getByRole('button', { name: en('doneHere') }).click();
+  await expect(page.getByRole('status').filter({ hasText: en('sentDone') })).toContainText(en('state_done_reported'));
+  await page.getByRole('button', { name: en('back'), exact: true }).click();
+  await expect(panel.getByRole('heading', { name: en('nothingNow') })).toBeVisible();
+  await expect(panel.locator('.patient-waiting').filter({ hasText: en('state_done_reported') })).toHaveCount(1);
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page, true);
+});
