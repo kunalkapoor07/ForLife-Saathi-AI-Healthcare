@@ -4,7 +4,7 @@ Design rule: **about a person's care, the model may choose and only approved wor
 
 ## State of the demo
 
-Everything below runs on rules and one small classifier. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. If a host sets one up, a demo may send it a whole question about an approved health topic, such as "walk me through blood pressure", so that it can pick which approved passage to show. With `LLM_GENERAL_ANSWERS=true` a demo also sends general questions that name no person. Other typed questions and doctors' notes are not sent unless `LLM_FREE_TEXT=true`. Real clinic workspaces never use a model.
+Everything below runs on rules and one small classifier. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. If a host sets one up, a demo may send it a whole question about an approved health topic, such as "walk me through blood pressure", so that it can pick which approved passage to show. With `LLM_GENERAL_ANSWERS=true` a demo also sends general questions that name no person. With `LLM_SYMPTOM_ANSWERS=true` it also sends messages about symptoms. Other typed questions and doctors' notes are not sent unless `LLM_FREE_TEXT=true`. Real clinic workspaces never use a model.
 
 ## The four parts
 
@@ -54,6 +54,8 @@ Asking never changes a task. The answer may offer a button, and the person has t
   - The model may instead say that the question is urgent, about self-harm, about a medicine, personal or for the clinic. Then the usual fixed reply appears, and nothing the model wrote.
   - An answer with a dose, a link, the wrong script or too much text is dropped. These checks do not show whether the facts are right.
   - It has been tested only against a stand-in. No clinician has judged real answers.
+- A message about an everyday complaint ("I have leg pain", "I ate too much") gets reviewed home care text with its warning signs (`complaints.ts`), in demo and real workspaces. The clinic still gets the message and the warning-sign buttons still follow. No clinician has checked this wording.
+- With `LLM_SYMPTOM_ANSWERS=true` a demo sends such a message to the model, without the patient's name, numbers or email, and shows its advice as written by AI. A reply that names a drug or a dose is dropped for the reviewed text. It is off by default because the words are personal health information. It has been tested only against a stand-in.
 - With `LLM_SAFETY_CHECK=true` as well, it reads every question in which the rules saw no emergency, including those the rules can answer. It answers `emergency`, `self_harm` or `neither`. The first two give the same fixed reply and urgent item as a rule. It is not asked when the rules have already raised the alarm, so it cannot cancel one. If it fails or is slow, the rules' answer stands. This adds one call and its waiting time to each question.
 - `npm run eval:safety -- <file.jsonl>` compares the rules, the model and both together. It has not been run with a real model. Both sets in this repository were read while the engine was being built, so a fair score needs a new one.
 - The rules run every time. A proposal is dropped if the task type is unknown, the quote is not exactly in the note, or the rules read that phrase as refused, done, conditional or a medicine.

@@ -57,6 +57,11 @@ export async function generalLlm(services: Services, clinicId: string): Promise<
   return services.config.llm?.generalAnswers || services.config.llm?.freeText ? demoLlm(services, clinicId) : null;
 }
 
+/** For a message about how someone feels. It is personal, so it has its own switch. Demo workspaces only. */
+export async function symptomLlm(services: Services, clinicId: string) {
+  return services.config.llm?.symptomAnswers ? demoLlm(services, clinicId) : null;
+}
+
 /** Current Claude models think before they answer, and that counts as output. */
 const THINKING_ROOM = 2000;
 
