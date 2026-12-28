@@ -2,6 +2,7 @@ import { ui } from '../../shared/i18n.ts';
 import { BRING_SOMEONE } from '../../shared/templates.ts';
 import type { AskResult, Intent, Lang, PatientReport, PatientTask } from '../../shared/types.ts';
 import type { HomeSession } from '../context.ts';
+import { normalise } from '../ai/normalise.ts';
 import { one, type Db } from '../db.ts';
 
 type RecordRequest = 'appointment' | 'report';
@@ -67,11 +68,38 @@ const REPORT_EN = [
   /^what(?: is|'s) in my (?:latest |last |new )?report$/u,
 ];
 
+/**
+ * People ask the same thing in many word orders. So a question also counts when
+ * EVERY word in it belongs to the subject, and the words that make it that
+ * question are there. One other word ("cancel", "change", "fasting") and it does not.
+ */
+interface Slots { needs: readonly RegExp[]; words: ReadonlySet<string> }
+const slots = (words: string, ...needs: RegExp[]): Slots => ({ needs, words: new Set(normalise(words).split(' ')) });
+const fits = (question: string, all: readonly Slots[]) => {
+  const text = normalise(question);
+  const words = text.split(' ');
+  return words.length <= 14 && all.some((x) => words.every((word) => x.words.has(word)) && x.needs.every((need) => need.test(text)));
+};
+const FILLER = 'hi hello please saathi can you tell me show i want to know the a an is are my of for do does it so and ok s ';
+const DAYS = 'today tomorrow tonight now week month this next monday tuesday wednesday thursday friday saturday sunday mondays tuesdays wednesdays thursdays fridays saturdays sundays weekends weekend ';
+const APPOINTMENT_SLOTS: Slots[] = [
+  slots(`${FILLER}${DAYS}when whens what whats time date day which any have got there upcoming appointment appointments booked scheduled with doctor dr clinic at on in check am due`,
+    /\bappointments?\b/, /\b(?:when|whens|what|whats|which|any|next|upcoming|have|got|show|check|is)\b/),
+  slots(`${FILLER}${DAYS}when what time date day which should will am have need supposed going see meet visit go come doctor dr again at on`,
+    /\b(?:doctor|dr)\b/, /\b(?:when|what time|which day|what day|what date)\b/, /\b(?:see|meet|visit|go|come)\b/, /^(?!.*\bcan i\b)/),
+  slots('saathi ji meri mera mere mujhe hamari agli agla appointment kab kitne baje time samay din tarikh tareekh ka ki ke ko kya hai hain he h koi kis doctor dr sahab se paas pas milna milne jana jaana dikhana dikhane aana hoga bata batao bataiye do aaj kal is hafte mahine',
+    /\b(?:kab|kitne baje|time|samay|tarikh|tareekh|kya|koi|kis din)\b/, /\bappointment\b|\b(?:doctor|dr)\b.*\b(?:milna|milne|ja+na|dikhana|dikhane|aana)\b/),
+  slots('साथी जी मेरी मेरा मेरे मुझे हमारी अगली अगला अपॉइंटमेंट अपाइंटमेंट अपॉइन्टमेंट मुलाकात कब कितने बजे समय टाइम दिन तारीख का की के को क्या है हैं कोई किस डॉक्टर साहब से पास मिलना मिलने जाना दिखाना दिखाने आना होगा बताओ बताइए आज कल इस हफ्ते महीने',
+    /(?:कब|कितने बजे|समय|टाइम|तारीख|क्या|कोई|किस दिन)/u, /अपॉइंटमेंट|अपाइंटमेंट|अपॉइन्टमेंट|मुलाकात|डॉक्टर.*(?:मिलना|मिलने|जाना|दिखाना|दिखाने|आना)/u),
+  slots('ನನ್ನ ನನಗೆ ನಾನು ಮುಂದಿನ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಭೇಟಿ ಯಾವಾಗ ಯಾವ ದಿನ ಎಷ್ಟು ಗಂಟೆಗೆ ಸಮಯ ದಿನಾಂಕ ಏನು ಇದೆ ಇದೆಯಾ ಇದೆಯೇ ಡಾಕ್ಟರ್ ಡಾಕ್ಟರನ್ನು ವೈದ್ಯರನ್ನು ನೋಡಬೇಕು ಕಾಣಬೇಕು ಮಾಡಬೇಕು ಹೋಗಬೇಕು ಹತ್ತಿರ ಬಳಿ ಹೇಳಿ ತಿಳಿಸಿ ಇಂದು ನಾಳೆ',
+    /ಯಾವಾಗ|ಯಾವ ದಿನ|ಗಂಟೆಗೆ|ಸಮಯ|ದಿನಾಂಕ|ಇದೆಯಾ|ಇದೆಯೇ/u, /ಅಪಾಯಿಂಟ್|ಭೇಟಿ|(?:ಡಾಕ್ಟರ|ವೈದ್ಯರ).*(?:ನೋಡಬೇಕು|ಕಾಣಬೇಕು|ಹೋಗಬೇಕು)/u),
+];
+
 export function recordRequest(question: string): RecordRequest | null {
   const q = normalized(question).replace(/’/gu, "'");
   if (APPOINTMENT_EN.some((pattern) => pattern.test(q))) return 'appointment';
   if (REPORT_EN.some((pattern) => pattern.test(q))) return 'report';
-  return RECORD_INDEX.get(q) ?? null;
+  return RECORD_INDEX.get(q) ?? (fits(question, APPOINTMENT_SLOTS) ? 'appointment' : null);
 }
 
 export function explicitTaskFollowup(question: string): 'when_due' | 'how_prepare' | 'task_detail' | null {
@@ -162,10 +190,29 @@ const CLINIC_PATTERNS: Array<[ClinicQuestion, RegExp]> = [
   ['companion', /^(?:nanna )?(?:maga|magalu|ganda|hendati|yaradaru) (?:nanna )?(?:jothe|jote|jothege|jotege) (?:barabahuda|barbahuda|barabahude)$/u],
 ].map(([kind, pattern]) => [kind as ClinicQuestion, new RegExp((pattern as RegExp).source.normalize('NFKC'), 'u')]);
 
+const CLINIC_SLOTS: Array<[ClinicQuestion, Slots[]]> = [
+  ['hours', [
+    slots(`${FILLER}${DAYS}when what whats time times timing timings hours till until from open opens opening close closes closing closed clinic hospital working at on your will be late how`,
+      /\b(?:clinic|hospital|your|you)\b/, /\b(?:open|opens|opening|close|closes|closing|closed|hours|timings?)\b/),
+    slots('clinic hospital aaj kal kab kitne baje tak se khulta khulti khula band hota hoti rehta rehti hai ka ki time timing samay kya batao bataiye sunday ko', /\b(?:clinic|hospital)\b/, /\b(?:khul\w*|band|time|timing|samay)\b/),
+    slots('क्लिनिक अस्पताल दवाखाना आज कल कब कितने बजे तक से खुलता खुला खुलेगा बंद होता होगा रहता है का की समय टाइम टाइमिंग क्या बताओ बताइए रविवार को', /क्लिनिक|अस्पताल|दवाखाना/u, /खुल|बंद|समय|टाइम/u),
+    slots('ಕ್ಲಿನಿಕ್ ಆಸ್ಪತ್ರೆ ಇಂದು ಇವತ್ತು ನಾಳೆ ಭಾನುವಾರ ಶನಿವಾರ ಸೋಮವಾರ ಯಾವಾಗ ಎಷ್ಟು ಗಂಟೆಗೆ ಗಂಟೆಯವರೆಗೆ ತೆರೆದಿರುತ್ತಾ ತೆರೆದಿರುತ್ತದೆ ತೆರೆದಿರುತ್ತದೆಯೇ ತೆರೆದಿದೆಯೇ ತೆರೆದಿದೆಯಾ ತೆರೆಯುತ್ತದೆ ತೆರೆಯುತ್ತೆ ಮುಚ್ಚುತ್ತದೆ ಮುಚ್ಚುತ್ತೆ ಮುಚ್ಚಿರುತ್ತದೆ ಮುಚ್ಚಿರುತ್ತಾ ಸಮಯ ಏನು', /ಕ್ಲಿನಿಕ್|ಆಸ್ಪತ್ರೆ/u, /ತೆರೆ|ಮುಚ್ಚ|ಸಮಯ/u),
+  ]],
+  ['address', [
+    slots(`${FILLER}give send where whats what located location situated address clinic hospital your exactly at in place find reach get how`, /\b(?:clinic|hospital)\b/, /\b(?:where|address|location|located|reach|get to|find)\b/),
+    slots('clinic hospital kaha kahan kahaan kidhar par pe hai ka pata address location kya do batao bataiye bhejo kaise pahunche pahunchu', /\b(?:clinic|hospital)\b/, /\b(?:kaha+n?|kidhar|pata|address|location|pahunch\w*)\b/),
+    slots('क्लिनिक अस्पताल कहां किधर पर है का पता एड्रेस क्या बताओ बताइए कैसे पहुंचे पहुंचूं', /क्लिनिक|अस्पताल/u, /कहां|किधर|पता|एड्रेस|पहुंच/u),
+  ]],
+  ['companion', [
+    slots(`${FILLER}may could should bring take come go be with me along together together son daughter wife husband sister brother mother father family friend grandson granddaughter relative caregiver someone somebody anyone member one clinic test scan visit appointment room when there allowed`,
+      /\b(?:son|daughter|wife|husband|sister|brother|mother|father|family|friend|grandson|granddaughter|relative|caregiver|someone|somebody|anyone)\b/, /\b(?:bring|come|along|with me|take)\b/, /\b(?:can|may|could|should|allowed)\b/),
+  ]],
+];
+
 /** Whole questions only, like the record questions above. */
 export function clinicQuestion(question: string): ClinicQuestion | null {
   const q = normalized(question).replace(/’/gu, "'");
-  return CLINIC_PATTERNS.find(([, pattern]) => pattern.test(q))?.[0] ?? null;
+  return CLINIC_PATTERNS.find(([, pattern]) => pattern.test(q))?.[0] ?? CLINIC_SLOTS.find(([, all]) => fits(question, all))?.[0] ?? null;
 }
 
 const CLINIC = {

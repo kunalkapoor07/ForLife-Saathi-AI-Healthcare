@@ -49,6 +49,17 @@ export async function freeTextLlm(services: Services, clinicId: string): Promise
   return services.config.llm?.freeText ? demoLlm(services, clinicId) : null;
 }
 
+/**
+ * Lets a public demo send a general question that names no person, such as "what is a cell?".
+ * LLM_FREE_TEXT covers it too, because that already allows any typed question.
+ */
+export async function generalLlm(services: Services, clinicId: string): Promise<LlmConfig | null> {
+  return services.config.llm?.generalAnswers || services.config.llm?.freeText ? demoLlm(services, clinicId) : null;
+}
+
+/** Current Claude models think before they answer, and that counts as output. */
+const THINKING_ROOM = 2000;
+
 /** The request each provider expects. Pure, so tests can check it. */
 export function buildCall(config: LlmConfig, request: LlmRequest): Call {
   const base = config.baseUrl ?? BASE[config.provider];
@@ -67,28 +78,27 @@ export function buildCall(config: LlmConfig, request: LlmRequest): Call {
         read: (j) => ({ text: j.choices[0].message.content, input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 }),
       };
     case 'anthropic':
-      // A forced tool call is the structured output that every model version accepts.
+      // Structured output, not a forced tool call: current Claude models refuse those.
       return {
         url: `${base}/messages`,
         headers: { 'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01' },
         body: {
           model: config.model,
-          max_tokens: request.maxTokens,
+          max_tokens: request.maxTokens + THINKING_ROOM,
           system: request.system,
           messages: [{ role: 'user', content: request.user }],
-          tools: [{ name: 'answer', description: 'Return the answer.', input_schema: request.schema }],
-          tool_choice: { type: 'tool', name: 'answer' },
+          output_config: {
+            format: { type: 'json_schema', schema: request.schema },
+            // Short questions with a person waiting. The 4.5 models and older ones refuse this setting.
+            ...(/-(?:3|4-[0-5]|4-20\d+)(?:-|$)/.test(config.model) ? {} : { effort: 'low' }),
+          },
         },
         read: (j) => {
-          const tools = Array.isArray(j?.content) ? j.content.filter((c: { type?: string } | null) => c?.type === 'tool_use') : [];
-          const tool = tools[0];
-          if (j?.stop_reason !== 'tool_use' || tools.length !== 1 || tool?.name !== 'answer' ||
-              !tool.input || typeof tool.input !== 'object' || Array.isArray(tool.input)) {
-            throw new Error('Invalid Anthropic tool result');
-          }
-          return {
-            text: JSON.stringify(tool.input), input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0,
-          };
+          // Any other stop reason means a refusal or an answer that was cut short.
+          const text = j?.stop_reason === 'end_turn' && Array.isArray(j.content)
+            ? j.content.filter((c: { type?: string } | null) => c?.type === 'text').at(-1)?.text : undefined;
+          if (typeof text !== 'string') throw new Error('Invalid Anthropic result');
+          return { text, input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0 };
         },
       };
     case 'gemini':

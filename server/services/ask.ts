@@ -1,9 +1,11 @@
 import type pg from 'pg';
 import type { AskKnowledgeTopic, AskResult, Intent, Lang, SafetyAnswer } from '../../shared/types.ts';
 import { answerFor } from '../ai/answers.ts';
-import { asksAboutSomethingElse, classifyIntent } from '../ai/intent.ts';
+import { ASPECT_INFO, readEducation } from '../ai/education.ts';
+import { asksAboutSomethingElse, classifyIntent, mentionsCare, namesMissingTask } from '../ai/intent.ts';
+import { answerGeneral, isImpersonal } from '../ai/llm/generalAnswer.ts';
 import { pickIntent, secondLook } from '../ai/llm/tasks.ts';
-import { askLlm, demoLlm, freeTextLlm } from '../ai/llm/client.ts';
+import { askLlm, demoLlm, freeTextLlm, generalLlm } from '../ai/llm/client.ts';
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence, TOPIC_TASKS } from '../ai/knowledge.ts';
 import { checkRedFlags, saysTaken } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
@@ -72,6 +74,8 @@ function localHealthTopic(text: string): { topic: HealthTopic; educational: bool
   return null;
 }
 
+const FIXED_CARD = { type: 'fixed_template' } as const;
+
 const EDUCATION_NOTICE = {
   en: 'General information, not a diagnosis.',
   hi: 'यह सामान्य जानकारी है, निदान नहीं।',
@@ -110,7 +114,7 @@ function maskQuestion(question: string) {
 export async function ask(
   services: Services, session: HomeSession, input: {
     text: string; lang: Lang; via: 'voice' | 'text'; taskId?: string | undefined;
-    previousTopic?: AskKnowledgeTopic | undefined; previousMessageId?: string | undefined;
+    previousTopic?: AskKnowledgeTopic | undefined; previousMessageId?: string | undefined; previousQuestion?: string | undefined;
   },
 ): Promise<AskResult> {
   const { pool } = services;
@@ -156,13 +160,18 @@ export async function ask(
   const record = allowRetrieval ? recordRequest(input.text) : null;
   const practical = allowRetrieval && !record ? clinicQuestion(input.text) : null;
   const taskFollowup = allowRetrieval && input.previousMessageId ? explicitTaskFollowup(input.text) : null;
+  // The same reviewed topics, asked in other words: "why do people get diabetes", "bp kitna hona chahiye".
+  const read = allowRetrieval && !record && !practical && !taskFollowup && !retrievedEducation && !localTopic
+    ? readEducation(input.text, input.previousTopic) : null;
   // Typed questions stay local unless LLM_FREE_TEXT is on, and then only in disposable
   // demos, because masking is not de-identification.
-  const provider = !urgent && !highPressure && !retrievedEducation && !localTopic && !record && !practical && !taskFollowup &&
+  const provider = !urgent && !highPressure && !retrievedEducation && !localTopic && !record && !practical && !taskFollowup && !read &&
     (eligible || (secondPass && intent === 'symptom_or_diagnosis'))
     ? await freeTextLlm(services, session.clinicId).catch(() => null) : null;
+  let modelFailed = false;
   if (provider && eligible) {
     const picked = await pickIntent(services, maskQuestion(input.text)).catch(() => null);
+    modelFailed = picked === null;
     const alreadyClinical = intent === 'medicine_question' || intent === 'symptom_or_diagnosis' || intent === 'feel_fine_question';
     const escalation = picked === 'red_flag' || picked === 'self_harm' ||
       (!alreadyClinical && (picked === 'medicine_question' || picked === 'symptom_or_diagnosis'));
@@ -174,20 +183,52 @@ export async function ask(
   }
 
   // "What is a thyroid test?" from someone who has that test to do is about their own task.
-  const ownTask = retrieved?.topics.length === 1 && !retrieved.detail && TASK_INTENTS.has(intent) ? TOPIC_TASKS[retrieved.topics[0]] : undefined;
+  const aboutTest = retrieved?.topics.length === 1 && !retrieved.detail ? retrieved.topics[0]
+    : read?.topics.length === 1 && read.aspects.every((aspect) => aspect === 'overview' || aspect === 'process') ? read.topics[0] : undefined;
+  const ownTask = aboutTest && TASK_INTENTS.has(intent) ? TOPIC_TASKS[aboutTest] : undefined;
   const needsPlan = record === 'appointment' || practical === 'companion' || !!ownTask || (!record && !retrievedEducation && !localTopic && (taskFollowup || PLAN_INTENTS.has(intent)));
   const [tasks, reports, previousTaskId] = await Promise.all([
     needsPlan ? homeTasks(pool, session, input.lang) : [],
     session.role === 'patient' && (record === 'report' || intent === 'report_status') ? releasedReports(pool, session, input.lang) : [],
     taskFollowup && input.previousMessageId ? recentTask(pool, session, input.previousMessageId) : undefined,
   ]);
-  if (ownTask && tasks.some((task) => task.templateKey === ownTask)) retrievedEducation = undefined;
+  let card = read;
+  if (ownTask && tasks.some((task) => task.templateKey === ownTask)) { retrievedEducation = undefined; card = null; }
+  let offPlan = false;
+  let clearlyRoutine = false;
   if (taskFollowup && previousTaskId && tasks.some((task) => task.id === previousTaskId)) {
     intent = taskFollowup;
     confidence = 1;
-  } else if (!record && !retrievedEducation && !localTopic && TASK_INTENTS.has(intent) && asksAboutSomethingElse(input.text, tasks)) {
+  } else if (card) {
+    // Understood as a health question, so never answered with a task. No reviewed text for it: see below.
+    if (card.aspects.length === 0 && intent !== 'symptom_or_diagnosis') intent = 'out_of_scope';
+  } else if (!record && !practical && !retrievedEducation && !localTopic && TASK_INTENTS.has(intent) &&
+      (asksAboutSomethingElse(input.text, tasks) || namesMissingTask(input.text, tasks) ||
+        // A guess about words that never touch the care plan, such as "how much water should I drink".
+        (result.decidedBy === 'classifier' && result.confidence < 0.6 && !engine.startsWith('llm') && !mentionsCare(input.text)))) {
     // No reviewed source and no task about it: the clinic answers.
     intent = 'out_of_scope';
+    offPlan = true;
+    // Clear what they want to know ("can I eat before the MRI?"), so there is no hidden symptom to ask about.
+    clearlyRoutine = result.confidence >= 0.7 && namesMissingTask(input.text, tasks);
+  }
+
+  // A general question that no reviewed text answers. Claude, or another model, may write this one answer.
+  let general: string | null = null;
+  const noText = allowRetrieval && !record && !practical && !retrievedEducation && !localTopic && !(card && card.aspects.length > 0) && !(taskFollowup && previousTaskId);
+  const unanswered = intent === 'out_of_scope' ? result.decidedBy !== 'safety_rule' || offPlan || !!card
+    : intent === 'symptom_or_diagnosis' || (PLAN_INTENTS.has(intent) && result.decidedBy === 'classifier' && result.confidence < 0.85 && !mentionsCare(input.text));
+  if (noText && unanswered && !modelFailed) {
+    const writer = await generalLlm(services, session.clinicId).catch(() => null);
+    const shareable = (text: string) => services.config.llm?.freeText === true || isImpersonal(text, session.patientName);
+    if (writer && shareable(input.text)) {
+      const previous = input.previousQuestion && shareable(input.previousQuestion) ? maskQuestion(input.previousQuestion) : undefined;
+      const written = await answerGeneral(services, maskQuestion(input.text), input.lang, previous).catch(() => null);
+      const route = { urgent: 'red_flag', self_harm: 'self_harm', medicine: 'medicine_question', personal: 'symptom_or_diagnosis' } as const;
+      if (written?.kind === 'answer') general = written.answer;
+      else if (written && written.kind in route) intent = route[written.kind as keyof typeof route];
+      if (general || (written && written.kind in route)) { engine = `llm:${writer.provider}`; confidence = 0.6; }
+    }
   }
   let answer = answerFor(intent, input.text, {
     lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: previousTaskId ?? input.taskId,
@@ -206,9 +247,26 @@ export async function ask(
       ? companionAnswer(input.lang, tasks, session.clinicPhone) : await clinicInfo(pool, session, input.lang, practical));
     confidence = 1;
   }
+  if (card && card.aspects.length > 0) {
+    const [topic] = card.topics;
+    const parts = card.topics.flatMap((item) => card.aspects.map((aspect) => {
+      const special = aspect === 'overview' || aspect === 'process' ? undefined : ASPECT_INFO[item]?.[aspect];
+      return special ? { text: special.text[input.lang], sources: [special.source] }
+        : { text: educationPassages(item, input.lang, HEALTH_INFO[item][input.lang])[aspect === 'process' ? 'detail' : 'overview'], sources: healthReferences([item]) };
+    }));
+    const sources = [...new Map(parts.flatMap((part) => part.sources).map((source) => [source.url, source])).values()];
+    if (card.topics.length === 1) knowledge = { topic, ...sources[0]!, detail: false };
+    evidence = sources.map((source) => ({ kind: 'health_reference', ...source }));
+    intent = 'symptom_or_diagnosis';
+    confidence = 0.6;
+    answer = { answer: [...new Set(parts.map((part) => part.text)), EDUCATION_NOTICE[input.lang]].join('\n\n'), answerSource: FIXED_CARD, handoff: false, urgent: false };
+  } else if (general) {
+    intent = 'symptom_or_diagnosis';
+    answer = { answer: `${general}\n\n${EDUCATION_NOTICE[input.lang]}`, answerSource: { type: 'ai_general' }, handoff: false, urgent: false };
+  }
   // Exact source-grounded topics may answer without external AI or clinic handoff.
   // Never override emergency or medication routing. New topics are educational-only.
-  if (!record && !practical && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
+  if (!card && !general && !record && !practical && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
       (retrievedEducation || localTopic || (secondPass && provider && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope')))) {
     const modelTopic = secondPass && provider ? await healthTopic(services, maskQuestion(input.text)) : null;
     const modelOrdinary = modelTopic && (modelTopic.topic === 'fever' || modelTopic.topic === 'cold_cough' || modelTopic.topic === 'dehydration') ? modelTopic : null;
@@ -247,7 +305,7 @@ export async function ask(
   }
   // The blind tests show that most missed emergencies end up here, so these messages get a check by buttons.
   // So does a medicine they say they have taken, in case the rules did not see that the dose was wrong.
-  const safetyCheck = !answer.urgent && answer.handoff
+  const safetyCheck = !answer.urgent && answer.handoff && !(clearlyRoutine && intent === 'out_of_scope')
     && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope' || (intent === 'medicine_question' && saysTaken(input.text)));
   if (session.caregiver && !session.caregiver.canAct && !answer.urgent && !highPressure && answer.handoff) {
     answer = { answer: caregiverCallCopy(input.lang), answerSource: { type: 'fixed_template' }, handoff: false, urgent: false, suggestedAction: { type: 'call_clinic' } };

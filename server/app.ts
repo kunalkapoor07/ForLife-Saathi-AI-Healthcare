@@ -116,6 +116,7 @@ export function createApp(services: Services) {
       mode: {
         llm: config.llm !== null,
         freeText: config.llm?.freeText === true,
+        ...(config.llm?.generalAnswers ? { generalAnswers: true } : {}),
         ...(config.llm ? { provider: config.llm.provider } : {}),
         engine: config.llm ? `llm:${config.llm.provider}` : `rules (classifier ${MODEL_VERSION})`,
       },

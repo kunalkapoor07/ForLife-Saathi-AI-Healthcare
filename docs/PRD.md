@@ -58,7 +58,7 @@ No interviews have been done. These jobs come from desk research.
 
 ## 4. Principles
 
-1. **The model may choose, only approved words speak.** Software may pick a task template or an answer. The patient sees only doctor-approved text or fixed templates.
+1. **The model may choose, only approved words speak.** Software may pick a task template or an answer. About their care, the patient sees only doctor-approved text or fixed templates. Since 28 December 2026 a host may let a language model answer general questions that name no person, marked as written by AI ([AI.md](AI.md)).
 2. **Done is not confirmed.** A patient's "Done" is a report. Only clinic staff can confirm.
 3. **A link is optional, the loop is not.** The plan must work by link, by phone call or by printed card. In HelpAge India's 2025 survey in 10 cities, 41% of elders had a smartphone (E19).
 4. **Say why.** Every worklist item carries one plain sentence on why it is there and one next step.

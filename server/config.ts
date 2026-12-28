@@ -12,6 +12,8 @@ export interface LlmConfig {
   timeoutMs: number;
   /** Off unless set: lets demos send typed questions and doctors' notes to the provider. */
   freeText?: boolean;
+  /** Off unless set: lets demos send general questions that name no person, and shows the model's checked answer. */
+  generalAnswers?: boolean;
   /** Off unless set, and needs freeText: a second reader looks for emergencies the rules missed. */
   safetyCheck?: boolean;
   /** Override for tests or a gateway. */
@@ -57,6 +59,7 @@ function readLlm(env: NodeJS.ProcessEnv): LlmConfig | null {
     dailyCap: env.LLM_DAILY_CAP && Number.isInteger(cap) && cap >= 0 ? cap : 200,
     timeoutMs: 8000,
     freeText: env.LLM_FREE_TEXT === 'true',
+    generalAnswers: env.LLM_GENERAL_ANSWERS === 'true',
     safetyCheck: env.LLM_SAFETY_CHECK === 'true',
     ...(env.LLM_BASE_URL ? { baseUrl: env.LLM_BASE_URL } : {}),
   };

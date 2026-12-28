@@ -1,10 +1,11 @@
 import type { AskResult, HelpReason, Intent, Lang, Localized, PatientReport, PatientTask, SuggestedAction } from '../../shared/types.ts';
-import { findTask } from './intent.ts';
+import { ABOUT_SAATHI, findTask, MISSED, THANKS } from './intent.ts';
+import { normalise } from './normalise.ts';
 
 /**
- * Builds every answer a patient hears. "The model may choose, only approved
- * words speak": an answer is made from the doctor-approved plan and the fixed
- * sentences below. No model writes any of it.
+ * Builds the answers about a patient's care, from the doctor-approved plan and
+ * the fixed sentences below. No model writes any of these. The only words from
+ * a model are answers to general questions, in llm/generalAnswer.ts.
  *
  * Hindi and Kannada need a review by a native-speaking clinician.
  */
@@ -73,6 +74,11 @@ const P = {
     hi: 'तैयारी के बारे में कुछ खास नहीं लिखा है। पक्का न हो तो क्लिनिक से पूछ लें।',
     kn: 'ತಯಾರಿ ಬಗ್ಗೆ ವಿಶೇಷವಾಗಿ ಏನೂ ಬರೆದಿಲ್ಲ. ಖಚಿತವಿಲ್ಲದಿದ್ದರೆ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.',
   }),
+  noFood: () => ({
+    en: 'Nothing is written here about food or water. Ask the clinic before you skip a meal.',
+    hi: 'खाने या पानी के बारे में यहाँ कुछ नहीं लिखा है। खाना छोड़ने से पहले क्लिनिक से पूछ लें।',
+    kn: 'ಊಟ ಅಥವಾ ನೀರಿನ ಬಗ್ಗೆ ಇಲ್ಲಿ ಏನೂ ಬರೆದಿಲ್ಲ. ಊಟ ಬಿಡುವ ಮೊದಲು ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  }),
   markDone: ({ title }) => ({
     en: `Did you finish this: ${title}? Press the button to tell the clinic. They will check and confirm.`,
     hi: `क्या यह हो गया: ${title}? क्लिनिक को बताने के लिए बटन दबाएँ। वे देखकर पक्का करेंगे।`,
@@ -138,6 +144,26 @@ const P = {
     hi: 'नमस्ते। आप मुझसे पूछ सकते हैं कि क्या करना है, कब करना है, या तैयारी कैसे करनी है।',
     kn: 'ನಮಸ್ಕಾರ. ಏನು ಮಾಡಬೇಕು, ಯಾವಾಗ ಮಾಡಬೇಕು, ಹೇಗೆ ತಯಾರಾಗಬೇಕು ಎಂದು ನೀವು ನನ್ನನ್ನು ಕೇಳಬಹುದು.',
   }),
+  about: () => ({
+    en: 'I am Saathi, a computer helper for your clinic. I am not a doctor. I can tell you what to do, when, and how to get ready. I can tell you your next appointment, and explain common health words. Questions about medicines or a new problem go to your clinic.',
+    hi: 'मैं साथी हूँ, आपके क्लिनिक का कंप्यूटर सहायक। मैं डॉक्टर नहीं हूँ। मैं बता सकता हूँ कि क्या करना है, कब करना है और तैयारी कैसे करनी है। मैं आपकी अगली अपॉइंटमेंट बता सकता हूँ और सेहत के आम शब्द समझा सकता हूँ। दवा या नई तकलीफ़ के सवाल क्लिनिक को जाते हैं।',
+    kn: 'ನಾನು ಸಾಥಿ, ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನ ಕಂಪ್ಯೂಟರ್ ಸಹಾಯಕ. ನಾನು ಡಾಕ್ಟರ್ ಅಲ್ಲ. ಏನು ಮಾಡಬೇಕು, ಯಾವಾಗ ಮಾಡಬೇಕು, ಹೇಗೆ ತಯಾರಾಗಬೇಕು ಎಂದು ಹೇಳಬಲ್ಲೆ. ನಿಮ್ಮ ಮುಂದಿನ ಭೇಟಿಯನ್ನು ತಿಳಿಸಬಲ್ಲೆ, ಆರೋಗ್ಯದ ಸಾಮಾನ್ಯ ಪದಗಳನ್ನು ವಿವರಿಸಬಲ್ಲೆ. ಔಷಧಿ ಅಥವಾ ಹೊಸ ತೊಂದರೆಯ ಪ್ರಶ್ನೆಗಳು ಕ್ಲಿನಿಕ್‌ಗೆ ಹೋಗುತ್ತವೆ.',
+  }),
+  welcome: () => ({
+    en: 'You are welcome. Ask me any time.',
+    hi: 'आपका स्वागत है। जब चाहें पूछें।',
+    kn: 'ಸಂತೋಷ. ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಿ.',
+  }),
+  noneOverdue: () => ({
+    en: 'You have not missed any date.',
+    hi: 'आपकी कोई तारीख नहीं छूटी है।',
+    kn: 'ನಿಮ್ಮ ಯಾವ ದಿನಾಂಕವೂ ತಪ್ಪಿಲ್ಲ.',
+  }),
+  alreadyTold: ({ title }) => ({
+    en: `You have already told the clinic about this: ${title}. They will check and confirm.`,
+    hi: `यह आप क्लिनिक को पहले ही बता चुके हैं: ${title}। वे देखकर पक्का करेंगे।`,
+    kn: `ಇದನ್ನು ನೀವು ಈಗಾಗಲೇ ಕ್ಲಿನಿಕ್‌ಗೆ ತಿಳಿಸಿದ್ದೀರಿ: ${title}. ಅವರು ನೋಡಿ ಖಚಿತಪಡಿಸುತ್ತಾರೆ.`,
+  }),
 } satisfies Record<string, Phrase>;
 
 export interface AnswerContext {
@@ -153,6 +179,9 @@ export interface AnswerContext {
 }
 
 type Answer = Pick<AskResult, 'answer' | 'answerSource' | 'handoff' | 'urgent' | 'suggestedAction'>;
+
+/** The question is about eating or drinking, or the plan says something about it. */
+const FOOD = /(?<![\p{L}\p{M}])(?:eat|eating|food|breakfast|lunch|dinner|meal|drink|water|tea|coffee|fast|fasting|empty stomach|kha+na?|kha+ke|kha+ kar|khali pet|bhookha|pani|paani|chai|nashta|खाना|खाने|खाकर|खा कर|खा सकत|खाली पेट|भूखे|पानी|चाय|नाश्ता|ಊಟ|ತಿನ್ನ|ತಿಂದ|ತಿಂಡಿ|ಖಾಲಿ ಹೊಟ್ಟೆ|ಉಪವಾಸ|ನೀರು|ಕುಡಿ|ಕಾಫಿ|ಟೀ)/u;
 
 const OPEN: readonly string[] = ['approved', 'understood', 'arranged', 'needs_help'];
 const HELP: Partial<Record<Intent, HelpReason>> = {
@@ -198,8 +227,11 @@ export function answerFor(intent: Intent, question: string, context: AnswerConte
 
     case 'task_list': {
       if (open.length === 0) return fixed(say(P.noTasks));
+      const missed = MISSED.test(normalise(question));
+      const late = open.filter((t) => t.overdue);
+      if (missed && late.length > 0) return { ...planned(late[0]!, late.map((t) => sentence(`${t.title}: ${t.dueText}`)).join(' ')), answerSource: { type: 'approved_plan' } };
       const list = open.map((t) => sentence(`${t.title}: ${t.dueText}`));
-      return { ...planned(open[0]!, [say(P.tasksOpen, { n: String(open.length) }), ...list].join(' ')), answerSource: { type: 'approved_plan' } };
+      return { ...planned(open[0]!, [...(missed ? [say(P.noneOverdue)] : []), say(P.tasksOpen, { n: String(open.length) }), ...list].join(' ')), answerSource: { type: 'approved_plan' } };
     }
     case 'task_detail':
       if (!subject) return fixed(say(P.noTasks));
@@ -213,7 +245,11 @@ export function answerFor(intent: Intent, question: string, context: AnswerConte
     }
     case 'how_prepare':
       if (!subject) return fixed(say(P.noTasks));
-      return planned(subject, [sentence(subject.title), ...(subject.prepare.length ? subject.prepare : [say(P.noPrepare)]), ...note(subject)].join(' '));
+{
+        const written = [...subject.prepare, subject.doctorNote ?? ''].join(' ');
+        const food = FOOD.test(normalise(question)) && !FOOD.test(normalise(written)) ? [say(P.noFood)] : [];
+        return planned(subject, [sentence(subject.title), ...food, ...(subject.prepare.length ? subject.prepare : food.length ? [] : [say(P.noPrepare)]), ...note(subject)].join(' '));
+      }
 
     case 'mark_done':
     case 'done_elsewhere': {
@@ -221,6 +257,7 @@ export function answerFor(intent: Intent, question: string, context: AnswerConte
       const phrase = intent === 'mark_done' ? P.markDone : P.elsewhere;
       const target = mentioned ?? current ?? (open.length === 1 ? open[0] : undefined);
       if (!target) return open.length === 0 ? fixed(say(P.noTasks)) : fixed(say(P.chooseTask));
+      if (target.state === 'done_reported' || target.state === 'done_elsewhere') return planned(target, say(P.alreadyTold, { title: target.title }));
       const text = say(phrase, { title: target.title });
       return target.allowed.includes(to) ? { ...planned(target, text), suggestedAction: { type: 'transition', taskId: target.id, to } } : fixed(say(P.callClinic), { type: 'call_clinic' });
     }
@@ -243,7 +280,9 @@ export function answerFor(intent: Intent, question: string, context: AnswerConte
     }
     case 'repeat_or_louder':
       return fixed(say(P.louder), { type: 'repeat_louder' });
-    case 'greeting_thanks':
-      return fixed(say(P.greeting));
+    case 'greeting_thanks': {
+      const text = normalise(question);
+      return fixed(say(ABOUT_SAATHI.test(text) ? P.about : THANKS.test(text) ? P.welcome : P.greeting));
+    }
   }
 }

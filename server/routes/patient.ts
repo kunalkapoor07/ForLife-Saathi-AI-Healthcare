@@ -63,6 +63,7 @@ export function patientRoutes(services: Services) {
       lang: zLang, via: z.enum(['voice', 'text']).default('text'), taskId: zUuid.optional(),
       previousTopic: z.enum(ASK_KNOWLEDGE_TOPICS).optional(),
       previousMessageId: zUuid.optional(),
+      previousQuestion: z.string().trim().min(1).max(1000).optional(),
     }));
     return c.json(await ask(services, homeOf(c.get('session')), body));
   });
