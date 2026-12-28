@@ -18,7 +18,7 @@ After a visit, advice can stay unfinished because the patient feels fine, needs 
 2. **"Done" is not the end.** A task counts only when the clinic confirms it. A test counts only after the doctor has seen the result.
 3. **One list for the clinic.** Late, stuck and urgent items in a fixed order, each with a reason and one next step. Staff can also phone a patient who has no smartphone and record the answers.
 
-One rule for AI: the model may choose, only approved words speak. A doctor approves every plan and every report text, and can switch each AI feature off.
+One rule for AI: about your care, the model may choose and only approved words speak. A general question, such as "what is a cell?", may get an answer written by AI if the host switches that on, and the screen says so. A doctor approves every plan and every report text, and can switch each AI feature off.
 
 ## What is real here
 
@@ -43,7 +43,7 @@ One rule for AI: the model may choose, only approved words speak. A doctor appro
 | Plan drafter | On | On |
 | Report explainer | Off | Off |
 | Patient questions | On, marked as a trial | **Off** until a doctor turns them on |
-| Language model, if the host sets one up | May pick an approved health passage. It gets typed questions and notes only with `LLM_FREE_TEXT=true` | Never used |
+| Language model, if the host sets one up | May pick an approved health passage. With `LLM_GENERAL_ANSWERS=true` it answers general questions that name no person, and the screen says so. It gets other questions and notes only with `LLM_FREE_TEXT=true` | Never used |
 
 A doctor can change each AI switch in both. Staff codes for a private demo workspace are entered at `/demo-login`; everyone with an account uses `/login`.
 

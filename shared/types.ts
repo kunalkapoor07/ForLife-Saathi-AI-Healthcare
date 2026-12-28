@@ -98,8 +98,8 @@ export interface Me {
    * should stay off in a pilot until a clinician has tested it.
    */
   patientQaTrial?: true;
-  /** freeText: demos may send typed questions and notes to the provider. */
-  mode: { llm: boolean; freeText: boolean; provider?: string; engine: string };
+  /** freeText: demos may send typed questions and notes to the provider. generalAnswers: only general questions that name no person. */
+  mode: { llm: boolean; freeText: boolean; generalAnswers?: boolean; provider?: string; engine: string };
   /** Today's date on the demo clock. */
   today: IsoDate;
   expiresAt: IsoTime;
@@ -805,7 +805,8 @@ export interface AskResult {
   confidence: number;
   answer: string;
   answerLang: Lang;
-  answerSource: { type: 'approved_plan' | 'fixed_template' | 'none'; taskId?: string };
+  /** ai_general: written by a language model, for a general question only. */
+  answerSource: { type: 'approved_plan' | 'fixed_template' | 'ai_general' | 'none'; taskId?: string };
   handoff: boolean;
   urgent: boolean;
   engine: string;

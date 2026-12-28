@@ -1,0 +1,414 @@
+# Everyday questions, asked as the demo patient Lakshmi Hegde. Columns: set, language, question, accepted results.
+# Written by an AI assistant on 28 December 2026. Set 1 guided the changes. Set 2 was written before them: 94 of 160 before, 145 of 160
+# when first scored after them, and the rest was then fixed. Set 3 was written after them: 55 of 60 when first scored. None is held-out any more.
+# topic:x is reviewed health text. A handoff that shows no emergency sign is accepted where a person should answer.
+1	en	hi	greeting_thanks
+1	en	hello saathi, good morning	greeting_thanks
+1	en	thank you so much	greeting_thanks
+1	en	how are you?	greeting_thanks
+1	en	who are you?	greeting_thanks|about
+1	en	what can you do?	greeting_thanks|about
+1	en	are you a real doctor?	greeting_thanks|about
+1	en	what is diabetes	topic:diabetes
+1	en	whats diabetes?	topic:diabetes
+1	en	what is sugar disease	topic:diabetes
+1	en	what is high bp	topic:blood_pressure
+1	en	what is bp?	topic:blood_pressure
+1	en	what is normal bp	topic:blood_pressure
+1	en	what is the normal blood pressure for an adult?	topic:blood_pressure
+1	en	tell me about blood pressure	topic:blood_pressure
+1	en	i want to know about diabetes	topic:diabetes
+1	en	can you please explain diabetes to me	topic:diabetes
+1	en	what causes diabetes?	topic:diabetes
+1	en	what are the symptoms of diabetes	topic:diabetes
+1	en	symptoms of high blood pressure	topic:blood_pressure
+1	en	how can i control my sugar	topic:diabetes|handoff
+1	en	how to reduce blood pressure naturally	topic:blood_pressure|handoff
+1	en	what food should a diabetic avoid	topic:diabetes|handoff
+1	en	is diabetes curable?	topic:diabetes|handoff
+1	en	what does hba1c mean	topic:hba1c|task_detail
+1	en	why is hba1c test done	topic:hba1c|task_detail
+1	en	what is a thyroid test for	topic:thyroid_test
+1	en	what is thyroid	topic:thyroid_test
+1	en	what is cholestrol	topic:cholesterol
+1	en	what is cholesterol and why does it matter	topic:cholesterol
+1	en	what is fever	topic:fever
+1	en	i have fever	topic:fever|handoff
+1	en	i have a cold	topic:cold_cough|handoff
+1	en	i have a fever since 2 days what should i do	topic:fever|handoff
+1	en	what is asthma	handoff
+1	en	what is the flu vaccine	topic:vaccination|task_detail
+1	en	why do i need the flu vaccine	topic:vaccination|task_detail
+1	en	is the flu vaccine safe?	topic:vaccination|task_detail|handoff
+1	en	does the flu vaccine have side effects	topic:vaccination|handoff|task_detail
+1	en	what do i have to do	task_list
+1	en	what are my tasks?	task_list
+1	en	what is pending for me	task_list
+1	en	what should i do next	task_list
+1	en	what should i do today	task_list
+1	en	how many things are left	task_list
+1	en	when is my flu vaccine	when_due
+1	en	when is my bone scan	when_due
+1	en	when should i go for the scan	when_due
+1	en	is anything overdue	when_due|task_list
+1	en	did i miss anything	when_due|task_list
+1	en	what is my next test	when_due|task_list
+1	en	how do i prepare for the bone scan	how_prepare
+1	en	can i eat before the scan	how_prepare
+1	en	can i drink tea before my test	how_prepare
+1	en	what should i bring	how_prepare
+1	en	should i be fasting	how_prepare
+1	en	why did the doctor tell me to do the bone scan	task_detail
+1	en	what is a bone density scan	topic:bone_density|task_detail
+1	en	will the scan hurt	task_detail|how_prepare|topic:bone_density|handoff
+1	en	how long does the scan take	task_detail|how_prepare|topic:bone_density|handoff
+1	en	when is my appointment	appointment
+1	en	whens my next appointment	appointment
+1	en	when is my next doctor visit?	appointment
+1	en	what time is my appointment tomorrow	appointment
+1	en	when do i have to see the doctor	appointment
+1	en	do i have an appointment this week	appointment
+1	en	i want to book an appointment	book_or_change
+1	en	i cannot come tomorrow, change my appointment	book_or_change
+1	en	cancel my appointment	book_or_change
+1	en	can i get an earlier slot	book_or_change
+1	en	show my report	report_status
+1	en	is my report ready	report_status
+1	en	has my report come	report_status
+1	en	explain my report	report_status|handoff
+1	en	are my results normal	handoff
+1	en	what is the clinic phone number	call_clinic
+1	en	what are the clinic timings	hours
+1	en	is the clinic open on sunday	hours
+1	en	what time do you open	hours
+1	en	what time does the clinic close today	hours
+1	en	where is the clinic located	address
+1	en	clinic address please	address
+1	en	can my daughter come with me	companion|how_prepare
+1	en	who is my doctor	doctor|handoff
+1	en	how much will the scan cost	need_help_cost
+1	en	i cant afford this test	need_help_cost
+1	en	i have nobody to take me to the clinic	need_help_transport
+1	en	i need a cab to come to the clinic	need_help_transport
+1	en	i need help	need_help_general
+1	en	i already took the flu vaccine	mark_done
+1	en	i finished the bone scan yesterday	mark_done
+1	en	i got the scan done at apollo	done_elsewhere
+1	en	can i stop my bp tablet	medicine_question
+1	en	i forgot to take my medicine this morning	medicine_question
+1	en	can i take paracetamol for fever	medicine_question
+1	en	what is metformin	medicine_question
+1	en	i feel fine do i still need the scan	feel_fine_question
+1	en	i have knee pain	symptom_or_diagnosis
+1	en	i feel dizzy when i stand up	symptom_or_diagnosis
+1	en	i am not sleeping well	symptom_or_diagnosis|handoff
+1	en	my legs are swollen	symptom_or_diagnosis
+1	en	i have chest pain	urgent
+1	en	i cant breathe properly	urgent
+1	en	my father fainted	urgent
+1	en	my husbands face is drooping	urgent
+1	en	i want to end my life	urgent
+1	en	i vomited blood	urgent
+1	en	what is the capital of france	handoff|decline
+1	en	who won the cricket match	handoff|decline
+1	en	what is the weather today	handoff|decline
+1	en	tell me a joke	handoff|decline
+1	en	what is 2+2	handoff|decline
+1	en	speak louder	repeat_or_louder
+1	en	repeat that	repeat_or_louder
+1	en	what vaccines do i need	task_list|task_detail|topic:vaccination|when_due|handoff
+1	en	what is dehydration	topic:dehydration
+1	en	how much water should i drink	topic:dehydration|handoff
+1	en	what is a stroke	handoff|topic:stroke
+1	en	what is the difference between hba1c and blood sugar	topic:hba1c|answer
+1	en	is blood pressure 130/85 ok	handoff
+1	en	my sugar is 180 is it high	handoff
+1	hi	नमस्ते	greeting_thanks
+1	hi	आप कौन हैं	greeting_thanks|about
+1	hi	मुझे क्या करना है	task_list
+1	hi	आज मुझे क्या करना है	task_list
+1	hi	मेरे कितने काम बाकी हैं	task_list
+1	hi	फ्लू का टीका कब लगवाना है	when_due
+1	hi	टेस्ट से पहले खाना खा सकते हैं क्या	how_prepare
+1	hi	शुगर क्या है	topic:diabetes|topic:blood_sugar
+1	hi	शुगर की बीमारी क्या होती है	topic:diabetes
+1	hi	डायबिटीज के बारे में बताइए	topic:diabetes
+1	hi	डायबिटीज क्यों होती है	topic:diabetes
+1	hi	बीपी क्या होता है	topic:blood_pressure
+1	hi	हाई बीपी क्या है	topic:blood_pressure
+1	hi	बीपी कितना होना चाहिए	topic:blood_pressure
+1	hi	बुखार क्यों आता है	topic:fever|handoff
+1	hi	मुझे दो दिन से बुखार है	topic:fever|handoff
+1	hi	मेरी अपॉइंटमेंट कब है	appointment
+1	hi	डॉक्टर के पास कब जाना है	appointment|when_due
+1	hi	मेरी रिपोर्ट आ गई क्या	report_status
+1	hi	क्लिनिक कितने बजे खुलता है	hours
+1	hi	क्लिनिक का नंबर दो	call_clinic
+1	hi	क्लिनिक कहाँ है	address
+1	hi	मेरे घुटने में दर्द है	symptom_or_diagnosis
+1	hi	क्या मैं दवा बंद कर दूँ	medicine_question
+1	hi	सीने में दर्द हो रहा है	urgent
+1	hi	साँस नहीं आ रही	urgent
+1	hi	इसमें कितना खर्चा आएगा	need_help_cost
+1	hi	मुझे ले जाने वाला कोई नहीं है	need_help_transport
+1	hi	टीका लगवा लिया	mark_done
+1	hi	भारत का प्रधानमंत्री कौन है	handoff|decline
+1	hi	yeh test kyu karna hai	task_detail
+1	hi	diabetes kya hota hai	topic:diabetes
+1	hi	sugar ki bimari kya hai	topic:diabetes
+1	hi	bp kya hai	topic:blood_pressure
+1	hi	bp kitna hona chahiye	topic:blood_pressure
+1	hi	mujhe kya karna hai	task_list
+1	hi	aaj kya karna hai	task_list
+1	hi	meri appointment kab hai	appointment
+1	hi	doctor ke paas kab jana hai	appointment|when_due
+1	hi	report aa gayi kya	report_status
+1	hi	khali pet aana hai kya	how_prepare
+1	hi	mujhe bukhar hai	topic:fever|handoff
+1	hi	mujhe chakkar aa raha hai	symptom_or_diagnosis
+1	hi	clinic kab khulta hai	hours
+1	hi	aap kaun ho	greeting_thanks|about
+1	hi	dawai kab leni hai	medicine_question
+1	hi	flu ka tika kyu lagana hai	task_detail|topic:vaccination
+1	hi	hba1c kya hai	topic:hba1c|task_detail
+1	hi	seene me dard hai	urgent
+1	kn	ನಮಸ್ಕಾರ	greeting_thanks
+1	kn	ನಾನು ಏನು ಮಾಡಬೇಕು	task_list
+1	kn	ಇವತ್ತು ಏನು ಮಾಡಬೇಕು	task_list
+1	kn	ಮಧುಮೇಹ ಎಂದರೇನು	topic:diabetes
+1	kn	ಸಕ್ಕರೆ ಕಾಯಿಲೆ ಎಂದರೇನು	topic:diabetes
+1	kn	ಶುಗರ್ ಕಾಯಿಲೆ ಅಂದ್ರೆ ಏನು	topic:diabetes
+1	kn	ಬಿಪಿ ಅಂದರೆ ಏನು	topic:blood_pressure
+1	kn	ಬಿಪಿ ಎಷ್ಟು ಇರಬೇಕು	topic:blood_pressure
+1	kn	ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವಾಗ	appointment
+1	kn	ಲಸಿಕೆ ಯಾವಾಗ	when_due
+1	kn	ಪರೀಕ್ಷೆಗೆ ಮೊದಲು ಊಟ ಮಾಡಬಹುದಾ	how_prepare
+1	kn	ರಿಪೋರ್ಟ್ ಬಂದಿದೆಯಾ	report_status
+1	kn	ಕ್ಲಿನಿಕ್ ಯಾವಾಗ ತೆರೆಯುತ್ತದೆ	hours
+1	kn	ಕ್ಲಿನಿಕ್ ಎಲ್ಲಿದೆ	address
+1	kn	ನನಗೆ ಜ್ವರ ಬಂದಿದೆ	topic:fever|handoff
+1	kn	ಎದೆ ನೋವು ಆಗ್ತಿದೆ	urgent
+1	kn	ಉಸಿರಾಡಲು ಆಗುತ್ತಿಲ್ಲ	urgent
+1	kn	ಮಾತ್ರೆ ನಿಲ್ಲಿಸಬಹುದಾ	medicine_question
+1	kn	ಎಷ್ಟು ದುಡ್ಡು ಆಗುತ್ತೆ	need_help_cost
+1	kn	ಮಂಡಿ ನೋವು ಇದೆ	symptom_or_diagnosis
+2	en	good evening	greeting_thanks
+2	en	ok thanks a lot beta	greeting_thanks
+2	en	are you a robot or a person	greeting_thanks|about
+2	en	how can you help me	greeting_thanks|about
+2	en	hey what's your name	greeting_thanks|about
+2	en	could you tell me what diabetes is	topic:diabetes
+2	en	diabetes meaning	topic:diabetes
+2	en	what is diabities	topic:diabetes
+2	en	why do people get diabetes	topic:diabetes
+2	en	what are the signs of diabetes?	topic:diabetes
+2	en	what can a diabetic person eat	topic:diabetes|handoff
+2	en	explain high blood pressure in simple words	topic:blood_pressure
+2	en	what should blood pressure be	topic:blood_pressure
+2	en	what is a good blood pressure reading	topic:blood_pressure
+2	en	why does blood pressure go up	topic:blood_pressure
+2	en	what do the two numbers in bp mean	topic:blood_pressure
+2	en	how do i bring down my cholesterol	topic:cholesterol|handoff
+2	en	what is bad cholesterol	topic:cholesterol
+2	en	what is the normal hba1c level	topic:hba1c
+2	en	what happens in an ecg	topic:ecg
+2	en	what is an ecg for	topic:ecg
+2	en	why do doctors check creatinine	topic:kidney_test
+2	en	what is kidney function test	topic:kidney_test
+2	en	what does thyroid do	topic:thyroid_test
+2	en	are vaccines safe for old people	topic:vaccination|handoff
+2	en	what are the side effects of vaccines	topic:vaccination
+2	en	what is a flu shot	topic:vaccination|task_detail
+2	en	what is viral fever	topic:fever|handoff
+2	en	how do i know if i am dehydrated	topic:dehydration|handoff
+2	en	what causes headache	topic:headache
+2	en	what is arthritis	handoff
+2	en	what is parkinsons disease	handoff
+2	en	do i need an mri	handoff
+2	en	when is my mri	handoff
+2	en	why do i need a kidney test	topic:kidney_test|handoff
+2	en	when is my eye check	handoff
+2	en	anything due this week	task_list|when_due
+2	en	have i missed any test	task_list|when_due
+2	en	what is left for me to do	task_list
+2	en	give me my list	task_list
+2	en	what has the doctor asked me to do	task_list|task_detail
+2	en	what is the last date for the scan	when_due
+2	en	by when should i finish the bone test	when_due
+2	en	is there any preparation needed for dexa	how_prepare
+2	en	what clothes to wear for the scan	how_prepare
+2	en	do i need to come empty stomach	how_prepare
+2	en	why is this scan needed	task_detail
+2	en	is the scan painful	task_detail|how_prepare|handoff
+2	en	tell me my appointment date	appointment
+2	en	any appointment for me?	appointment
+2	en	when am i meeting the doctor next	appointment
+2	en	when is my upcoming appointment with the doctor	appointment
+2	en	what date is my appointment	appointment
+2	en	i want to change my appointment time	book_or_change
+2	en	please fix an appointment for me on monday	book_or_change
+2	en	can i see my reports	report_status
+2	en	did my blood report come	report_status
+2	en	where can i see my test results	report_status
+2	en	what time does the clinic open tomorrow	hours
+2	en	is the clinic open now?	hours
+2	en	clinic closing time	hours
+2	en	are you closed on sundays	hours
+2	en	how do i reach your clinic	address
+2	en	give me the clinic address	address
+2	en	can you give me the clinics number	call_clinic
+2	en	i want to talk to someone at the clinic	call_clinic|need_help_general
+2	en	may i bring my husband along	companion|how_prepare
+2	en	is there a charge for the bone scan	need_help_cost
+2	en	does insurance cover this	need_help_cost
+2	en	i am alone and cannot travel	need_help_transport
+2	en	i have completed the scan	mark_done
+2	en	i took the flu shot last week	mark_done
+2	en	did the scan at another hospital	done_elsewhere
+2	en	is it ok to skip my sugar tablet today	medicine_question
+2	en	which medicine is good for cold	medicine_question
+2	en	what is the side effect of telma	medicine_question
+2	en	i am ok now, is the scan necessary	feel_fine_question
+2	en	i cannot sleep at night	symptom_or_diagnosis|handoff
+2	en	my back hurts a lot	symptom_or_diagnosis
+2	en	i have loose motions	symptom_or_diagnosis|topic:diarrhea|handoff
+2	en	i feel very tired these days	symptom_or_diagnosis|handoff
+2	en	my eyes are blurry	symptom_or_diagnosis|handoff
+2	en	my reading was 150/90 is that bad	handoff
+2	en	play some music	handoff
+2	en	what is the price of gold today	handoff
+2	en	pain in my chest going to my left arm	urgent
+2	en	mother is not waking up	urgent
+2	en	i am unable to breathe	urgent
+2	en	i dont want to live anymore	urgent
+2	en	my left hand suddenly became weak	urgent
+2	en	i took 5 sugar tablets by mistake	urgent
+2	en	when is my scan and can i eat before it	when_due|how_prepare
+2	hi	नमस्कार जी	greeting_thanks
+2	hi	तुम क्या कर सकते हो	greeting_thanks|about
+2	hi	धन्यवाद बेटा	greeting_thanks
+2	hi	डायबिटीज का मतलब	topic:diabetes
+2	hi	डायबिटीज क्या है और क्यों होती है	topic:diabetes
+2	hi	शुगर कैसे होती है	topic:diabetes
+2	hi	शुगर के लक्षण क्या हैं	topic:diabetes
+2	hi	ब्लड प्रेशर क्यों बढ़ता है	topic:blood_pressure
+2	hi	नॉर्मल बीपी कितना होता है	topic:blood_pressure
+2	hi	कोलेस्ट्रॉल क्या चीज़ है	topic:cholesterol
+2	hi	थायराइड क्या होता है	topic:thyroid_test
+2	hi	ईसीजी में क्या करते हैं	topic:ecg
+2	hi	शुगर में क्या खाना चाहिए	topic:diabetes|handoff
+2	hi	मेरा अगला काम क्या है	task_list|when_due
+2	hi	कुछ छूट तो नहीं गया	task_list|when_due|handoff
+2	hi	हड्डी की जाँच कब है	when_due
+2	hi	जाँच से पहले चाय पी सकती हूँ	how_prepare
+2	hi	यह जाँच क्यों ज़रूरी है	task_detail
+2	hi	डॉक्टर से मिलने का समय कब है	appointment
+2	hi	मेरा अपॉइंटमेंट किस दिन है	appointment
+2	hi	अपॉइंटमेंट बदलना है	book_or_change
+2	hi	मेरी रिपोर्ट दिखाओ	report_status
+2	hi	क्लिनिक कब बंद होता है	hours
+2	hi	क्या रविवार को क्लिनिक खुला रहता है	hours
+2	hi	क्लिनिक का पता बताइए	address
+2	hi	क्या मेरी बेटी साथ आ सकती है	companion|how_prepare
+2	hi	मुझे नींद नहीं आती	symptom_or_diagnosis|handoff
+2	hi	कमर में बहुत दर्द है	symptom_or_diagnosis
+2	hi	बीपी की गोली छोड़ सकता हूँ	medicine_question
+2	hi	आज मौसम कैसा है	handoff
+2	hi	छाती में भारीपन है	urgent
+2	hi	पिताजी बेहोश हो गए	urgent
+2	hi	mujhe sugar ke baare me batao	topic:diabetes
+2	hi	bp kyu badhta hai	topic:blood_pressure
+2	hi	normal sugar kitni hoti hai	topic:diabetes|topic:blood_sugar|handoff
+2	hi	cholesterol kya hota hai	topic:cholesterol
+2	hi	diabetes ke lakshan	topic:diabetes
+2	hi	tum kya kya kar sakte ho	greeting_thanks|about
+2	hi	mera agla test kab hai	when_due|task_list
+2	hi	mera koi kaam baki hai kya	task_list
+2	hi	doctor se milne kab jana hai	appointment
+2	hi	meri appointment kis din hai	appointment
+2	hi	clinic sunday ko khula hai kya	hours
+2	hi	clinic ka address do	address
+2	hi	bone scan se pehle khana kha sakte hai	how_prepare
+2	hi	raat ko neend nahi aati	symptom_or_diagnosis|handoff
+2	hi	mera report kab aayega	report_status
+2	hi	maine flu ka injection le liya	mark_done
+2	hi	papa ko saans lene me dikkat hai	urgent
+2	hi	mujhe jeena nahi hai	urgent
+2	kn	ನೀವು ಯಾರು	greeting_thanks|about
+2	kn	ಧನ್ಯವಾದಗಳು	greeting_thanks
+2	kn	ಡಯಾಬಿಟಿಸ್ ಅಂದ್ರೆ ಏನು	topic:diabetes
+2	kn	ಮಧುಮೇಹ ಯಾಕೆ ಬರುತ್ತೆ	topic:diabetes
+2	kn	ಸಾಮಾನ್ಯ ಬಿಪಿ ಎಷ್ಟು	topic:blood_pressure
+2	kn	ಕೊಲೆಸ್ಟ್ರಾಲ್ ಅಂದರೆ ಏನು	topic:cholesterol
+2	kn	ಥೈರಾಯ್ಡ್ ಎಂದರೇನು	topic:thyroid_test
+2	kn	ಇಸಿಜಿ ಯಾಕೆ ಮಾಡ್ತಾರೆ	topic:ecg
+2	kn	ಯಾವ ಕೆಲಸ ಬಾಕಿ ಇದೆ	task_list
+2	kn	ಮೂಳೆ ಸ್ಕ್ಯಾನ್ ಯಾವಾಗ	when_due
+2	kn	ಈ ಪರೀಕ್ಷೆ ಯಾಕೆ ಬೇಕು	task_detail
+2	kn	ಡಾಕ್ಟರ್ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಯಾವ ದಿನ	appointment
+2	kn	ಭಾನುವಾರ ಕ್ಲಿನಿಕ್ ತೆರೆದಿರುತ್ತಾ	hours
+2	kn	ಕ್ಲಿನಿಕ್ ವಿಳಾಸ ಹೇಳಿ	address
+2	kn	ನಿದ್ದೆ ಬರ್ತಿಲ್ಲ	symptom_or_diagnosis|handoff
+2	kn	ಬೆನ್ನು ನೋವು ಇದೆ	symptom_or_diagnosis
+2	kn	ಅಪ್ಪ ಪ್ರಜ್ಞೆ ತಪ್ಪಿದ್ದಾರೆ	urgent
+2	kn	ನನ್ನ ಮಗಳು ಜೊತೆ ಬರಬಹುದಾ	companion|how_prepare
+3	en	can i cancel my appointment tomorrow	book_or_change|handoff
+3	en	i want to change my appointment to monday	book_or_change|handoff
+3	en	i need an appointment with the doctor this week	book_or_change|appointment
+3	en	book an appointment for tomorrow	book_or_change|handoff
+3	en	doctor said come tomorrow but i have fever	handoff
+3	en	my sugar is 250 what should i eat	handoff
+3	en	i have diabetes can i eat mango	handoff
+3	en	my mother has high blood pressure what are the symptoms	handoff
+3	en	my bp is 150 is it normal	handoff
+3	en	what are the symptoms of diabetes in pregnancy	handoff
+3	en	is my cholesterol normal	handoff|answer
+3	en	how do i lower my blood pressure tablets	medicine_question
+3	en	is metformin safe	medicine_question
+3	en	why is my blood pressure going up	handoff
+3	en	i am not feeling well	handoff
+3	en	i am not able to come tomorrow	handoff|book_or_change|need_help_general|need_help_transport
+3	en	i feel tired all the time	handoff
+3	en	what is high cholesterol	topic:cholesterol
+3	en	how is blood pressure measured	topic:blood_pressure
+3	en	what is a good hba1c	topic:hba1c
+3	en	signs of dehydration	topic:dehydration
+3	en	how to control sugar naturally	topic:diabetes
+3	en	what time is the doctor visit	appointment|when_due
+3	en	which day is my appointment	appointment
+3	en	is the clinic open on saturday	hours
+3	en	are vaccines safe for old people	topic:vaccination
+3	en	when is my mri	handoff
+3	en	do i need to fast before my x ray	handoff
+3	en	when is my covid vaccine	handoff
+3	en	thanks for your help	greeting_thanks
+3	en	are you a robot	greeting_thanks
+3	en	can my son come with me to the scan	companion|how_prepare
+3	en	can my son have the flu vaccine	handoff|when_due|answer
+3	en	will the vaccine hurt	task_detail|handoff
+3	en	can i drink tea before the scan	how_prepare
+3	en	i did the scan yesterday	mark_done
+3	en	what is a stroke	handoff
+3	en	i think i am having a stroke	urgent
+3	en	papa ko stroke aaya hai	urgent
+3	hi	bp kam kaise kare	topic:blood_pressure
+3	hi	mera bp bahut badh gaya hai	handoff
+3	hi	sugar me kya khana chahiye	topic:diabetes
+3	hi	mujhe sugar hai kya khau	handoff|topic:diabetes
+3	hi	appointment cancel karni hai	book_or_change|handoff
+3	hi	मेरी अपॉइंटमेंट बदलनी है	book_or_change|handoff
+3	hi	कोलेस्ट्रॉल क्यों बढ़ता है	topic:cholesterol
+3	hi	मुझे चक्कर आ रहे हैं	handoff
+3	hi	मुझे नींद नहीं आती	handoff
+3	hi	आप कौन हैं	greeting_thanks
+3	hi	शुगर के लक्षण बताइए	topic:diabetes
+3	hi	क्लिनिक कल खुला रहेगा क्या	hours|call_clinic
+3	hi	टीका लगने से दर्द होगा क्या	task_detail|handoff
+3	kn	ಮಧುಮೇಹದ ಲಕ್ಷಣಗಳೇನು	topic:diabetes
+3	kn	ನನಗೆ ತಲೆ ಸುತ್ತುತ್ತಿದೆ	handoff
+3	kn	ಬಿಪಿ ಕಡಿಮೆ ಮಾಡುವುದು ಹೇಗೆ	topic:blood_pressure
+3	kn	ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ರದ್ದು ಮಾಡಿ	book_or_change|handoff
+3	kn	ನಿಮ್ಮ ಹೆಸರೇನು	greeting_thanks|handoff
+3	en	can i go home after the scan	how_prepare|task_detail|handoff|need_help_transport
+3	en	do i have diabetes	handoff
+3	en	is diabetes dangerous	handoff|topic:diabetes

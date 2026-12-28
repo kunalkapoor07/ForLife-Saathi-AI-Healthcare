@@ -98,7 +98,7 @@ export function patientApi(token: string, onEnded?: () => void) {
     prefs: (p: { language?: Lang; textSize?: TextSize }) => c<{ language: Lang; textSize: TextSize }>('PATCH', '/prefs', p),
     move: (taskId: string, to: PatientMove, helpReason?: HelpReason, note?: string) =>
       c<PatientTask>('POST', `/tasks/${enc(taskId)}/transition`, { to, ...(helpReason ? { helpReason } : {}), ...(note ? { note } : {}) }),
-    ask: (text: string, lang: Lang, via: 'voice' | 'text', context?: { taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string }) =>
+    ask: (text: string, lang: Lang, via: 'voice' | 'text', context?: { taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string; previousQuestion?: string }) =>
       c<AskResult>('POST', '/ask', { text, lang, via, ...context }),
     safetyCheck: (messageId: string, sign: SafetyAnswer, lang: Lang) =>
       c<{ result: AskResult | null }>('POST', `/ask/${enc(messageId)}/check`, { sign, lang }),

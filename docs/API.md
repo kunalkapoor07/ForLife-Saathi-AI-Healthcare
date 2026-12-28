@@ -94,7 +94,7 @@ The browser reads an imported PDF, JPEG or PNG on the device (`web/src/clinic/re
 | `GET /api/p/home?lang=` | Approved tasks, released reports, family members, what this person may do |
 | `PATCH /api/p/prefs` `{language?, textSize?}` | Saves the reader's own settings |
 | `POST /api/p/tasks/:id/transition` `{to, helpReason?, note?}` | "Clear", "done", "done elsewhere", "need help", "no" or `undo` |
-| `POST /api/p/ask` `{text, lang, via, taskId?, previousTopic?, previousMessageId?}` | Answers from the approved plan, a released report, a booked appointment or a reviewed health topic, or passes the question to the clinic. Never changes a task |
+| `POST /api/p/ask` `{text, lang, via, taskId?, previousTopic?, previousMessageId?, previousQuestion?}` | Answers from the approved plan, a released report, a booked appointment or a reviewed health topic, answers a general question with a language model if the host allows it (`answerSource.type` is `ai_general`), or passes the question to the clinic. Never changes a task |
 | | While the clinic is closed, a reply that the clinic has to read carries `clinicClosed`, and the screen tells the patient not to wait and to call 112 |
 | `POST /api/p/ask/:id/check` `{sign, lang}` | The answer to "Is any of this happening right now?", asked when `/ask` returned `safetyCheck`. A sign (`chest_pain`, `breathing`, `stroke`, `bleeding`, `fainted`, `self_harm`, `wrong_dose`, `reading`) makes the message urgent and returns the emergency reply. `none` is noted for staff. Works with questions switched off |
 | `POST /api/p/consent` | Patient adds or removes a family member, or anyone gives or withdraws voice consent. Family access is view only unless `canAct` is sent |

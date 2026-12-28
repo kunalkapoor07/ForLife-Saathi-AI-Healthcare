@@ -37,7 +37,7 @@ const MORE_IN_SOURCE = {
   hi: 'इस विषय पर और जानने के लिए स्रोत खोलें या कोई दूसरा सवाल पूछें।',
   kn: 'ಈ ವಿಷಯದ ಬಗ್ಗೆ ಇನ್ನಷ್ಟು ತಿಳಿಯಲು ಮೂಲವನ್ನು ತೆರೆಯಿರಿ ಅಥವಾ ಬೇರೆ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
 };
-type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string };
+type Question = { q: string; via: 'voice' | 'text'; taskId?: string; previousTopic?: AskKnowledgeTopic; previousMessageId?: string; previousQuestion?: string };
 type Turn = { question: Question; result: AskResult };
 type Destination = Exclude<AskEvidence['kind'], 'health_reference'>;
 
@@ -184,7 +184,9 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
     }
     const taskId = focusTask?.id;
     const previousMessageId = result?.answerSource.type === 'approved_plan' && !result.handoff ? result.messageId : undefined;
-    return send({ q, via, ...(taskId ? { taskId } : {}), ...(previousTopic ? { previousTopic } : {}), ...(previousMessageId ? { previousMessageId } : {}) });
+    // After a general answer, "what are its symptoms?" needs to know what "its" means.
+    const previousQuestion = latest && result && !result.handoff && !result.urgent && (result.knowledge || result.answerSource.type === 'ai_general') ? latest.question.q : undefined;
+    return send({ q, via, ...(previousQuestion ? { previousQuestion } : {}), ...(taskId ? { taskId } : {}), ...(previousTopic ? { previousTopic } : {}), ...(previousMessageId ? { previousMessageId } : {}) });
   }
 
   function newChat() {
@@ -333,6 +335,8 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
           {citation(result)}
           {result.handoff ? (
             <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t(result.clinicClosed ? 'askHandoffClosed' : 'askHandoff')}</p>
+          ) : result.answerSource.type === 'ai_general' ? (
+            <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('askFromAi')}</p>
           ) : !result.evidence && !result.knowledge && result.answerSource.type !== 'none' && (
             <p className="mb-4 flex items-center gap-2 text-leaf"><Icon name="check" />{t(result.answerSource.type === 'approved_plan' ? 'askFromPlan' : 'askFixed')}</p>
           )}

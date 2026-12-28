@@ -35,9 +35,9 @@ const NOT_ABOUT_MEDICINE = s('vaccine\\s+dose|dose\\s+of\\s+(?:the\\s+)?vaccine|
 
 const SYMPTOM_WORD = s(
   [
-    'fever|cough\\w*|cold\\s+and|headaches?|head\\s+is|dizz\\w*|giddy|giddiness|vomit\\w*|nausea|loose\\s+motions?|diarrh\\w*|constipat\\w*|swelling|swollen|rash|itch\\w*|weakness|tired\\s+all|burning|cramps?|numbness|sugar\\s+(?:is\\s+)?(?:high|low)|bp\\s+(?:is\\s+)?(?:high|low)|infection|cancer|tumou?r|diabetes|disease|dangerous|serious',
+    'fever|cough\\w*|cold\\s+and|headaches?|head\\s+is|dizz\\w*|giddy|giddiness|vomit\\w*|nausea|loose\\s+motions?|diarrh\\w*|constipat\\w*|swelling|swollen|rash|itch\\w*|weakness|tired\\s+all|burning|cramps?|numbness|sugar\\s+(?:is\\s+)?(?:high|low)|bp\\s+(?:is\\s+)?(?:high|low)|infection|cancer|tumou?r|diabetes|asthma|ana?emia|arthritis|jaundice|dengue|malaria|tuberculosis|disease|dangerous|serious',
     'bukhaa?r|khaa?ns\\w*|sir\\s*(?:me\\s+)?dard|sar\\s*(?:me\\s+)?dard|chakk?ar|ulti|ultiyan|dast|kabz|soo?j\\w*|suj\\w*|dukh\\s+rah\\w*|khujli|kamzori|kamjori|thakaa?n|jalan|bimaa?ri|beemaa?ri|khatarnaa?k|ghut?ne\\w*\\s+me|pet\\s+(?:me\\s+)?dard|kamar\\s+(?:me\\s+)?dard',
-    'बुखार|खांसी|खाँसी|सिरदर्द|सिर\\s+(?:में\\s+)?दर्द|चक्कर|उल्टी|दस्त|कब्ज|सूज|दुख\\s+रह|खुजली|कमजोरी|थकान|जलन|बीमारी|खतरनाक|पेट\\s+(?:में\\s+)?दर्द|घुटन[ेों]*\\s+(?:में\\s+)?दर्द|कमर\\s+(?:में\\s+)?दर्द|कैंसर',
+    'बुखार|खांसी|खाँसी|सिरदर्द|सिर\\s+(?:में\\s+)?दर्द|चक्कर|उल्टी|दस्त|कब्ज|सूज|दुख\\s+रह|खुजली|कमजोरी|थकान|जलन|बीमारी|खतरनाक|पेट\\s+(?:में\\s+)?दर्द|अस्थमा|दमा(?![\\p{L}\\p{M}])|डेंगू|मलेरिया|पीलिया|घुटन[ेों]*\\s+(?:में\\s+)?दर्द|कमर\\s+(?:में\\s+)?दर्द|कैंसर',
     // Kannada in Latin letters
     'jwara|jvara|kemmu|vaa?nthi|vaa?nti|bhedi|(?:th?ale|hotte|mandi|bennu)\\s*no+vu|th?ale\\s*suttu|susth?u|uu?tha',
     'ಜ್ವರ|ಕೆಮ್ಮು|ತಲೆ\\s*ನೋವು|ತಲೆನೋವು|ತಲೆ\\s*ಸುತ್ತು|ತಲೆಸುತ್ತು|ವಾಂತಿ|ಭೇದಿ|ಮಲಬದ್ಧತೆ|ಊತ|ಊದ|ತುರಿಕೆ|ಸುಸ್ತು|ನಿಶ್ಶಕ್ತಿ|ಉರಿ|ಕಾಯಿಲೆ|ರೋಗ|ಅಪಾಯ(?!ಿ)|ಹೊಟ್ಟೆ\\s*ನೋವು|ಮಂಡಿ\\s*ನೋವು|ಬೆನ್ನು\\s*ನೋವು|ಕ್ಯಾನ್ಸರ್',
@@ -50,6 +50,7 @@ const ILL_WORD = s(
     '(?:forget|forgetting)\\s+(?:things|names|everything|people)|(?:poor|bad|weak|losing\\s+my)\\s+memory|memory\\s+(?:loss|problem|is)|yaa?d+aa?sht|yaad\\s+nahi\\s+reh\\w*|याददाश्त|याद\\s+नहीं\\s+रह|ಮರೆವು|ನೆನಪಿನ\\s*ಶಕ್ತಿ',
     '(?:no|less|lost|loss\\s+of|poor)\\s+(?:my\\s+)?appetite|not\\s+(?:feeling\\s+)?hungry|bhoo?kh?\\s+(?:nahi|nhi|kam)|भूख\\s+(?:नहीं|कम)|ಹಸಿವು?\\s*(?:ಇಲ್ಲ|ಆಗ|ಕಡಿಮೆ)|ಹಸಿವಾಗ',
     '(?:lost|losing)\\s+weight|weight\\s+(?:loss|is\\s+(?:going|dropping|falling))|(?:wajan|vajan|wazan)\\s+(?:kam|ghat)\\w*|वजन\\s+(?:कम|घट)|ತೂಕ\\s*(?:ಕಡಿಮೆ|ಇಳಿ)',
+    'blurr\\w*|insomnia|(?:always|very|so|too|feel|feeling)\\s+tired|(?:not|no|trouble|difficulty|problem)\\s+(?:able\\s+to\\s+)?(?:sleep|sleeping)|(?:can|could)\\s+not\\s+(?:sleep|see)|ne+nd\\s+(?:nahi|nhi|nahin|kam)|dhundh?la|नींद\\s+(?:नहीं|नही|कम)|धुंधला|ನಿದ್ದೆ\\s*(?:ಬರ|ಇಲ್ಲ|ಆಗ|ಕಡಿಮೆ)|ಮಸುಕ',
     'hearing\\s+(?:loss|problem|less|is)|hard\\s+of\\s+hearing|kaa?no?n?\\s+(?:se|me|mein)\\s+(?:\\w+\\s+)?sun\\w*|कान[ोंे]*\\s+(?:से|में)\\s+(?:[\\p{L}\\p{M}]+\\s+)?सुन|ಕಿವಿ\\s*(?:ಕೇಳ|ಸರಿಯಾಗಿ)',
   ].join('|'),
 );
@@ -68,6 +69,8 @@ const REPORT_WORD = s('reports?|results?|sugar|bp|cholesterol|number|test|रि
 const FEEL_FINE = s(
   '(?:i\\s*(?:am|m)|i\\s+feel|feeling|feel)\\s+(?:\\w+\\s+){0,2}?(?:fine|well|good|okay|ok|healthy|better|alright|perfectly)|no\\s+problem\\s+now|nothing\\s+(?:is\\s+)?wrong\\s+with\\s+me|(?:main|mai|mein|me|hum|ab)\\s+(?:\\w+\\s+){0,3}?(?:theek|thik|theekh|thek|swasth|accha|acha|changa|fit)\\s+(?:hoon|hun|hu|hoo|hai|hain|lag|mehsus|feel)|tabiyat\\s+(?:\\w+\\s+){0,2}?(?:theek|thik|acchi|achi)|koi\\s+(?:taklif|takleef|dikkat|pareshani|problem)\\s+(?:nahi|nhi)|(?:मैं|अब|तबीयत|तबियत)\\s+(?:[\\p{L}\\p{M}]+\\s+){0,3}?(?:ठीक|स्वस्थ|अच्छा|अच्छी)|कोई\\s+(?:तकलीफ|परेशानी|दिक्कत)\\s+(?:नहीं|नही)|(?:ನಾನು|ಈಗ|ಆರೋಗ್ಯ)\\s*(?:[\\p{L}\\p{M}]+\\s+){0,3}?(?:ಚೆನ್ನಾಗಿ|ಆರಾಮ|ಆರೋಗ್ಯ|ಹುಷಾರ)|ಏನೂ\\s*(?:ತೊಂದರೆ|ಸಮಸ್ಯೆ)\\s*ಇಲ್ಲ',
 );
+/** "I am not sleeping well" is a complaint. "Nothing is wrong" and "koi taklif nahi" are not. */
+const NOT_FINE = s('not\\s+(?:\\w+\\s+){0,2}?(?:fine|well|good|okay|ok|healthy|better|alright)|(?:theek|thik|accha|acchi)\\s+(?:nahi|nhi|nahin)|(?:ठीक|अच्छा|अच्छी|स्वस्थ)\\s+(?:नहीं|नही)|(?:ಚೆನ್ನಾಗಿ|ಹುಷಾರ|ಆರಾಮ)[\\p{L}\\p{M}]*\\s*ಇಲ್ಲ');
 const STILL_NEEDED = s(
   'still|need|needed|necessary|why|must|have\\s+to|should|required|skip|zaroo?r\\w*|jaroo?r\\w*|jarur\\w*|zarur\\w*|phir\\s+bhi|fir\\s+bhi|kyu\\w*|kyo\\w*|karaa?na|karwaa?na|lagwaa?na|chahiye|जरूर|ज़रूर|फिर\\s+भी|क्यों|कराना|करवाना|लगवाना|चाहिए|ಬೇಕ|ಅಗತ್ಯ|ಯಾಕೆ|ಆದರೂ|ಮಾಡಿಸ',
 );
@@ -90,6 +93,33 @@ const LATIN_KANNADA: Array<[Intent, RegExp]> = [
   ['report_status', /^(?:nanna |nann )?report (?:bandideya|bandidya|bantha|banta|bandide|ready ideya|ready idya)$/u],
 ];
 
+const WHY_THIS = /^why (?:is|do i need|do i have|should i (?:do|get|take|have)) (?:this|the|my|a|an|it)(?: \p{L}+){0,3}$/u;
+
+/** "My sugar is 250", "why is my bp going up": a person's own reading, however the question ends. */
+const READING = '(?:blood\\s+pressure|blood\\s+sugar|bp|b\\s+p|sugar|cholesterol|hba1c|बीपी|शुगर|ब्लड\\s+प्रेशर|कोलेस्ट्रॉल|ಬಿಪಿ|ಶುಗರ್|ರಕ್ತದೊತ್ತಡ)';
+const OWN_READING = s(`(?:my|mera|meri|mere|मेरा|मेरी|ನನ್ನ)\\s+${READING}\\s+(?:is|was|has|keeps|goes|going|went|not|\\d|(?:bahut|zyada|kam|badh|ghat|बहुत|ज्यादा|कम|बढ|घट|ತುಂಬಾ|ಜಾಸ್ತಿ|ಕಡಿಮೆ|ಹೆಚ್ಚ))`);
+const DID_IT = /^(?:i |we )?(?:(?:have|ve) )?(?:already )?(?:did|done|got|finished|completed|had) (?:the|my) (?:\p{L}+ ){0,3}(?:test|scan|vaccine|vaccination|injection|shot|check ?up)(?: done)?(?: (?:already|yesterday|today|last week|this morning))?$/u;
+
+const whole = (...phrases: string[]) => new RegExp(`^(?:${phrases.join('|')})$`, 'u');
+/** Whole questions about the helper itself. */
+export const ABOUT_SAATHI = whole(
+  '(?:so |ok |hi |hello )?(?:who|what) (?:are|r) (?:you|u)', 'what (?:can|do) (?:you|saathi) (?:do|know|help(?: me)? with)', 'how (?:can|do) (?:you|saathi) help(?: me)?',
+  'what can i ask(?: you)?', '(?:who|what) is saathi', 'are you (?:a |an |my )?(?:real )?(?:doctor|nurse|human|person|robot|ai|computer|machine|bot)(?: or (?:a |an )?\\w+)?', '(?:hey |hi |hello )?what (?:is|s) (?:your|ur) name',
+  '(?:aap|tum) (?:kaun|kon) (?:ho|hain|hai)', '(?:aap|tum) kya (?:kya )?kar sakte (?:ho|hain|hai)', '(?:aap|tum)(?:ka|hara) naam kya hai', '(?:kya )?(?:aap|tum) doctor (?:ho|hain|hai)', 'saathi (?:kya|kaun) hai',
+  '(?:आप|तुम) कौन (?:हो|हैं|है)', '(?:आप|तुम) क्या (?:क्या )?कर सकते (?:हो|हैं|है)', '(?:आपका|तुम्हारा) नाम क्या है', '(?:क्या )?(?:आप|तुम) डॉक्टर (?:हो|हैं|है)', 'साथी (?:क्या|कौन) है',
+  '(?:neenu|neevu|nivu) yaaru', '(?:ನೀವು|ನೀನು) ಯಾರು', 'ನೀವು ಏನು (?:ಮಾಡಬಹುದು|ಮಾಡುತ್ತೀರಿ|ಸಹಾಯ ಮಾಡಬಹುದು)', 'ನೀವು (?:ಡಾಕ್ಟರ್|ವೈದ್ಯರಾ|ಡಾಕ್ಟರಾ|ವೈದ್ಯರೇ)',
+);
+export const THANKS = whole(
+  '(?:ok |okay |great |very good |good )?(?:thanks|thank you|thank u|thankyou|thx)(?: (?:so much|very much|a lot|saathi|for (?:the|your) help|for helping(?: me)?|dear|ji))*',
+  '(?:bahut |bohot |bahot )?(?:dhanyavaa?d|dhanyawaa?d|shukriya)(?: (?:saathi|ji|aapka))?', '(?:बहुत )?(?:बहुत )?(?:धन्यवाद|शुक्रिया)(?: (?:साथी|जी|आपका))?', '(?:tumba )?dhanyavaa?da(?:galu)?', '(?:ತುಂಬಾ |ಅನೇಕ )?ಧನ್ಯವಾದ(?:ಗಳು)?',
+);
+/** "Did I miss anything?" asks for the tasks whose date has passed. */
+export const MISSED = whole(
+  '(?:is |do i have |have i got )?(?:there )?any ?(?:thing|task|tasks)?(?: (?:that is|is))? (?:overdue|late|missed)', '(?:what|which)(?: (?:task|tasks|things?|one|ones))? (?:is|are) (?:overdue|late)', '(?:did|have) i miss(?:ed)? (?:anything|something|any (?:test|tests|task|tasks|date|dates|vaccine))', 'am i late(?: for anything)?',
+  '(?:is )?(?:there )?any ?thing due(?: (?:this|next) (?:week|month)| now| today| soon)?',
+  '(?:kya )?(?:mera |meri )?(?:kuch|kuchh|koi kaam|koi test|koi jaa?nch) (?:chhoot|choot|chhut|miss|reh) (?:gaya|gayi|ho gaya|ho gayi)(?: hai)?', '(?:क्या )?(?:मेरा |मेरी )?(?:कुछ|कोई काम|कोई जांच|कोई टेस्ट) (?:छूट|रह|मिस हो) (?:गया|गई)(?: है)?', '(?:मेरा |मेरी )?कुछ (?:छूट|रह) तो नहीं गया(?: है)?', '(?:mera |meri )?kuch+ (?:chhoot|choot|chhut|reh) to(?:h)? (?:nahi|nahin|nhi) gaya(?: hai)?', 'ಏನಾದರೂ (?:ತಪ್ಪಿ ಹೋಗಿದೆಯೇ|ತಪ್ಪಿದೆಯೇ|ತಪ್ಪಿಹೋಗಿದೆಯಾ|ಬಿಟ್ಟು ಹೋಗಿದೆಯಾ)',
+);
+
 export function classifyIntent(input: string): IntentResult {
   const text = normalise(input);
   const rule = (intent: Intent): IntentResult => ({ intent, confidence: 0.95, decidedBy: 'safety_rule' });
@@ -103,11 +133,21 @@ export function classifyIntent(input: string): IntentResult {
 
   if (MEDICINE_WORD.test(text) && !NOT_ABOUT_MEDICINE.test(text)) return rule('medicine_question');
   if (ELSEWHERE.test(text) && DONE.test(text) && !NOT_DONE.test(text)) return rule('done_elsewhere');
-  if (FEEL_FINE.test(text) && STILL_NEEDED.test(text)) return rule('feel_fine_question');
+  if (FEEL_FINE.test(text) && !NOT_FINE.test(text) && STILL_NEEDED.test(text)) return rule('feel_fine_question');
   if (SYMPTOM_WORD.test(text)) return rule('symptom_or_diagnosis');
   if (ILL_WORD.test(text) || (HURTS_HINDI.test(text) && !VACCINE.test(text))) return rule('symptom_or_diagnosis');
   if (PAIN_WORD.test(text) && !TASK_PAIN.test(text)) return rule('symptom_or_diagnosis');
+  if (OWN_READING.test(text)) return rule('symptom_or_diagnosis');
+  if (DID_IT.test(text)) return { intent: 'mark_done', confidence: 0.95, decidedBy: 'phrase_rule' };
   if (RESULT_MEANING.test(text) && REPORT_WORD.test(text)) return rule('symptom_or_diagnosis');
+
+  if (NOT_FINE.test(text) && FEEL_FINE.test(text)) return rule('symptom_or_diagnosis');
+  if (ABOUT_SAATHI.test(text) || THANKS.test(text)) return { intent: 'greeting_thanks', confidence: 0.95, decidedBy: 'phrase_rule' };
+  if (MISSED.test(text)) return { intent: 'task_list', confidence: 0.95, decidedBy: 'phrase_rule' };
+
+  if (PAIN_WORD.test(text) && TASK_PAIN.test(text) && (VACCINE.test(text) || TEST.test(text) || /(?<!\p{L})scan/u.test(text))) {
+    return { intent: 'task_detail', confidence: 0.9, decidedBy: 'phrase_rule' };
+  }
 
   const phrase = LATIN_KANNADA.find(([, pattern]) => pattern.test(text));
   if (phrase) return { intent: phrase[0], confidence: 0.95, decidedBy: 'phrase_rule' };
@@ -122,6 +162,8 @@ export function classifyIntent(input: string): IntentResult {
     // clear enough: a person answers, without telling the patient to call 112.
     return { intent: 'symptom_or_diagnosis', confidence: best.confidence, decidedBy: 'classifier' };
   }
+  // "Why is this scan needed" says nothing about feeling well.
+  if (best.intent === 'feel_fine_question' && !FEEL_FINE.test(text) && WHY_THIS.test(text)) return { ...best, intent: 'task_detail', decidedBy: 'classifier' };
   return { ...best, decidedBy: 'classifier' };
 }
 
@@ -156,13 +198,41 @@ export interface AskableTask {
   kind: string;
 }
 
-/** Null when the words do not point at one of this patient's tasks. */
-export function findTask<T extends AskableTask>(input: string, tasks: T[]): T | null {
+/** Tests and vaccines that no task type covers. */
+const OTHER_TEST = s('mri|x\\s?rays?|c\\s?t\\s+scan|ultrasound|sonography|mammogra\\w*|colonoscopy|endoscopy|biopsy|covid|tetanus|hepatitis|typhoid|cancer|एमआरआई|एक्स\\s?रे|सीटी\\s+स्कैन|अल्ट्रासाउंड|सोनोग्राफी|कोविड|ಎಂಆರ್\\s?ಐ|ಎಕ್ಸ್\\s?ರೇ|ಅಲ್ಟ್ರಾಸೌಂಡ್|ಕೋವಿಡ್');
+/** "Eye check" names a task. "My eyes" alone does not. */
+const BODY_CHECK = s('(?:eyes?|foot|feet|urine|kidney|heart)\\s+(?:check\\s?ups?|check|tests?|exam\\w*|scan)(?![a-z])|(?:aa?nkho?n?|aankh|peshaa?b|gurde|kidney)\\s+(?:ki|ka)\\s+(?:jaa?nch|test|checkup)|(?:आंख|आंखों|पैर|पैरों|पेशाब|किडनी)\\s+(?:की|का)\\s+(?:जांच|टेस्ट)|(?:ಕಣ್ಣಿನ|ಪಾದ|ಪಾದದ|ಮೂತ್ರ|ಕಿಡ್ನಿ)\\s+(?:ಪರೀಕ್ಷೆ|ಟೆಸ್ಟ್)');
+/** Named without doubt. "Eyes", "heart" or "sugar" can come up in a question about another task. */
+const CLEAR_NAMES = new Set<TemplateKey>(['flu_vaccine', 'pneumococcal_vaccine', 'shingles_vaccine', 'hba1c_test', 'lipid_test', 'kidney_test', 'thyroid_test', 'ecg_test', 'bone_density_test']);
+
+/** "When is my MRI?" from someone with no MRI on the plan must not get the date of another test. */
+export function namesMissingTask(input: string, tasks: AskableTask[]): boolean {
+  if (findNamed(input, tasks)) return false;
+  const text = normalise(input);
+  return OTHER_TEST.test(text) || BODY_CHECK.test(text) || TASK_WORDS.some(([key, pattern]) => CLEAR_NAMES.has(key) && pattern.test(text));
+}
+
+/** Words that tie a question to the care plan or the clinic. Without any, a low score may be a general question. */
+const CARE = s('tests?|scans?|check\\s?ups?|vaccin\\w*|injection|visits?|appointments?|reports?|results?|clinic|doctor|dr(?![a-z])|sample|get\\s+ready|before|have\\s+to|jaa?nch|tee?ka|karaa?na|karwaa?na|karna|जांच|टेस्ट|टीक|रिपोर्ट|क्लिनिक|डॉक्टर|कराना|करवाना|करना|पहले|ಪರೀಕ್ಷೆ|ಟೆಸ್ಟ್|ಲಸಿಕೆ|ವರದಿ|ಕ್ಲಿನಿಕ್|ಡಾಕ್ಟರ್|ವೈದ್ಯ|ಮಾಡಬೇಕು|ಮಾಡಿಸ|ಮೊದಲು|beku');
+export function mentionsCare(input: string): boolean {
+  const text = normalise(input);
+  return CARE.test(text) || text.split(' ').some((word) => POINTS_AT_PLAN.has(word)) || TASK_WORDS.some(([key, pattern]) => CLEAR_NAMES.has(key) && pattern.test(text));
+}
+
+function findNamed<T extends AskableTask>(input: string, tasks: T[]): T | null {
   const text = normalise(input);
   for (const [key, pattern] of TASK_WORDS) {
     const task = pattern.test(text) && tasks.find((t) => t.templateKey === key);
     if (task) return task;
   }
+  return null;
+}
+
+/** Null when the words do not point at one of this patient's tasks. */
+export function findTask<T extends AskableTask>(input: string, tasks: T[]): T | null {
+  const named = findNamed(input, tasks);
+  if (named) return named;
+  const text = normalise(input);
   const kind = VACCINE.test(text) ? 'vaccine' : TEST.test(text) ? 'test' : null;
   const sameKind = kind ? tasks.filter((t) => t.kind === kind) : [];
   return sameKind.length === 1 ? sameKind[0]! : null;

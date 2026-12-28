@@ -1,10 +1,10 @@
 # AI
 
-Design rule: **the model may choose, only approved words speak.** Software reads notes, reports and questions. What a patient reads comes from a doctor or from fixed text.
+Design rule: **about a person's care, the model may choose and only approved words speak.** Software reads notes, reports and questions. What a patient reads about their own care comes from a doctor or from fixed text. There is one exception, off by default: a language model may write the answer to a general question, such as "what is a cell?". The screen says that AI wrote it.
 
 ## State of the demo
 
-Everything below runs on rules and one small classifier. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. If a host sets one up, a demo may send it a whole question about an approved health topic, such as "walk me through blood pressure", so that it can pick which approved passage to show. Other typed questions and doctors' notes are not sent unless `LLM_FREE_TEXT=true`. Real clinic workspaces never use a model.
+Everything below runs on rules and one small classifier. Support for OpenAI, Anthropic, Gemini and Groq is written and tested against a stand-in server. If a host sets one up, a demo may send it a whole question about an approved health topic, such as "walk me through blood pressure", so that it can pick which approved passage to show. With `LLM_GENERAL_ANSWERS=true` a demo also sends general questions that name no person. Other typed questions and doctors' notes are not sent unless `LLM_FREE_TEXT=true`. Real clinic workspaces never use a model.
 
 ## The four parts
 
@@ -41,11 +41,19 @@ In this order:
 4. Not sure: the clinic gets the question, and the answer includes the 112 line.
 5. After a symptom question, "not sure", or a medicine question that says a dose was taken, the screen asks "Is any of this happening right now?" with eight signs and "none of these". A sign gives the same reply and urgent item as rule 1. No AI takes part, and the emergency screen opens before the network answers. In the second blind set, 15 of the 17 missed emergencies reach this question. So do 16 of 80 calm messages.
 
+General health questions about a topic with reviewed text are answered from that text (`knowledge.ts`, `education.ts`): what it is, causes, symptoms, normal values, what helps. `education.ts` answers only when it knows every word of the question, so one word such as "my" or "pregnancy" sends it to the clinic. A question that names a test the person does not have on the plan is never answered with another test.
+
 Asking never changes a task. The answer may offer a button, and the person has to press it.
 
 ### 4. An outside language model, if one is set up (`server/ai/llm/`)
 
 - It may pick a passage about an approved health topic. With `LLM_FREE_TEXT=true` it may also propose tasks and pick an intent. All are choices from a list.
+- With `LLM_GENERAL_ANSWERS=true` it may write the answer to a general question that no reviewed text covers (`generalAnswer.ts`). This is the only place where a patient reads a model's words.
+  - The emergency, medicine and symptom rules run first. An emergency or a medicine question is never sent.
+  - Unless `LLM_FREE_TEXT` is on, a question is sent only if it has no "my" or "I have", no relative, no name of this patient, no email address and no long number. This is a word list, so a private detail can still slip through.
+  - The model may instead say that the question is urgent, about self-harm, about a medicine, personal or for the clinic. Then the usual fixed reply appears, and nothing the model wrote.
+  - An answer with a dose, a link, the wrong script or too much text is dropped. These checks do not show whether the facts are right.
+  - It has been tested only against a stand-in. No clinician has judged real answers.
 - With `LLM_SAFETY_CHECK=true` as well, it reads every question in which the rules saw no emergency, including those the rules can answer. It answers `emergency`, `self_harm` or `neither`. The first two give the same fixed reply and urgent item as a rule. It is not asked when the rules have already raised the alarm, so it cannot cancel one. If it fails or is slow, the rules' answer stands. This adds one call and its waiting time to each question.
 - `npm run eval:safety -- <file.jsonl>` compares the rules, the model and both together. It has not been run with a real model. Both sets in this repository were read while the engine was being built, so a fair score needs a new one.
 - The rules run every time. A proposal is dropped if the task type is unknown, the quote is not exactly in the note, or the rules read that phrase as refused, done, conditional or a medicine.
