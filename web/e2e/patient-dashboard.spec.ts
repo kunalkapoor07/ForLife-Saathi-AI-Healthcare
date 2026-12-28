@@ -177,8 +177,13 @@ test('without a clinic number, and for a view-only family member, nothing is off
   // The demo clinic always has a number, so this answer is changed on its way to the page.
   let change = (home: Record<string, unknown>): Record<string, unknown> => ({ ...home, qaEnabled: false, clinic: { ...(home.clinic as object), phone: '' } });
   await page.route('**/api/p/home*', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: response.ok() ? change(await response.json()) : await response.json() });
+    // The page asks again on its own, so an answer can still be on its way when the test moves to the next page.
+    // That answer has nobody left to read it. A real failure leaves the page empty, and the checks below catch it.
+    try {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: response.ok() ? change(body) : body });
+    } catch { await route.abort().catch(() => {}); }
   });
   await page.goto('/');
   await rememberLang(page, patient.patientToken, 'en');
