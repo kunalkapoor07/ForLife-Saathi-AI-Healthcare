@@ -14,6 +14,8 @@ export interface LlmConfig {
   freeText?: boolean;
   /** Off unless set: lets demos send general questions that name no person, and shows the model's checked answer. */
   generalAnswers?: boolean;
+  /** Demo workspaces may send messages about symptoms, without the patient's name. */
+  symptomAnswers?: boolean;
   /** Off unless set, and needs freeText: a second reader looks for emergencies the rules missed. */
   safetyCheck?: boolean;
   /** Override for tests or a gateway. */
@@ -60,6 +62,7 @@ function readLlm(env: NodeJS.ProcessEnv): LlmConfig | null {
     timeoutMs: 8000,
     freeText: env.LLM_FREE_TEXT === 'true',
     generalAnswers: env.LLM_GENERAL_ANSWERS === 'true',
+      symptomAnswers: env.LLM_SYMPTOM_ANSWERS === 'true',
     safetyCheck: env.LLM_SAFETY_CHECK === 'true',
     ...(env.LLM_BASE_URL ? { baseUrl: env.LLM_BASE_URL } : {}),
   };

@@ -1,11 +1,12 @@
 import type pg from 'pg';
 import type { AskKnowledgeTopic, AskResult, Intent, Lang, SafetyAnswer } from '../../shared/types.ts';
 import { answerFor } from '../ai/answers.ts';
+import { clinicHasIt, findComplaints } from '../ai/complaints.ts';
 import { ASPECT_INFO, readEducation } from '../ai/education.ts';
 import { asksAboutSomethingElse, classifyIntent, mentionsCare, namesMissingTask } from '../ai/intent.ts';
-import { answerGeneral, isImpersonal } from '../ai/llm/generalAnswer.ts';
+import { answerAdvice, answerGeneral, isImpersonal, withoutName } from '../ai/llm/generalAnswer.ts';
 import { pickIntent, secondLook } from '../ai/llm/tasks.ts';
-import { askLlm, demoLlm, freeTextLlm, generalLlm } from '../ai/llm/client.ts';
+import { askLlm, demoLlm, freeTextLlm, generalLlm, symptomLlm } from '../ai/llm/client.ts';
 import { asksForEducationDetail, educationBrowseTopic, educationPassages, EXTRA_HEALTH_INFO, HEALTH_SOURCES, healthReferences, isEducationFollowup, retrieveEvidence, TOPIC_TASKS } from '../ai/knowledge.ts';
 import { checkRedFlags, saysTaken } from '../ai/redflags.ts';
 import { audit } from '../audit.ts';
@@ -230,6 +231,25 @@ export async function ask(
       if (general || (written && written.kind in route)) { engine = `llm:${writer.provider}`; confidence = 0.6; }
     }
   }
+  // "I have leg pain": care advice with its warning signs. The clinic still gets the message.
+  // A guess that the words are about the care plan does not count when they name a complaint and nothing about care.
+  const guessed = (PLAN_INTENTS.has(intent) || intent === 'greeting_thanks') && result.decidedBy === 'classifier' && !mentionsCare(input.text);
+  const unwell = allowRetrieval && !urgent && !record && !practical && !(card && card.aspects.length > 0) && !(taskFollowup && previousTaskId) && !retrieved
+    && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope' || guessed) && !(localTopic?.educational);
+  const complaints = unwell ? findComplaints(input.text) : [];
+  let advice: string | null = null;
+  if (unwell && !general && (complaints.length > 0 || intent === 'symptom_or_diagnosis')) {
+    const writer = await symptomLlm(services, session.clinicId).catch(() => null);
+    if (writer) {
+      const written = await answerAdvice(services, maskQuestion(withoutName(input.text, session.patientName)), input.lang).catch(() => null);
+      if (written?.kind === 'answer') advice = written.answer;
+      else if (written?.kind === 'urgent') intent = 'red_flag';
+      else if (written?.kind === 'self_harm') intent = 'self_harm';
+      else if (written?.kind === 'medicine') intent = 'medicine_question';
+      if (written && written.kind !== 'other') { engine = `llm:${writer.provider}`; confidence = 0.6; }
+    }
+    if (intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && (advice || complaints.length > 0)) intent = 'symptom_or_diagnosis';
+  }
   let answer = answerFor(intent, input.text, {
     lang: input.lang, phone: session.clinicPhone, tasks, reports, currentTaskId: previousTaskId ?? input.taskId,
     abstained: intent === 'out_of_scope' && result.decidedBy === 'abstained', highPressure,
@@ -264,9 +284,16 @@ export async function ask(
     intent = 'symptom_or_diagnosis';
     answer = { answer: `${general}\n\n${EDUCATION_NOTICE[input.lang]}`, answerSource: { type: 'ai_general' }, handoff: false, urgent: false };
   }
+  const advised = !general && !highPressure && intent === 'symptom_or_diagnosis' && (advice !== null || complaints.length > 0);
+  if (advised) {
+    const words = advice ? [advice] : complaints.map((item) => item.text[input.lang]);
+    answer = { answer: [...words, EDUCATION_NOTICE[input.lang], clinicHasIt(input.lang, session.clinicPhone)].join('\n\n'),
+      answerSource: advice ? { type: 'ai_general' } : FIXED_CARD, handoff: true, urgent: false, suggestedAction: { type: 'call_clinic' } };
+    if (!advice) evidence = [...new Map(complaints.map((item) => [item.source.url, item.source])).values()].map((source) => ({ kind: 'health_reference' as const, ...source }));
+  }
   // Exact source-grounded topics may answer without external AI or clinic handoff.
   // Never override emergency or medication routing. New topics are educational-only.
-  if (!card && !general && !record && !practical && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
+  if (!card && !general && !advised && !record && !practical && allowRetrieval && !answer.urgent && intent !== 'red_flag' && intent !== 'self_harm' && intent !== 'medicine_question' && intent !== 'feel_fine_question' &&
       (retrievedEducation || localTopic || (secondPass && provider && (intent === 'symptom_or_diagnosis' || intent === 'out_of_scope')))) {
     const modelTopic = secondPass && provider ? await healthTopic(services, maskQuestion(input.text)) : null;
     const modelOrdinary = modelTopic && (modelTopic.topic === 'fever' || modelTopic.topic === 'cold_cough' || modelTopic.topic === 'dehydration') ? modelTopic : null;

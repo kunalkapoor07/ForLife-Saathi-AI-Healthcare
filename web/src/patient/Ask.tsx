@@ -333,6 +333,9 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
           {result.safetyCheck && <SafetyCheck lang={lang} onAnswer={(sign) => void answerCheck(result.messageId, sign)} />}
           <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
           {citation(result)}
+          {result.handoff && result.answerSource.type === 'ai_general' && (
+            <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('askFromAi')}</p>
+          )}
           {result.handoff ? (
             <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t(result.clinicClosed ? 'askHandoffClosed' : 'askHandoff')}</p>
           ) : result.answerSource.type === 'ai_general' ? (
