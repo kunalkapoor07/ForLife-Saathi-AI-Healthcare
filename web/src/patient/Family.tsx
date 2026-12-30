@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { LINK_DAYS, type Caregiver, type LinkDays } from '../../../shared/types.ts';
+import { longDate } from '../lib/dates.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { copyText } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { PatientError, PatientSheet } from './parts.tsx';
+import { clockTime, PatientError, PatientSheet } from './parts.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
 const RELATIONS = ['son', 'daughter', 'spouse', 'other'] as const;
@@ -51,9 +52,19 @@ const WORDS = {
     newLink: 'ಹೊಸ ಲಿಂಕ್ ಮಾಡಿ', newLinkMeans: 'ಹೊಸ ಲಿಂಕ್ ಮಾಡಿದರೆ ಹಳೆಯ ಲಿಂಕ್ ನಿಲ್ಲುತ್ತದೆ.', changed: 'ಬದಲಾಯಿಸಲಾಗಿದೆ. ಇದು ಈಗಲೇ ಅನ್ವಯಿಸುತ್ತದೆ.',
   },
 };
-const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
-const until = (at: string, lang: PatientCtx['lang']) => new Intl.DateTimeFormat(LOCALE[lang],
-  { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(at));
+const until = (at: string, lang: PatientCtx['lang']) => {
+  const day = new Date(Date.parse(at) + 330 * 60_000).toISOString();
+  return `${longDate(day, lang)}, ${clockTime(new Date(at), lang)}`;
+};
+
+/** What a family member can and cannot do. The mark is a tick or a cross, and the words say it too. */
+function Rights({ id, rows }: { id?: string; rows: Array<[can: boolean, words: ReactNode] | false> }) {
+  return (
+    <ul id={id} className="patient-can">
+      {rows.map((row) => row && <li key={String(row[1])} data-can={row[0]}><Icon name={row[0] ? 'check' : 'close'} size="1.2em" /><span>{row[1]}</span></li>)}
+    </ul>
+  );
+}
 
 /** Links are shown once by the server, so keep the new one only while this screen is open. */
 export function Family({ ctx }: { ctx: PatientCtx }) {
@@ -106,10 +117,10 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const phoneField = (
     <div>
       <label className="block font-bold">{w.phone}
-        <input className="field mt-2 min-h-14 rounded-xl border-2 font-normal" type="tel" inputMode="tel" autoComplete="off" maxLength={24} value={phone} placeholder="+91" onChange={(e) => setPhone(e.target.value)} />
+        <input className="field mt-1 font-normal" type="tel" inputMode="tel" autoComplete="off" maxLength={24} value={phone} placeholder="+91" onChange={(e) => setPhone(e.target.value)} />
       </label>
       {phone.trim() !== '' && (
-        <label className="mt-2 flex min-h-14 items-center gap-3">
+        <label className="mt-3 flex min-h-14 items-center gap-3">
           <input type="checkbox" required className="size-7 flex-none accent-pen" checked={phoneOk} onChange={(e) => setPhoneOk(e.target.checked)} />{w.phoneAgree}
         </label>
       )}
@@ -120,38 +131,35 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
       <legend className="mb-2 p-0 font-bold">{w.howLong}</legend>
       <div className="grid grid-cols-2 gap-2">
         {LINK_DAYS.map((n) => (
-          <label key={n} className={`flex min-h-14 items-center gap-3 rounded-xl border-2 bg-white px-4 ${linkDays === n ? 'border-pen font-bold' : 'border-edge'}`}>
-            <input type="radio" name={group} className="size-6 flex-none accent-pen" checked={linkDays === n} onChange={() => setLinkDays(n)} />{w.days.replace('{n}', String(n))}
+          <label key={n} className="patient-choice" data-on={linkDays === n || undefined}>
+            <input type="radio" name={group} checked={linkDays === n} onChange={() => setLinkDays(n)} />{w.days.replace('{n}', String(n))}
           </label>
         ))}
       </div>
-      <p className="mt-2 mb-0">{w.anyone}</p>
+      <p className="mt-2 mb-0 text-soft">{w.anyone}</p>
     </fieldset>
   );
 
   return (
     <>
-      <h1 className="mt-5 mb-1 text-[1.5rem]">{t('familyTitle')}</h1>
+      <h1 className="patient-title">{t('familyTitle')}</h1>
       <p className="mt-0">{t('familySub')}</p>
-      <p>{t('familyWhatSee')}</p>
-      {message && <p role="status" className="rounded-xl bg-leaf-wash p-4 font-semibold text-leaf">{message}</p>}
+      {message && <p role="status" className="rounded-lg bg-leaf-wash p-4 font-semibold text-leaf">{message}</p>}
       {act.error && <PatientError error={act.error} t={t} />}
 
       {active.map((c) => (
-        <section key={c.id} className="mt-4 rounded-2xl border-2 border-pen bg-white p-4">
+        <section key={c.id} className="patient-card mt-4">
           <h2 className="m-0 text-[1.2rem]">{t('familyShared', { name: c.name })}</h2>
-          <p className="mt-1 mb-2">{relName(c.relation)} · <strong>{c.canAct ? w.act : w.view}</strong></p>
-          <ul className="mt-0 mb-3 pl-6">
-            <li className="list-disc">{w.sees} {c.canAct ? w.actMeans : w.readOnly}</li>
-            <li className="list-disc">{c.scheduleAccess ? w.visitsYes : w.visitsNo}</li>
-            {c.phone && <li className="list-disc">{w.phoneShared.replace('{phone}', c.phone)}</li>}
-            <li className="list-disc">{w.never}</li>
-          </ul>
-          <p className="mt-0">{c.linkExpiresAt ? w.works.replace('{time}', until(c.linkExpiresAt, lang)) : w.ended}</p>
+          <p className="mt-1 mb-3">{relName(c.relation)} · <strong>{c.canAct ? w.act : w.view}</strong></p>
+          <Rights rows={[
+            [true, w.sees], c.canAct && [true, w.actMeans], c.scheduleAccess && [true, w.visitsYes], !!c.phone && [true, w.phoneShared.replace('{phone}', c.phone)],
+            !c.canAct && [false, w.readOnly], !c.scheduleAccess && [false, w.visitsNo], [false, w.never],
+          ]} />
+          <p className="my-4 flex items-start gap-3 font-semibold"><Icon name="later" size="1.3em" />{c.linkExpiresAt ? w.works.replace('{time}', until(c.linkExpiresAt, lang)) : w.ended}</p>
           {fresh?.id === c.id && (
-            <div className="mb-4 rounded-xl bg-wash p-3">
+            <div className="mb-4 rounded-lg bg-wash p-4">
               <p className="mt-0">{t('familyLinkReady', { name: c.name })}</p>
-              <p className="my-3 rounded-lg bg-white p-2 text-[0.8rem] break-all select-all">{fresh.url}</p>
+              <p className="my-3 rounded-lg bg-white p-3 text-[0.85rem] break-all select-all">{fresh.url}</p>
               <div className="grid gap-3">
                 <button className="btn btn-xl btn-pen" onClick={() => void copyText(fresh.url).then((ok) => setCopied(ok ? 'yes' : 'no'))}><Icon name="copy" />{t(copied === 'yes' ? 'familyCopied' : 'familyCopy')}</button>
                 {copied === 'no' && <p role="status" className="m-0">{t('familyCopyFail')}</p>}
@@ -162,51 +170,67 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
           <div className="grid gap-3">
             <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { canAct: !c.canAct })}>{c.canAct ? w.stopAct : w.allowAct}</button>
             <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { scheduleAccess: !c.scheduleAccess })}>{c.scheduleAccess ? w.stopVisits : w.allowVisits}</button>
+            <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
+          </div>
+          <div className="mt-5 grid gap-3 border-t border-hair pt-5">
+            {howLong(`days-${c.id}`)}
+            <button className="btn btn-xl w-full" disabled={act.busy} aria-describedby={`new-link-${c.id}`} onClick={() => void renew(c)}>{w.newLink}</button>
+            <p id={`new-link-${c.id}`} className="m-0 text-soft">{w.newLinkMeans}</p>
+          </div>
+          <div className="mt-5 border-t border-hair pt-3">
             {c.phone ? (
-              <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { phone: null })}>{w.phoneRemove}</button>
+              <button className="btn btn-xl mt-2 w-full" disabled={act.busy} onClick={() => void change(c.id, { phone: null })}>{w.phoneRemove}</button>
             ) : (
-              <details className="rounded-xl border-2 border-line p-3">
-                <summary className="flex min-h-11 cursor-pointer items-center font-bold text-pen">{w.phoneAdd}</summary>
-                <form className="mt-2 grid gap-3" onSubmit={(e) => { e.preventDefault(); void change(c.id, { phone: phone.trim() }).then(() => { setPhone(''); setPhoneOk(false); }); }}>
+              <details className="patient-fold">
+                <summary>{w.phoneAdd}</summary>
+                <form className="patient-fold-body grid gap-3" onSubmit={(e) => { e.preventDefault(); void change(c.id, { phone: phone.trim() }).then(() => { setPhone(''); setPhoneOk(false); }); }}>
                   {phoneField}
-                  <button className="btn btn-xl btn-pen" disabled={act.busy || !phone.trim() || !phoneOk}>{w.phoneSave}</button>
+                  <button className="btn btn-xl" disabled={act.busy || !phone.trim() || !phoneOk}>{w.phoneSave}</button>
                 </form>
               </details>
             )}
-            {howLong(`days-${c.id}`)}
-            <button className="btn btn-xl w-full" disabled={act.busy} aria-describedby={`new-link-${c.id}`} onClick={() => void renew(c)}>{w.newLink}</button>
-            <p id={`new-link-${c.id}`} className="m-0">{w.newLinkMeans}</p>
-            <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
           </div>
         </section>
       ))}
 
       {active.length === 0 && (
-        <form onSubmit={share} className="mt-5 grid gap-5 rounded-2xl border-2 border-line bg-white p-4">
+        <form onSubmit={share} className="patient-card mt-4 grid gap-6">
           <label className="block font-bold">
             {t('familyName')}
-            <input className="field mt-2 min-h-14 rounded-xl border-2 font-normal" value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} required />
+            <input className="field mt-1 font-normal" value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} required />
           </label>
-          <fieldset className="m-0 grid gap-2 border-0 p-0">
+          <fieldset className="m-0 border-0 p-0">
             <legend className="mb-2 p-0 font-bold">{t('familyRelation')}</legend>
-            {RELATIONS.map((r) => (
-              <label key={r} className={`flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 ${relation === r ? 'border-pen bg-wash font-bold' : 'border-edge'}`}>
-                <input type="radio" name="relation" className="size-6 accent-pen" checked={relation === r} onChange={() => setRelation(r)} />
-                {t(`rel_${r}`)}
-              </label>
-            ))}
+            <div className="patient-choices">
+              {RELATIONS.map((r) => (
+                <label key={r} className="patient-choice" data-on={relation === r || undefined}>
+                  <input type="radio" name="relation" checked={relation === r} onChange={() => setRelation(r)} />
+                  {t(`rel_${r}`)}
+                </label>
+              ))}
+            </div>
           </fieldset>
-          <p className="m-0"><strong>{w.view}.</strong> {w.sees} {w.readOnly} {w.never}</p>
-          <label className="flex min-h-14 items-center gap-3">
-            <input type="checkbox" aria-describedby="act-means" className="size-7 flex-none accent-pen" checked={canAct} onChange={(e) => setCanAct(e.target.checked)} />
-            {t('familyCanAct')}
-          </label>
-          <p id="act-means" className="m-0">{w.actMeans}</p>
-          <label className="flex min-h-14 items-center gap-3">
-            <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
-            {w.schedule}
-          </label>
-          {phoneField}
+          <fieldset className="m-0 border-0 p-0">
+            <legend className="mb-3 p-0 font-bold">{t('familyWhatSee')}</legend>
+            <div className="grid gap-3">
+              {([[false, w.view, [[true, w.sees], [false, w.readOnly]]], [true, w.act, [[true, w.sees], [true, w.actMeans]]]] as const).map(([act_, title, rows]) => (
+                <div key={title} className="patient-access" data-on={canAct === act_ || undefined}>
+                  <label className="text-[1.1rem] font-bold">
+                    <input type="radio" name="access" aria-describedby={`access-${act_}`} checked={canAct === act_} onChange={() => setCanAct(act_)} />{title}
+                  </label>
+                  <Rights id={`access-${act_}`} rows={rows.map(([can, words]) => [can, words])} />
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 mb-0 flex items-start gap-3 font-semibold"><Icon name="eyeOff" size="1.3em" />{w.never}</p>
+          </fieldset>
+          <div className="grid gap-3">
+            <label className="flex min-h-14 items-center gap-3">
+              <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
+              {w.schedule}
+            </label>
+            {phoneField}
+          </div>
           {howLong('days-new')}
           <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim()}>{t('familyShare')}</button>
         </form>

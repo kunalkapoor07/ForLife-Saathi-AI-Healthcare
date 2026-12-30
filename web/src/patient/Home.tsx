@@ -3,7 +3,7 @@ import type { PatientTask } from '../../../shared/types.ts';
 import { longDate } from '../lib/dates.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { Icon, type IconName } from '../ui/icons.tsx';
-import { ListenButton, PageLeaf, PatientError } from './parts.tsx';
+import { DayLeaf, ListenButton, PageLeaf, PatientError, StepList } from './parts.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
 
@@ -19,7 +19,7 @@ export function speakable(task: PatientTask, prepareLabel: string) {
   return [task.title, task.what, task.why, task.dueText, ...(task.prepare.length ? [prepareLabel, ...task.prepare] : [])].filter(Boolean).map(end).join(' ');
 }
 
-export function Home({ ctx, notice, setNotice, open, compact = false, initialTaskId }: { compact?: boolean; initialTaskId?: string | undefined; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
+export function Home({ ctx, notice, setNotice, open, compact = false, title, initialTaskId }: { compact?: boolean; title?: string; initialTaskId?: string | undefined; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
   const { home, t, lang, api, reload } = ctx;
   const [picked, setPicked] = useState<string | null>(initialTaskId ?? null);
   const [flow, setFlow] = useState<Flow | null>(null);
@@ -50,18 +50,15 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
 
   return (
     <>
-      <h1 className="mt-3 mb-1 text-[1.5rem]">{t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
+      <h1 className={`patient-title ${caregiver || compact ? '' : 'mb-0'}`}>{compact && title ? title : t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
       {caregiver ? (
-        <div className="mb-5 rounded-xl border-2 border-pen bg-wash p-4">
-          <p className="m-0 font-semibold">{t('careBanner', { name: home.patient.name })}</p>
-          <p className="mt-1 mb-0">{home.canAct ? t('careCanAct') : t('careViewOnly', { name: home.patient.name })} {t('careOnlyShared')}</p>
-        </div>
-      ) : (
-        <p className="mt-0 mb-3">{t('from', { clinic: home.clinic.name })}</p>
+        <div className="mb-6"><FamilyRights ctx={ctx} /></div>
+      ) : compact ? <div className="mb-5" /> : (
+        <p className="mt-0 mb-5 text-soft">{t('from', { clinic: home.clinic.name })}</p>
       )}
 
       {notice && (
-        <div ref={noticeRef} tabIndex={-1} role="status" className="mb-6 rounded-xl border-2 border-leaf bg-leaf-wash p-4 outline-none">
+        <div ref={noticeRef} tabIndex={-1} role="status" className="mb-6 rounded-xl border border-leaf bg-leaf-wash p-4 outline-none">
           <p className="m-0 flex items-start gap-3 font-semibold"><Icon name="check" size="1.4em" />{notice.text}</p>
           {notice.detail && <p className="mt-2 mb-0">{notice.detail}</p>}
           <div className="mt-3 flex flex-wrap gap-3">
@@ -86,7 +83,7 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
               {can('needs_help') && <button className="btn btn-xl btn-help" onClick={() => setFlow('help')}><Icon name="help" />{t('iNeedHelp')}</button>}
             </div>
             <p className="mt-4 mb-4">{task.what}</p>
-            <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly />
+            <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly quiet />
             <Fact label={t('why')}>{task.why}</Fact>
             {task.prepare.length > 0 && (
               <Fact label={t('prepare')}>
@@ -94,8 +91,9 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
               </Fact>
             )}
             {task.doctorNote && <Fact label={t('doctorSays')}>{task.doctorNote}</Fact>}
+            <Fact label={t('whereStands')}><StepList task={task} lang={lang} label={t('whereStands')} family={caregiver} /></Fact>
             {can('understood') && (
-              <div className="mt-5 rounded-xl bg-wash p-4">
+              <div className="mt-5 rounded-lg bg-wash p-4">
                 <p className="mt-0 mb-3 text-[1.1rem] font-bold">{t('isItClear')}</p>
                 <div className="grid gap-3">
                   <button
@@ -127,11 +125,12 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
       )}
 
       {rest.length > 0 && (
-        <List title={t('alsoToDo')}>
+        <List title={t('alsoToDo')} joined>
           {rest.map((x) => (
             <li key={x.id}>
-              <button className="btn btn-xl w-full justify-between text-left" onClick={() => { setPicked(x.id); setNotice(null); window.scrollTo(0, 0); }}>
-                <span><span className="block">{x.title}</span><span className="block text-[1rem] font-normal">{x.dueText}</span></span>
+              <button className="patient-row" onClick={() => { setPicked(x.id); setNotice(null); window.scrollTo(0, 0); }}>
+                {x.dueOn && <DayLeaf day={x.dueOn} lang={lang} tone={x.overdue ? 'late' : 'plain'} />}
+                <span>{x.title}<span className="block text-[0.95rem] font-normal text-soft">{x.dueText}</span></span>
                 <Icon name="next" />
               </button>
             </li>
@@ -140,21 +139,21 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
       )}
       {waiting.length > 0 && (
         <List title={t('waitingTasks')}>
-          {waiting.map((x) => <StatusRow key={x.id} task={x} t={t} travel={<TravelLine task={x} ctx={ctx} />} busy={act.busy} onUndo={() => void undo(x.id)} />)}
+          {waiting.map((x) => <StatusRow key={x.id} task={x} ctx={ctx} travel={<TravelLine task={x} ctx={ctx} />} busy={act.busy} onUndo={() => void undo(x.id)} />)}
         </List>
       )}
       {finished.length > 0 && (
         <List title={t('finishedTasks')}>
-          {finished.map((x) => <StatusRow key={x.id} task={x} t={t} busy={act.busy} onUndo={() => void undo(x.id)} />)}
+          {finished.map((x) => <StatusRow key={x.id} task={x} ctx={ctx} busy={act.busy} onUndo={() => void undo(x.id)} />)}
         </List>
       )}
 
-      {!caregiver && !compact && <PatientTools ctx={ctx} />}
+      {!caregiver && !compact && <div className="patient-card mt-8"><PatientTools ctx={ctx} /></div>}
       {!caregiver && !compact && (
-        <nav aria-label={t('allTasks')} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3">
+        <nav aria-label={t('allTasks')} className="patient-list mt-6">
           <Row icon="file" onClick={() => open('reports')} count={home.reports.length}>{t('reports')}</Row>
           <Row icon="people" onClick={() => open('family')}>{t('familyTitle')}</Row>
-          <a className="btn btn-xl justify-start" href={ctx.account?'/p/print':`/p/print#t=${ctx.token}`}><Icon name="print" />{t('print')}</a>
+          <a className="patient-row" href={ctx.account ? '/p/print' : `/p/print#t=${ctx.token}`}><Icon name="print" size="1.3em" /><span>{t('print')}</span><Icon name="next" /></a>
         </nav>
       )}
 
@@ -163,12 +162,26 @@ export function Home({ ctx, notice, setNotice, open, compact = false, initialTas
   );
 }
 
+/** Whose tasks a family member is looking at, and what they may do about them. */
+export function FamilyRights({ ctx: { home, t }, short = false }: { ctx: PatientCtx; short?: boolean }) {
+  const name = home.patient.name;
+  return (
+    <div className="patient-rights">
+      <p className="m-0 font-bold">{t('careBanner', { name })}</p>
+      <ul>
+        <li><Icon name={home.canAct ? 'check' : 'eye'} size="1.3em" />{home.canAct ? t('careCanAct') : t('careViewOnly', { name })}</li>
+        {!short && <li><Icon name="eyeOff" size="1.3em" />{t('careOnlyShared')}</li>}
+      </ul>
+    </div>
+  );
+}
+
 /** Where travel help stands, once the clinic has taken it up. */
 export function TravelLine({ task, ctx: { t, lang } }: { task: PatientTask; ctx: PatientCtx }) {
   const travel = task.travel;
   if (!travel) return null;
   return (
-    <p className="my-3 rounded-xl bg-wash p-3 font-semibold">
+    <p className="my-3 rounded-lg bg-wash p-3 font-semibold">
       {travel.status === 'arranged' && travel.on ? `${t('travelArranged', { date: longDate(travel.on, lang) })}${travel.how ? ` ${t(`travel_${travel.how}`)}` : ''}` : t('travelArranging')}
     </p>
   );
@@ -182,34 +195,33 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
     </div>
   );
 }
-function List({ title, children }: { title: string; children: React.ReactNode }) {
+function List({ title, joined = false, children }: { title: string; joined?: boolean; children: React.ReactNode }) {
   return (
     <section className="mt-8">
-      <h2 className="mt-0 mb-3 text-[1.2rem]">{title}</h2>
-      <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-3 p-0">{children}</ul>
+      <h2 className="patient-section">{title}</h2>
+      <ul className={joined ? 'patient-list' : 'm-0 grid list-none grid-cols-[minmax(0,1fr)] gap-3 p-0'}>{children}</ul>
     </section>
   );
 }
 function Row({ icon, onClick, count, children }: { icon: IconName; onClick: () => void; count?: number; children: string }) {
   return (
-    <button className="btn btn-xl w-full justify-start text-left" onClick={onClick}>
-      <Icon name={icon} /><span className="flex-1">{children}{count ? ` (${count})` : ''}</span><Icon name="next" />
+    <button className="patient-row" onClick={onClick}>
+      <Icon name={icon} size="1.3em" /><span>{children}{count ? ` (${count})` : ''}</span><Icon name="next" />
     </button>
   );
 }
-function StatusRow({ task, t, busy, onUndo, travel }: { travel?: React.ReactNode; task: PatientTask; t: PatientCtx['t']; busy: boolean; onUndo: () => void }) {
+function StatusRow({ task, ctx: { t, lang }, busy, onUndo, travel }: { travel?: React.ReactNode; task: PatientTask; ctx: PatientCtx; busy: boolean; onUndo: () => void }) {
   const done = task.step === 'done';
   return (
-    <li id={`patient-record-${task.id}`} tabIndex={-1} className="rounded-xl border-2 border-line bg-white p-4">
-      <p className="m-0 font-bold">{task.title}</p>
-      <p className={`mt-1 mb-0 flex items-start gap-2 ${done ? 'text-leaf' : ''}`}>{done && <Icon name="check" size="1.4em" />}{t(`state_${task.state}`)}</p>
+    <li id={`patient-record-${task.id}`} tabIndex={-1} className="patient-card">
+      <h3 className="m-0 text-[1.1rem]">{task.title}</h3>
+      <p className={`mt-1 mb-0 flex items-start gap-2 ${done ? 'font-semibold text-leaf' : ''}`}>{done && <Icon name="check" size="1.4em" />}{t(`state_${task.state}`)}</p>
       {travel}
-      {task.allowed.includes('undo') && <button className="btn mt-3 min-h-14 px-5" disabled={busy} onClick={onUndo}>{t('undo')}</button>}
+      {(done || task.step === 'waiting_for_clinic') && <StepList task={task} lang={lang} label={t('whereStands')} />}
+      {task.allowed.includes('undo') && <button className="btn mt-4 min-h-14 px-5" disabled={busy} onClick={onUndo}>{t('undo')}</button>}
     </li>
   );
 }
-
-
 
 const COPY = {
   en: {
@@ -285,13 +297,13 @@ export function PatientTools({ ctx }: { ctx: PatientCtx }) {
   const tasks = [...home.tasks].sort((a, b) => (a.dueOn || '9999').localeCompare(b.dueOn || '9999'));
   const task = tasks.find((x) => x.id === taskId);
   const locale = lang === 'hi' ? 'hi-IN' : lang === 'kn' ? 'kn-IN' : 'en-IN';
-  return <section className="mt-6 mb-8 rounded-2xl border-2 border-line bg-white p-4">
-    <h2 className="mt-0 text-[1.35rem]">{c.title}</h2>
-    <p>{c.subtitle}</p>
-    <details className="my-4 rounded-xl bg-wash p-3">
-      <summary className="cursor-pointer font-bold text-[1.15rem]">{c.remind}</summary>
+  return <section>
+    <h2 className="mt-0 mb-1 text-[1.2rem]">{c.title}</h2>
+    <p className="mt-0">{c.subtitle}</p>
+    <details className="patient-fold mt-3">
+      <summary>{c.remind}</summary><div className="patient-fold-body">
       {tasks.length === 0 && <p>{c.noTasks}</p>}
-      {tasks.length > 0 && <form className="mt-4 grid gap-3" onSubmit={(event) => {
+      {tasks.length > 0 && <form className="grid gap-3" onSubmit={(event) => {
         event.preventDefault();
         if (task) calendarReminder(c.task, c.description, day, time);
       }}>
@@ -310,10 +322,10 @@ export function PatientTools({ ctx }: { ctx: PatientCtx }) {
         <button className="btn btn-xl w-full" disabled={!task || !day || !time}>{c.remind}</button>
         <p className="text-soft">{c.calendarNote}</p>
       </form>}
-    </details>
-    <details className="my-4 rounded-xl bg-wash p-3">
-      <summary className="cursor-pointer font-bold text-[1.15rem]">{c.journal}</summary>
-      <p>{c.journalNote}</p>
+    </div></details>
+    <details className="patient-fold mt-3">
+      <summary>{c.journal}</summary><div className="patient-fold-body">
+      <p className="mt-0">{c.journalNote}</p>
       <p className="rounded-lg bg-marigold-wash p-2 text-marigold-ink">{c.urgent} <a href="tel:112">112</a></p>
       <form className="grid gap-3" onSubmit={(event) => {
         event.preventDefault();
@@ -321,12 +333,12 @@ export function PatientTools({ ctx }: { ctx: PatientCtx }) {
       }}>
         <label className="block font-semibold">{c.symptom}<select className="field mt-2 w-full" value={symptom} onChange={(event) => setSymptom(event.target.value)}>{c.options.map((item, index) => <option key={item} value={index}>{item}</option>)}</select></label>
         <label className="block font-semibold">{c.severity}<select className="field mt-2 w-full" value={severity} onChange={(event) => setSeverity(event.target.value)}>{c.levels.map((item, index) => <option key={item} value={index}>{item}</option>)}</select></label>
-        <button className="btn btn-xl btn-pen w-full">{c.save}</button>
+        <button className="btn btn-xl w-full">{c.save}</button>
       </form>
       {journal.length > 0 && <div aria-live="polite" className="mt-4">
         <h3>{c.entries}</h3>
         <ul className="space-y-3">
-          {journal.map((entry) => <li key={entry.id} className="rounded-xl bg-white p-3">
+          {journal.map((entry) => <li key={entry.id} className="rounded-lg bg-paper p-3">
             <p><strong>{c.options[entry.symptom]}</strong> · {c.levels[entry.severity]}</p>
             <p className="text-soft">{new Date(entry.date).toLocaleString(locale)}</p>
             <button className="btn w-full" onClick={() => setJournal((items) => items.filter((item) => item.id !== entry.id))}>{c.remove}</button>
@@ -334,6 +346,6 @@ export function PatientTools({ ctx }: { ctx: PatientCtx }) {
         </ul>
         <button className="btn mt-3 w-full" onClick={() => setJournal([])}>{c.clear}</button>
       </div>}
-    </details>
+    </div></details>
   </section>;
 }

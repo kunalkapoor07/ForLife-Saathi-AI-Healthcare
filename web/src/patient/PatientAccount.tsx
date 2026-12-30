@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { LANG_NAME, UI_LANGS } from '../../../shared/i18n.ts';
+import { LANG_NAME, UI_LANGS, ui } from '../../../shared/i18n.ts';
 import type { Lang } from '../../../shared/types.ts';
 import { indiaDialCode } from '../../../shared/patientPhone.ts';
 import { inviteInputPattern, normalizePatientInvite } from '../../../shared/patientInvite.ts';
 import { PatientPhoneField } from '../clinic/PatientPhoneField.tsx';
 import { clearPatientLogin, patientInviteFromUrl, PATIENT_CLINIC_KEY } from '../lib/account.ts';
-import { call } from '../lib/http.ts';
+import { call, type ApiFailure } from '../lib/http.ts';
 import { go, Link } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
+import { Loading } from '../ui/skeletons.tsx';
+import { NoTopLine, PatientError } from './parts.tsx';
 
 type Clinic = { id: string; name: string };
 type JoinRequest = { id: string; name: string; status: 'pending' | 'approved' | 'declined' };
@@ -113,21 +115,21 @@ export function PatientAccount({ login, renderClinic }: { login: string; renderC
     <PrototypeLabel lang={lang} />
     <main lang={lang} className="mx-auto max-w-[560px] px-4 py-6">
       <Wordmark />
-      <div role="group" aria-label={w.language} className="mt-3 flex flex-wrap gap-2">
-        {UI_LANGS.map(l => <button key={l} type="button" lang={l} aria-pressed={l === lang} className={`btn min-h-12 ${l === lang ? 'border-pen bg-wash' : ''}`}
+      <div role="group" aria-label={w.language} className="segmented mt-3 flex-wrap">
+        {UI_LANGS.map(l => <button key={l} type="button" lang={l} aria-pressed={l === lang} className="min-h-12"
           onClick={() => { rememberAccountLang(l); setLang(l); }}>{LANG_NAME[l]}</button>)}
       </div>
       {expired ? <section className="sheet mt-5 p-5">
-        <h1 className="text-[1.5rem]">{w.signInTitle}</h1><p>{w.ended}</p>
+        <h1 className="mt-0 text-[1.5rem]">{w.signInTitle}</h1><p>{w.ended}</p>
         <Link className="btn btn-pen" to={signIn} onClick={clearPatientLogin}>{w.signIn}</Link>
-      </section> : directory.error ? <ErrorNote error={directory.error} onRetry={() => void reload()} /> : !directory.data
-        ? <p role="status">{w.loadingClinics}</p>
+      </section> : directory.error ? <LoadError error={directory.error} lang={lang} onRetry={() => void reload()} /> : !directory.data
+        ? <div className="mt-5"><Loading label={w.loadingClinics} rows={2} /></div>
         : invite ? <ConnectClinic key={invite} lang={lang} login={login} invite={invite} username={directory.data.username} accountPhone={directory.data.phone}
           onRequested={async () => { await reload(); setInvite(null); go('/p',true); }}
           onOpen={async clinicId => { await reload(); choose(clinicId); }}
           onCancel={() => { setInvite(null); go('/p', true); }} />
         : <section className="sheet mt-5 p-5">
-          <h1 className="text-[1.5rem]">{w.clinics}</h1>
+          <h1 className="mt-0 text-[1.5rem]">{w.clinics}</h1>
           <p>{w.intro}</p>
           <RequestStatus lang={lang} requests={requests} refresh={reload}/>
           <form onSubmit={event => {
@@ -154,10 +156,14 @@ export function PatientAccount({ login, renderClinic }: { login: string; renderC
     selector={selector} refresh={reload} renderClinic={renderClinic} />;
 }
 
+function LoadError({ error, lang, onRetry }: { error: ApiFailure; lang: AccountLang; onRetry: () => void }) {
+  return <div className="mt-5" lang={lang}><NoTopLine value><PatientError error={error} t={(key, vars) => ui(lang, key, vars)} onRetry={onRetry} /></NoTopLine></div>;
+}
+
 function RequestStatus({lang,requests,refresh}:{lang:AccountLang;requests:JoinRequest[];refresh:()=>Promise<void>}){
   const w=WORDS[lang];
   if(!requests.length) return null;
-  return <section className="my-3 rounded-xl border border-line bg-white p-3" aria-label={w.requests}>
+  return <section className="sheet my-3 p-3" aria-label={w.requests}>
     <ul className="m-0 list-none p-0">{requests.map(request=><li key={request.id}><strong>{request.name}</strong> · {w[request.status]}</li>)}</ul>
     {requests.some(request=>request.status==='pending')&&<button type="button" className="btn mt-2" onClick={()=>void refresh()}>{w.refresh}</button>}
   </section>;
@@ -182,7 +188,7 @@ function PatientClinicScope({ login, clinicId, selector, refresh, renderClinic }
   if (scope.data) return renderClinic(scope.data.token, selector, recover);
   return <main className="mx-auto max-w-[560px] px-4 py-6">
     {selector(accountLang())}
-    {scope.error ? <ErrorNote error={scope.error} onRetry={() => void scope.reload()}/> : <p role="status">{WORDS[accountLang()].opening}</p>}
+    {scope.error ? <LoadError error={scope.error} lang={accountLang()} onRetry={() => void scope.reload()} /> : <Loading label={WORDS[accountLang()].opening} shape="task" />}
   </main>;
 }
 
@@ -197,7 +203,7 @@ function ConnectClinic({ lang, login, invite, username, accountPhone, onRequeste
   const details = useLoad(() => call<InviteDetails>('POST','/api/accounts/patient/invite/details',login,{invite}),[login,invite]);
   const info = details.data;
   return <section className="sheet mt-5 p-5">
-    <h1 className="text-[1.5rem]">{w.title}</h1>
+    <h1 className="mt-0 text-[1.5rem]">{w.title}</h1>
     {info&&<h2>{info.clinicName}</h2>}
     {details.error&&<><ErrorNote error={details.error} onRetry={()=>void details.reload()}/><button className="btn" type="button" onClick={onCancel}>{w.cancel}</button></>}
     <p>{w.signedInAs} <strong>{username}</strong>. <button type="button" className="btn btn-plain" disabled={action.busy} onClick={()=>void signOutPatient(login,'/login?role=patient#invite='+invite)}>{w.other}</button></p>
