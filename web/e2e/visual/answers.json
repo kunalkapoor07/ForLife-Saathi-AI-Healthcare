@@ -1,0 +1,2198 @@
+{
+ "now": "2026-12-30T13:09:22.785Z",
+ "demo": {
+  "sandboxId": "dbf33ec1-07cc-4179-b939-bc8e44fef8b3",
+  "expiresAt": "2026-12-31T13:09:11.509Z",
+  "sessions": {
+   "doctor": "key-00-for-pictures",
+   "coordinator": "key-01-for-pictures"
+  },
+  "demoPatients": [
+   {
+    "id": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+    "name": "Kamala Devi",
+    "language": "hi",
+    "patientToken": "key-02-for-pictures"
+   },
+   {
+    "id": "8a799925-feb1-4213-b621-c90b0728f985",
+    "name": "Venkatesh Rao",
+    "language": "kn",
+    "patientToken": "key-03-for-pictures"
+   },
+   {
+    "id": "b9909c70-6c30-4d61-b5fb-109b360bd5ea",
+    "name": "Farida Khan",
+    "language": "en",
+    "patientToken": "key-04-for-pictures"
+   },
+   {
+    "id": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+    "name": "Harbhajan Singh",
+    "language": "hi",
+    "patientToken": "key-05-for-pictures"
+   },
+   {
+    "id": "62d08287-eada-4e7a-b802-82894640a849",
+    "name": "Lakshmi Hegde",
+    "language": "kn",
+    "patientToken": "key-06-for-pictures"
+   },
+   {
+    "id": "0ae8c2a5-268b-447b-af65-cc050f983932",
+    "name": "Joseph Mathew",
+    "language": "en",
+    "patientToken": "key-07-for-pictures"
+   },
+   {
+    "id": "5ea0a82a-1fb4-4d4b-aa4f-0a8705244870",
+    "name": "Shanta Kulkarni",
+    "language": "en",
+    "patientToken": "key-08-for-pictures"
+   },
+   {
+    "id": "28b0400c-5b5c-4792-847a-602e98cb3efd",
+    "name": "Ramesh Gowda",
+    "language": "kn",
+    "patientToken": "key-09-for-pictures"
+   }
+  ]
+ },
+ "answers": {
+  "GET /api/p/home key-04-for-p": {
+   "role": "patient",
+   "lang": "en",
+   "today": "2026-12-30",
+   "patient": {
+    "name": "Farida Khan",
+    "language": "en",
+    "textSize": "large"
+   },
+   "clinic": {
+    "name": "Saathi Demo Clinic",
+    "phone": "+91 00000 00000",
+    "doctorName": "Dr. Asha Menon",
+    "hours": null,
+    "hoursText": "Monday to Saturday, 9:00 am to 6:00 pm"
+   },
+   "tasks": [
+    {
+     "id": "00c7b0c9-555b-4416-af32-9ddea35d612d",
+     "templateKey": "thyroid_test",
+     "kind": "test",
+     "title": "Thyroid blood test",
+     "what": "A small blood sample is taken from your arm. It shows how your thyroid gland is working.",
+     "why": "Your doctor asked for this after your visit.",
+     "prepare": [
+      "Ask the clinic if you need to come without eating, and when to take your morning medicines that day.",
+      "Keep the report safe and send it to the clinic."
+     ],
+     "dueOn": "2027-01-21",
+     "dueText": "By Thursday, 21 January",
+     "overdue": false,
+     "state": "understood",
+     "step": "to_do",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "Doctor asked",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "You understood",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "Arranged",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "You said it is done",
+       "done": false
+      },
+      {
+       "key": "reviewed",
+       "label": "Doctor saw the report",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "Clinic confirmed",
+       "done": false
+      }
+     ],
+     "allowed": [
+      "done_reported",
+      "done_elsewhere",
+      "needs_help",
+      "declined"
+     ]
+    },
+    {
+     "id": "2642334b-d6c6-4fd6-a373-238643fe4338",
+     "templateKey": "shingles_vaccine",
+     "kind": "vaccine",
+     "title": "Shingles vaccine",
+     "what": "An injection in the upper arm. It helps protect you from shingles, a painful rash. Ask the clinic how many doses you need.",
+     "why": "Your doctor asked for this after your visit.",
+     "prepare": [
+      "Wear loose sleeves so your upper arm is easy to reach.",
+      "Tell the clinic before the vaccine if you have a fever, or if any vaccine or medicine has ever caused you a reaction."
+     ],
+     "dueOn": "2026-12-24",
+     "dueText": "This was due on Thursday, 24 December. You can still do it.",
+     "overdue": false,
+     "state": "done_elsewhere",
+     "step": "waiting_for_clinic",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "Doctor asked",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "You understood",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "Arranged",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "You said it is done",
+       "done": true
+      },
+      {
+       "key": "confirmed",
+       "label": "Clinic confirmed",
+       "done": false
+      }
+     ],
+     "allowed": [
+      "undo"
+     ]
+    },
+    {
+     "id": "007ea8cc-8786-4fe4-b84b-98c76f7d409c",
+     "templateKey": "bp_check",
+     "kind": "visit",
+     "title": "Blood pressure check",
+     "what": "A band is tightened on your arm for a minute to measure blood pressure.",
+     "why": "Your doctor asked for this after your visit.",
+     "prepare": [
+      "Sit and rest for five minutes before the check.",
+      "If you write down readings at home, bring them."
+     ],
+     "dueOn": "2026-12-17",
+     "dueText": "This was due on Thursday, 17 December. You can still do it.",
+     "overdue": false,
+     "state": "confirmed",
+     "step": "done",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "Doctor asked",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "You understood",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "Arranged",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "You said it is done",
+       "done": true
+      },
+      {
+       "key": "confirmed",
+       "label": "Clinic confirmed",
+       "done": true
+      }
+     ],
+     "allowed": []
+    }
+   ],
+   "reports": [],
+   "caregivers": [],
+   "consents": {
+    "voice": false
+   },
+   "canAct": true,
+   "qaEnabled": true
+  },
+  "GET /api/p/operations/appointments key-04-for-p": {
+   "appointments": []
+  },
+  "GET /api/p/home key-02-for-p": {
+   "role": "patient",
+   "lang": "hi",
+   "today": "2026-12-30",
+   "patient": {
+    "name": "Kamala Devi",
+    "language": "hi",
+    "textSize": "large"
+   },
+   "clinic": {
+    "name": "Saathi Demo Clinic",
+    "phone": "+91 00000 00000",
+    "doctorName": "Dr. Asha Menon",
+    "hours": null,
+    "hoursText": "Monday to Saturday, 9:00 am to 6:00 pm"
+   },
+   "tasks": [
+    {
+     "id": "a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "templateKey": "flu_vaccine",
+     "kind": "vaccine",
+     "title": "फ्लू का टीका",
+     "what": "ऊपरी बाँह में एक इंजेक्शन। यह फ्लू से बचाव में मदद करता है।",
+     "why": "आपकी मुलाक़ात के बाद डॉक्टर ने यह कराने को कहा है।",
+     "prepare": [
+      "ढीली बाँह के कपड़े पहनें ताकि ऊपरी बाँह आसानी से खुले।",
+      "अगर बुखार है, या पहले किसी टीके या दवा से परेशानी हुई है, तो टीके से पहले क्लिनिक को बताएँ।"
+     ],
+     "dueOn": "2026-12-25",
+     "dueText": "यह शुक्रवार, 25 दिसंबर तक होना था। अब भी करा सकते हैं।",
+     "overdue": true,
+     "state": "needs_help",
+     "step": "help_coming",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "डॉक्टर ने कहा",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "आप समझ गए",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "इंतज़ाम हुआ",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "आपने कहा, हो गया",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "क्लिनिक ने पक्का किया",
+       "done": false
+      }
+     ],
+     "helpReason": "transport",
+     "allowed": [
+      "done_reported",
+      "done_elsewhere",
+      "declined",
+      "undo"
+     ]
+    },
+    {
+     "id": "7f557da2-896f-4a78-a6d4-e6e33e02dcb5",
+     "templateKey": "hba1c_test",
+     "kind": "test",
+     "title": "HbA1c खून की जाँच (3 महीने की शुगर)",
+     "what": "बाँह से थोड़ा सा खून लिया जाता है। इससे पिछले लगभग तीन महीने की औसत शुगर पता चलती है।",
+     "why": "आपकी मुलाक़ात के बाद डॉक्टर ने यह कराने को कहा है।",
+     "prepare": [
+      "क्लिनिक से पूछ लें कि क्या खाली पेट आना है।",
+      "रिपोर्ट सँभालकर रखें और क्लिनिक को भेजें।"
+     ],
+     "dueOn": "2027-01-01",
+     "dueText": "शुक्रवार, 1 जनवरी तक",
+     "overdue": false,
+     "state": "understood",
+     "step": "to_do",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "डॉक्टर ने कहा",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "आप समझ गए",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "इंतज़ाम हुआ",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "आपने कहा, हो गया",
+       "done": false
+      },
+      {
+       "key": "reviewed",
+       "label": "डॉक्टर ने रिपोर्ट देखी",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "क्लिनिक ने पक्का किया",
+       "done": false
+      }
+     ],
+     "allowed": [
+      "done_reported",
+      "done_elsewhere",
+      "needs_help",
+      "declined"
+     ]
+    },
+    {
+     "id": "5e4a1b5d-49bf-46e6-b068-03b489790342",
+     "templateKey": "eye_check",
+     "kind": "visit",
+     "title": "आँखों की जाँच",
+     "what": "आँखों के डॉक्टर आँख के पीछे का हिस्सा और नज़र जाँचते हैं।",
+     "why": "आपकी मुलाक़ात के बाद डॉक्टर ने यह कराने को कहा है।",
+     "prepare": [
+      "आँख की बूँदों से कुछ घंटे धुंधला दिख सकता है। किसी को साथ लाएँ और गाड़ी न चलाएँ।",
+      "जो चश्मा अभी लगाते हैं, वह साथ लाएँ।"
+     ],
+     "dueOn": "2027-01-17",
+     "dueText": "रविवार, 17 जनवरी तक",
+     "overdue": false,
+     "state": "approved",
+     "step": "to_do",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "डॉक्टर ने कहा",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "आप समझ गए",
+       "done": false
+      },
+      {
+       "key": "arranged",
+       "label": "इंतज़ाम हुआ",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "आपने कहा, हो गया",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "क्लिनिक ने पक्का किया",
+       "done": false
+      }
+     ],
+     "allowed": [
+      "understood",
+      "done_reported",
+      "done_elsewhere",
+      "needs_help",
+      "declined"
+     ]
+    }
+   ],
+   "reports": [],
+   "caregivers": [
+    {
+     "id": "c76b1405-47f9-4593-bc1a-8f165522368b",
+     "name": "Meena",
+     "relation": "Daughter",
+     "canAct": true,
+     "scheduleAccess": false,
+     "phone": "+91 00000 00000",
+     "since": "2026-12-20T11:09:11.510Z",
+     "linkExpiresAt": null,
+     "revokedAt": null
+    }
+   ],
+   "consents": {
+    "voice": false
+   },
+   "canAct": true,
+   "qaEnabled": true
+  },
+  "GET /api/p/operations/appointments key-02-for-p": {
+   "appointments": []
+  },
+  "GET /api/p/home key-03-for-p": {
+   "role": "patient",
+   "lang": "kn",
+   "today": "2026-12-30",
+   "patient": {
+    "name": "Venkatesh Rao",
+    "language": "kn",
+    "textSize": "large"
+   },
+   "clinic": {
+    "name": "Saathi Demo Clinic",
+    "phone": "+91 00000 00000",
+    "doctorName": "Dr. Asha Menon",
+    "hours": null,
+    "hoursText": "Monday to Saturday, 9:00 am to 6:00 pm"
+   },
+   "tasks": [
+    {
+     "id": "cdd96fd5-bffe-4923-be64-b24ab2436f46",
+     "templateKey": "follow_up_visit",
+     "kind": "visit",
+     "title": "ಡಾಕ್ಟರ್ ಮರುಭೇಟಿ",
+     "what": "ಡಾಕ್ಟರ್ ನಿಮ್ಮನ್ನು ಮತ್ತೆ ನೋಡಿ, ಹೇಗಿದ್ದೀರಿ ಎಂದು ವಿಚಾರಿಸುತ್ತಾರೆ.",
+     "why": "ನಿಮ್ಮ ಭೇಟಿಯ ನಂತರ ಡಾಕ್ಟರ್ ಇದನ್ನು ಮಾಡಿಸಲು ಹೇಳಿದ್ದಾರೆ.",
+     "prepare": [
+      "ನಿಮ್ಮ ಚೀಟಿ, ಹಳೆಯ ವರದಿಗಳು ಮತ್ತು ಈಗ ತೆಗೆದುಕೊಳ್ಳುವ ಔಷಧಿಗಳನ್ನು ತನ್ನಿ.",
+      "ಕೇಳಬೇಕಾದ ಪ್ರಶ್ನೆಗಳನ್ನು ಬರೆದುಕೊಳ್ಳಿ."
+     ],
+     "dueOn": "2026-12-31",
+     "dueText": "ನಾಳೆಯೊಳಗೆ, ಗುರುವಾರ, 31 ಡಿಸೆಂಬರ್",
+     "overdue": false,
+     "state": "approved",
+     "step": "to_do",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "ಡಾಕ್ಟರ್ ಹೇಳಿದರು",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "ನಿಮಗೆ ಅರ್ಥವಾಯಿತು",
+       "done": false
+      },
+      {
+       "key": "arranged",
+       "label": "ವ್ಯವಸ್ಥೆ ಆಯಿತು",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "ಆಯಿತು ಎಂದು ಹೇಳಿದಿರಿ",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "ಕ್ಲಿನಿಕ್ ಖಚಿತಪಡಿಸಿತು",
+       "done": false
+      }
+     ],
+     "allowed": [
+      "understood",
+      "done_reported",
+      "done_elsewhere",
+      "needs_help",
+      "declined"
+     ]
+    },
+    {
+     "id": "a9fc580d-cb60-448d-abac-42bbe1500606",
+     "templateKey": "lipid_test",
+     "kind": "test",
+     "title": "ಕೊಲೆಸ್ಟ್ರಾಲ್ ರಕ್ತ ಪರೀಕ್ಷೆ",
+     "what": "ತೋಳಿನಿಂದ ಸ್ವಲ್ಪ ರಕ್ತ ತೆಗೆಯುತ್ತಾರೆ. ಇದು ರಕ್ತದಲ್ಲಿರುವ ಕೊಲೆಸ್ಟ್ರಾಲ್ ಮತ್ತು ಇತರ ಕೊಬ್ಬನ್ನು ಅಳೆಯುತ್ತದೆ.",
+     "why": "ನಿಮ್ಮ ಭೇಟಿಯ ನಂತರ ಡಾಕ್ಟರ್ ಇದನ್ನು ಮಾಡಿಸಲು ಹೇಳಿದ್ದಾರೆ.",
+     "prepare": [
+      "ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ ಬರಬೇಕೇ ಎಂದು ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.",
+      "ವರದಿಯನ್ನು ಜೋಪಾನವಾಗಿಡಿ ಮತ್ತು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಿ."
+     ],
+     "dueOn": "2026-12-25",
+     "dueText": "ಇದು ಶುಕ್ರವಾರ, 25 ಡಿಸೆಂಬರ್ ಒಳಗೆ ಆಗಬೇಕಿತ್ತು. ಈಗಲೂ ಮಾಡಿಸಬಹುದು.",
+     "overdue": false,
+     "state": "report_received",
+     "step": "waiting_for_clinic",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "ಡಾಕ್ಟರ್ ಹೇಳಿದರು",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "ನಿಮಗೆ ಅರ್ಥವಾಯಿತು",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "ವ್ಯವಸ್ಥೆ ಆಯಿತು",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "ಆಯಿತು ಎಂದು ಹೇಳಿದಿರಿ",
+       "done": true
+      },
+      {
+       "key": "reviewed",
+       "label": "ಡಾಕ್ಟರ್ ವರದಿ ನೋಡಿದರು",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "ಕ್ಲಿನಿಕ್ ಖಚಿತಪಡಿಸಿತು",
+       "done": false
+      }
+     ],
+     "allowed": []
+    },
+    {
+     "id": "c6b6f4f5-79c0-4dc1-b039-4bdf3ac15abc",
+     "templateKey": "kidney_test",
+     "kind": "test",
+     "title": "ಕಿಡ್ನಿ ರಕ್ತ ಪರೀಕ್ಷೆ",
+     "what": "ತೋಳಿನಿಂದ ಸ್ವಲ್ಪ ರಕ್ತ ತೆಗೆಯುತ್ತಾರೆ. ಕಿಡ್ನಿ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ ಎಂದು ಇದು ತೋರಿಸುತ್ತದೆ.",
+     "why": "ನಿಮ್ಮ ಭೇಟಿಯ ನಂತರ ಡಾಕ್ಟರ್ ಇದನ್ನು ಮಾಡಿಸಲು ಹೇಳಿದ್ದಾರೆ.",
+     "prepare": [
+      "ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ ಬರಬೇಕೇ ಎಂದು ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಕೇಳಿ.",
+      "ವರದಿಯನ್ನು ಜೋಪಾನವಾಗಿಡಿ ಮತ್ತು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಿ."
+     ],
+     "dueOn": "2026-12-25",
+     "dueText": "ಇದು ಶುಕ್ರವಾರ, 25 ಡಿಸೆಂಬರ್ ಒಳಗೆ ಆಗಬೇಕಿತ್ತು. ಈಗಲೂ ಮಾಡಿಸಬಹುದು.",
+     "overdue": false,
+     "state": "done_reported",
+     "step": "waiting_for_clinic",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "ಡಾಕ್ಟರ್ ಹೇಳಿದರು",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "ನಿಮಗೆ ಅರ್ಥವಾಯಿತು",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "ವ್ಯವಸ್ಥೆ ಆಯಿತು",
+       "done": false
+      },
+      {
+       "key": "done_reported",
+       "label": "ಆಯಿತು ಎಂದು ಹೇಳಿದಿರಿ",
+       "done": true
+      },
+      {
+       "key": "reviewed",
+       "label": "ಡಾಕ್ಟರ್ ವರದಿ ನೋಡಿದರು",
+       "done": false
+      },
+      {
+       "key": "confirmed",
+       "label": "ಕ್ಲಿನಿಕ್ ಖಚಿತಪಡಿಸಿತು",
+       "done": false
+      }
+     ],
+     "allowed": [
+      "undo"
+     ]
+    },
+    {
+     "id": "c8c457d8-aa45-4799-ad47-8daed7d0537d",
+     "templateKey": "pneumococcal_vaccine",
+     "kind": "vaccine",
+     "title": "ನ್ಯುಮೋನಿಯಾ ಲಸಿಕೆ",
+     "what": "ತೋಳಿನ ಮೇಲ್ಭಾಗಕ್ಕೆ ಇಂಜೆಕ್ಷನ್. ಇದು ಕೆಲವು ಬಗೆಯ ನ್ಯುಮೋನಿಯಾದಿಂದ ರಕ್ಷಣೆಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ.",
+     "why": "ನಿಮ್ಮ ಭೇಟಿಯ ನಂತರ ಡಾಕ್ಟರ್ ಇದನ್ನು ಮಾಡಿಸಲು ಹೇಳಿದ್ದಾರೆ.",
+     "prepare": [
+      "ತೋಳಿನ ಮೇಲ್ಭಾಗ ಸುಲಭವಾಗಿ ಸಿಗುವಂತೆ ಸಡಿಲ ತೋಳಿನ ಬಟ್ಟೆ ಹಾಕಿಕೊಳ್ಳಿ.",
+      "ಜ್ವರ ಇದ್ದರೆ, ಅಥವಾ ಹಿಂದೆ ಯಾವುದೇ ಲಸಿಕೆ ಅಥವಾ ಔಷಧಿಯಿಂದ ತೊಂದರೆ ಆಗಿದ್ದರೆ, ಲಸಿಕೆಗೆ ಮುಂಚೆ ಕ್ಲಿನಿಕ್‌ಗೆ ತಿಳಿಸಿ."
+     ],
+     "dueOn": "2026-12-22",
+     "dueText": "ಇದು ಮಂಗಳವಾರ, 22 ಡಿಸೆಂಬರ್ ಒಳಗೆ ಆಗಬೇಕಿತ್ತು. ಈಗಲೂ ಮಾಡಿಸಬಹುದು.",
+     "overdue": false,
+     "state": "confirmed",
+     "step": "done",
+     "steps": [
+      {
+       "key": "approved",
+       "label": "ಡಾಕ್ಟರ್ ಹೇಳಿದರು",
+       "done": true
+      },
+      {
+       "key": "understood",
+       "label": "ನಿಮಗೆ ಅರ್ಥವಾಯಿತು",
+       "done": true
+      },
+      {
+       "key": "arranged",
+       "label": "ವ್ಯವಸ್ಥೆ ಆಯಿತು",
+       "done": true
+      },
+      {
+       "key": "done_reported",
+       "label": "ಆಯಿತು ಎಂದು ಹೇಳಿದಿರಿ",
+       "done": true
+      },
+      {
+       "key": "confirmed",
+       "label": "ಕ್ಲಿನಿಕ್ ಖಚಿತಪಡಿಸಿತು",
+       "done": true
+      }
+     ],
+     "allowed": []
+    }
+   ],
+   "reports": [],
+   "caregivers": [],
+   "consents": {
+    "voice": false
+   },
+   "canAct": true,
+   "qaEnabled": true
+  },
+  "GET /api/p/operations/appointments key-03-for-p": {
+   "appointments": []
+  },
+  "GET /api/me key-00-for-p": {
+   "role": "doctor",
+   "clinic": {
+    "id": "e5e3b85c-5b52-41a6-ac6d-3654b718cbd0",
+    "name": "Saathi Demo Clinic",
+    "phone": "+91 00000 00000",
+    "features": {
+     "plan_drafter": true,
+     "report_explainer": false,
+     "patient_qa": true
+    }
+   },
+   "user": {
+    "id": "3d053138-d98f-4724-90c9-f1c618b73170",
+    "name": "Dr. Asha Menon"
+   },
+   "patientQaTrial": true,
+   "mode": {
+    "llm": false,
+    "freeText": false,
+    "engine": "rules (classifier dfb25a18)"
+   },
+   "today": "2026-12-30",
+   "expiresAt": "2026-12-31T13:09:11.509Z"
+  },
+  "GET /api/clinic/alerts key-00-for-p": {
+   "alerts": [],
+   "offers": [],
+   "receivers": 0
+  },
+  "GET /api/clinic/operations/appointments key-00-for-p": {
+   "appointments": []
+  },
+  "GET /api/clinic/patients key-00-for-p": {
+   "patients": [
+    {
+     "id": "b9909c70-6c30-4d61-b5fb-109b360bd5ea",
+     "name": "Farida Khan",
+     "phone": "+91 00000 00003",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 66,
+     "language": "en",
+     "textSize": "large",
+     "livesWith": "family",
+     "about": "Lives with her son. Uses a smartphone.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 2,
+     "confirmedTasks": 1,
+     "overdueTasks": 0,
+     "nextDueOn": "2027-01-21"
+    },
+    {
+     "id": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+     "name": "Harbhajan Singh",
+     "phone": "+91 00000 00004",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 82,
+     "language": "hi",
+     "textSize": "xlarge",
+     "livesWith": "alone",
+     "about": "Keypad phone only. Hard of hearing. Call after 11 am.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 3,
+     "confirmedTasks": 0,
+     "overdueTasks": 2,
+     "nextDueOn": "2026-12-18"
+    },
+    {
+     "id": "0ae8c2a5-268b-447b-af65-cc050f983932",
+     "name": "Joseph Mathew",
+     "phone": "+91 00000 00006",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 63,
+     "language": "en",
+     "textSize": "large",
+     "livesWith": "spouse",
+     "about": "Works part time. Prefers messages.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 2,
+     "confirmedTasks": 1,
+     "overdueTasks": 0,
+     "nextDueOn": "2026-12-30"
+    },
+    {
+     "id": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "name": "Kamala Devi",
+     "phone": "+91 00000 00001",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 74,
+     "language": "hi",
+     "textSize": "large",
+     "livesWith": "alone",
+     "about": "Lives alone. Daughter is in another city.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 3,
+     "confirmedTasks": 0,
+     "overdueTasks": 1,
+     "nextDueOn": "2026-12-25"
+    },
+    {
+     "id": "62d08287-eada-4e7a-b802-82894640a849",
+     "name": "Lakshmi Hegde",
+     "phone": "+91 00000 00005",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 71,
+     "language": "kn",
+     "textSize": "large",
+     "livesWith": "family",
+     "about": "Son manages her phone.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 1,
+     "confirmedTasks": 1,
+     "overdueTasks": 0,
+     "nextDueOn": "2027-01-04"
+    },
+    {
+     "id": "28b0400c-5b5c-4792-847a-602e98cb3efd",
+     "name": "Ramesh Gowda",
+     "phone": "+91 00000 00008",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 61,
+     "language": "kn",
+     "textSize": "large",
+     "livesWith": "family",
+     "about": "First visit was today.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 0,
+     "confirmedTasks": 0,
+     "overdueTasks": 0,
+     "nextDueOn": null
+    },
+    {
+     "id": "5ea0a82a-1fb4-4d4b-aa4f-0a8705244870",
+     "name": "Shanta Kulkarni",
+     "phone": "+91 00000 00007",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 77,
+     "language": "en",
+     "textSize": "xlarge",
+     "livesWith": "spouse",
+     "about": "Large text. Husband also a patient.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 3,
+     "confirmedTasks": 0,
+     "overdueTasks": 1,
+     "nextDueOn": "2026-12-27"
+    },
+    {
+     "id": "8a799925-feb1-4213-b621-c90b0728f985",
+     "name": "Venkatesh Rao",
+     "phone": "+91 00000 00002",
+     "phoneVerified": false,
+     "birthDate": null,
+     "gender": "",
+     "address": "",
+     "emergencyName": "",
+     "emergencyPhone": "",
+     "assignedDoctorId": null,
+     "age": 69,
+     "language": "kn",
+     "textSize": "large",
+     "livesWith": "spouse",
+     "about": "Speaks Kannada. Wife reads the messages.",
+     "synthetic": true,
+     "portalStatus": "record_only",
+     "openTasks": 3,
+     "confirmedTasks": 1,
+     "overdueTasks": 0,
+     "nextDueOn": "2026-12-31"
+    }
+   ]
+  },
+  "GET /api/clinic/worklist key-00-for-p": {
+   "today": "2026-12-30",
+   "items": [
+    {
+     "key": "task:84b38a67-889c-4248-8955-1b091895e9cf",
+     "type": "task",
+     "taskId": "84b38a67-889c-4248-8955-1b091895e9cf",
+     "patientId": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+     "patientName": "Harbhajan Singh",
+     "phone": "+91 00000 00004",
+     "age": 82,
+     "language": "hi",
+     "livesWith": "alone",
+     "title": "Full blood count test (CBC)",
+     "kind": "test",
+     "state": "understood",
+     "dueOn": "2026-12-21",
+     "daysOverdue": 9,
+     "priority": 2,
+     "reason": "overdue_long",
+     "nextAction": "call",
+     "reasonText": "9 days late.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "type": "task",
+     "taskId": "a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "patientName": "Kamala Devi",
+     "phone": "+91 00000 00001",
+     "age": 74,
+     "language": "hi",
+     "livesWith": "alone",
+     "familyContact": {
+      "name": "Meena",
+      "phone": "+91 00000 00000",
+      "relation": "Daughter"
+     },
+     "title": "Flu vaccine",
+     "kind": "vaccine",
+     "state": "needs_help",
+     "dueOn": "2026-12-25",
+     "daysOverdue": 5,
+     "priority": 2,
+     "reason": "help_requested",
+     "nextAction": "arrange",
+     "reasonText": "Needs help to travel.",
+     "helpReason": "transport",
+     "helpNote": "Nobody to take me",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:a9fc580d-cb60-448d-abac-42bbe1500606",
+     "type": "task",
+     "taskId": "a9fc580d-cb60-448d-abac-42bbe1500606",
+     "patientId": "8a799925-feb1-4213-b621-c90b0728f985",
+     "patientName": "Venkatesh Rao",
+     "phone": "+91 00000 00002",
+     "age": 69,
+     "language": "kn",
+     "livesWith": "spouse",
+     "title": "Cholesterol blood test",
+     "kind": "test",
+     "state": "report_received",
+     "dueOn": "2026-12-25",
+     "daysOverdue": 5,
+     "priority": 2,
+     "reason": "report_to_review",
+     "nextAction": "review",
+     "reasonText": "The report is here. The doctor has not read it yet.",
+     "assignee": "doctor",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:ebdd9215-ee76-49b2-b098-c252446661b3",
+     "type": "task",
+     "taskId": "ebdd9215-ee76-49b2-b098-c252446661b3",
+     "patientId": "5ea0a82a-1fb4-4d4b-aa4f-0a8705244870",
+     "patientName": "Shanta Kulkarni",
+     "phone": "+91 00000 00007",
+     "age": 77,
+     "language": "en",
+     "livesWith": "spouse",
+     "title": "Pneumonia vaccine",
+     "kind": "vaccine",
+     "state": "needs_help",
+     "dueOn": "2026-12-27",
+     "daysOverdue": 3,
+     "priority": 2,
+     "reason": "help_requested",
+     "nextAction": "call",
+     "reasonText": "Feels fine and asks if this is still needed. Call back; the doctor decides.",
+     "helpReason": "feel_fine",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "message:f6b62590-6cbd-4311-aa93-26c1778d2c31",
+     "type": "message",
+     "messageId": "f6b62590-6cbd-4311-aa93-26c1778d2c31",
+     "taskId": null,
+     "patientId": "62d08287-eada-4e7a-b802-82894640a849",
+     "patientName": "Lakshmi Hegde",
+     "phone": "+91 00000 00005",
+     "age": 71,
+     "language": "kn",
+     "livesWith": "family",
+     "title": "ನನ್ನ ಮಾತ್ರೆ ಬೆಳಿಗ್ಗೆ ತಗೋಬೇಕಾ ರಾತ್ರಿ ತಗೋಬೇಕಾ?",
+     "kind": null,
+     "state": null,
+     "dueOn": null,
+     "daysOverdue": 0,
+     "priority": 2,
+     "reason": "question_for_clinic",
+     "nextAction": "answer",
+     "reasonText": "Asked about a medicine. Saathi did not answer.",
+     "assignee": "doctor",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:143f0816-2f65-4196-9bb2-3ed5b1a0cc36",
+     "type": "task",
+     "taskId": "143f0816-2f65-4196-9bb2-3ed5b1a0cc36",
+     "patientId": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+     "patientName": "Harbhajan Singh",
+     "phone": "+91 00000 00004",
+     "age": 82,
+     "language": "hi",
+     "livesWith": "alone",
+     "title": "Foot check",
+     "kind": "visit",
+     "state": "understood",
+     "dueOn": "2026-12-18",
+     "daysOverdue": 12,
+     "priority": 3,
+     "reason": "unreachable",
+     "nextAction": "try_other_time",
+     "reasonText": "No answer so far. Try at another time of day.",
+     "assignee": "coordinator",
+     "lastContactAt": "2026-12-25T11:09:11.510Z",
+     "lastContactOutcome": "no_answer"
+    },
+    {
+     "key": "task:ac50683d-820e-4ef7-8e57-ce091f713a15",
+     "type": "task",
+     "taskId": "ac50683d-820e-4ef7-8e57-ce091f713a15",
+     "patientId": "62d08287-eada-4e7a-b802-82894640a849",
+     "patientName": "Lakshmi Hegde",
+     "phone": "+91 00000 00005",
+     "age": 71,
+     "language": "kn",
+     "livesWith": "family",
+     "title": "Visit to the dietician",
+     "kind": "visit",
+     "state": "declined",
+     "dueOn": "2026-12-21",
+     "daysOverdue": 9,
+     "priority": 3,
+     "reason": "declined",
+     "nextAction": "call",
+     "reasonText": "The patient said no. Ask why, and tell the doctor.",
+     "assignee": "doctor",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:2642334b-d6c6-4fd6-a373-238643fe4338",
+     "type": "task",
+     "taskId": "2642334b-d6c6-4fd6-a373-238643fe4338",
+     "patientId": "b9909c70-6c30-4d61-b5fb-109b360bd5ea",
+     "patientName": "Farida Khan",
+     "phone": "+91 00000 00003",
+     "age": 66,
+     "language": "en",
+     "livesWith": "family",
+     "title": "Shingles vaccine",
+     "kind": "vaccine",
+     "state": "done_elsewhere",
+     "dueOn": "2026-12-24",
+     "daysOverdue": 6,
+     "priority": 3,
+     "reason": "confirm_done",
+     "nextAction": "confirm",
+     "reasonText": "Done at another place. Ask where and when, then confirm.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:c6b6f4f5-79c0-4dc1-b039-4bdf3ac15abc",
+     "type": "task",
+     "taskId": "c6b6f4f5-79c0-4dc1-b039-4bdf3ac15abc",
+     "patientId": "8a799925-feb1-4213-b621-c90b0728f985",
+     "patientName": "Venkatesh Rao",
+     "phone": "+91 00000 00002",
+     "age": 69,
+     "language": "kn",
+     "livesWith": "spouse",
+     "title": "Kidney blood test",
+     "kind": "test",
+     "state": "done_reported",
+     "dueOn": "2026-12-25",
+     "daysOverdue": 5,
+     "priority": 3,
+     "reason": "confirm_done",
+     "nextAction": "mark_received",
+     "reasonText": "The patient says the test is done. Get the report.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "plan:1c4b868b-320c-4be1-98be-404153395a54",
+     "type": "plan",
+     "planId": "1c4b868b-320c-4be1-98be-404153395a54",
+     "taskId": null,
+     "patientId": "28b0400c-5b5c-4792-847a-602e98cb3efd",
+     "patientName": "Ramesh Gowda",
+     "phone": "+91 00000 00008",
+     "age": 61,
+     "language": "kn",
+     "livesWith": "family",
+     "title": "Draft care plan",
+     "kind": null,
+     "state": null,
+     "dueOn": null,
+     "daysOverdue": 0,
+     "priority": 3,
+     "reason": "plan_to_approve",
+     "nextAction": "approve_plan",
+     "reasonText": "Draft plan with 6 tasks. The patient sees nothing until the doctor approves it.",
+     "assignee": "doctor",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:11c919f3-e31d-4975-981d-2c68521b5847",
+     "type": "task",
+     "taskId": "11c919f3-e31d-4975-981d-2c68521b5847",
+     "patientId": "0ae8c2a5-268b-447b-af65-cc050f983932",
+     "patientName": "Joseph Mathew",
+     "phone": "+91 00000 00006",
+     "age": 63,
+     "language": "en",
+     "livesWith": "spouse",
+     "title": "Cholesterol blood test",
+     "kind": "test",
+     "state": "reviewed",
+     "dueOn": "2026-12-23",
+     "daysOverdue": 7,
+     "priority": 4,
+     "reason": "close_after_review",
+     "nextAction": "close",
+     "reasonText": "The doctor has read the report. Tell the patient and close this.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:cdd96fd5-bffe-4923-be64-b24ab2436f46",
+     "type": "task",
+     "taskId": "cdd96fd5-bffe-4923-be64-b24ab2436f46",
+     "patientId": "8a799925-feb1-4213-b621-c90b0728f985",
+     "patientName": "Venkatesh Rao",
+     "phone": "+91 00000 00002",
+     "age": 69,
+     "language": "kn",
+     "livesWith": "spouse",
+     "title": "Follow-up visit with your doctor",
+     "kind": "visit",
+     "state": "approved",
+     "dueOn": "2026-12-31",
+     "daysOverdue": 0,
+     "priority": 4,
+     "reason": "due_soon",
+     "nextAction": "arrange",
+     "reasonText": "Due tomorrow and nothing is arranged.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:7f557da2-896f-4a78-a6d4-e6e33e02dcb5",
+     "type": "task",
+     "taskId": "7f557da2-896f-4a78-a6d4-e6e33e02dcb5",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "patientName": "Kamala Devi",
+     "phone": "+91 00000 00001",
+     "age": 74,
+     "language": "hi",
+     "livesWith": "alone",
+     "familyContact": {
+      "name": "Meena",
+      "phone": "+91 00000 00000",
+      "relation": "Daughter"
+     },
+     "title": "HbA1c blood test (3-month sugar)",
+     "kind": "test",
+     "state": "understood",
+     "dueOn": "2027-01-01",
+     "daysOverdue": 0,
+     "priority": 4,
+     "reason": "due_soon",
+     "nextAction": "arrange",
+     "reasonText": "Due on Friday, 1 January and nothing is arranged.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:6eabf7e7-1545-4cc7-9340-aa49c6d42ee2",
+     "type": "task",
+     "taskId": "6eabf7e7-1545-4cc7-9340-aa49c6d42ee2",
+     "patientId": "5ea0a82a-1fb4-4d4b-aa4f-0a8705244870",
+     "patientName": "Shanta Kulkarni",
+     "phone": "+91 00000 00007",
+     "age": 77,
+     "language": "en",
+     "livesWith": "spouse",
+     "title": "Eye check",
+     "kind": "visit",
+     "state": "approved",
+     "dueOn": "2027-01-16",
+     "daysOverdue": 0,
+     "priority": 4,
+     "reason": "not_opened",
+     "nextAction": "call",
+     "reasonText": "Sent 13 days ago. The patient has not said it is clear.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:5e4a1b5d-49bf-46e6-b068-03b489790342",
+     "type": "task",
+     "taskId": "5e4a1b5d-49bf-46e6-b068-03b489790342",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "patientName": "Kamala Devi",
+     "phone": "+91 00000 00001",
+     "age": 74,
+     "language": "hi",
+     "livesWith": "alone",
+     "familyContact": {
+      "name": "Meena",
+      "phone": "+91 00000 00000",
+      "relation": "Daughter"
+     },
+     "title": "Eye check",
+     "kind": "visit",
+     "state": "approved",
+     "dueOn": "2027-01-17",
+     "daysOverdue": 0,
+     "priority": 4,
+     "reason": "not_opened",
+     "nextAction": "call",
+     "reasonText": "Sent 12 days ago. The patient has not said it is clear.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:395bd000-175c-43b5-87ad-c7918f1e9871",
+     "type": "task",
+     "taskId": "395bd000-175c-43b5-87ad-c7918f1e9871",
+     "patientId": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+     "patientName": "Harbhajan Singh",
+     "phone": "+91 00000 00004",
+     "age": 82,
+     "language": "hi",
+     "livesWith": "alone",
+     "title": "Visit to the physiotherapist",
+     "kind": "visit",
+     "state": "approved",
+     "dueOn": null,
+     "daysOverdue": 0,
+     "priority": 4,
+     "reason": "not_opened",
+     "nextAction": "call",
+     "reasonText": "Sent 19 days ago. The patient has not said it is clear.",
+     "assignee": "coordinator",
+     "lastContactAt": null,
+     "lastContactOutcome": null
+    },
+    {
+     "key": "task:7441c458-e797-493e-b88f-df250a026df2",
+     "type": "task",
+     "taskId": "7441c458-e797-493e-b88f-df250a026df2",
+     "patientId": "5ea0a82a-1fb4-4d4b-aa4f-0a8705244870",
+     "patientName": "Shanta Kulkarni",
+     "phone": "+91 00000 00007",
+     "age": 77,
+     "language": "en",
+     "livesWith": "spouse",
+     "title": "Urine protein test (ACR)",
+     "kind": "test",
+     "state": "understood",
+     "dueOn": "2026-12-31",
+     "daysOverdue": 0,
+     "priority": 5,
+     "reason": "recently_contacted",
+     "nextAction": "call",
+     "reasonText": "Someone spoke to them today. Check again tomorrow.",
+     "assignee": "coordinator",
+     "lastContactAt": "2026-12-30T13:08:11.510Z",
+     "lastContactOutcome": "reached"
+    }
+   ],
+   "counts": {
+    "urgent": 0,
+    "help": 2,
+    "overdue": 4,
+    "review": 1,
+    "dueSoon": 2,
+    "callbacks": 0
+   },
+   "cancelled": []
+  },
+  "GET /api/clinic/operations/reminders key-00-for-p": {
+   "jobs": [],
+   "callbacks": [],
+   "history": []
+  },
+  "GET /api/clinic/patients/b1aa926e-b6a6-4b81-a3d8-42187bd45203 key-00-for-p": {
+   "today": "2026-12-30",
+   "patient": {
+    "id": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+    "name": "Kamala Devi",
+    "phone": "+91 00000 00001",
+    "phoneVerified": false,
+    "birthDate": null,
+    "gender": "",
+    "address": "",
+    "emergencyName": "",
+    "emergencyPhone": "",
+    "assignedDoctorId": null,
+    "age": 74,
+    "language": "hi",
+    "textSize": "large",
+    "livesWith": "alone",
+    "about": "Lives alone. Daughter is in another city.",
+    "synthetic": true,
+    "portalStatus": "record_only",
+    "openTasks": 3,
+    "confirmedTasks": 0,
+    "overdueTasks": 1,
+    "nextDueOn": "2026-12-25"
+   },
+   "plans": [
+    {
+     "id": "05bc997a-01b7-4cdd-b77f-b9638800f48f",
+     "status": "approved",
+     "engine": "rules",
+     "noteText": "74 F. T2DM, HTN. HbA1c 8.1. Flu vaccine this week. Repeat HbA1c in 2 weeks. Eye check in 1 month. Continue Tab Metformin 500 BD.",
+     "createdAt": "2026-12-18T11:09:11.510Z",
+     "createdBy": "Dr. Asha Menon",
+     "approvedAt": "2026-12-18T11:09:11.510Z",
+     "approvedBy": "Dr. Asha Menon"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "planId": "05bc997a-01b7-4cdd-b77f-b9638800f48f",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "templateKey": "flu_vaccine",
+     "kind": "vaccine",
+     "title": "Flu vaccine",
+     "state": "needs_help",
+     "dueOn": "2026-12-25",
+     "assignee": "coordinator",
+     "doctorNote": null,
+     "sourceQuote": "Flu vaccine this week",
+     "sourceStart": 28,
+     "sourceEnd": 49,
+     "confidence": 0.95,
+     "flags": [],
+     "edited": false,
+     "helpReason": "transport",
+     "helpNote": "Nobody to take me",
+     "helpSince": "2026-12-28T11:09:11.510Z",
+     "approvedAt": "2026-12-18T11:09:11.510Z",
+     "understoodAt": "2026-12-19T11:09:11.510Z",
+     "confirmedAt": null,
+     "doneElsewhere": false,
+     "updatedAt": "2026-12-28T11:09:11.510Z",
+     "allowed": [
+      {
+       "to": "understood",
+       "noteExpected": false
+      },
+      {
+       "to": "arranged",
+       "noteExpected": false
+      },
+      {
+       "to": "done_elsewhere",
+       "noteExpected": false
+      },
+      {
+       "to": "cancelled",
+       "noteExpected": true
+      }
+     ],
+     "phoneAnswers": [
+      "done_here",
+      "done_elsewhere",
+      "declined",
+      "no_answer"
+     ],
+     "teachBack": null,
+     "travel": null,
+     "contacts": []
+    },
+    {
+     "id": "7f557da2-896f-4a78-a6d4-e6e33e02dcb5",
+     "planId": "05bc997a-01b7-4cdd-b77f-b9638800f48f",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "templateKey": "hba1c_test",
+     "kind": "test",
+     "title": "HbA1c blood test (3-month sugar)",
+     "state": "understood",
+     "dueOn": "2027-01-01",
+     "assignee": "coordinator",
+     "doctorNote": null,
+     "sourceQuote": "Repeat HbA1c in 2 weeks",
+     "sourceStart": 51,
+     "sourceEnd": 74,
+     "confidence": 0.95,
+     "flags": [],
+     "edited": false,
+     "helpReason": null,
+     "helpNote": null,
+     "helpSince": null,
+     "approvedAt": "2026-12-18T11:09:11.510Z",
+     "understoodAt": "2026-12-19T11:09:11.510Z",
+     "confirmedAt": null,
+     "doneElsewhere": false,
+     "updatedAt": "2026-12-19T11:09:11.510Z",
+     "allowed": [
+      {
+       "to": "arranged",
+       "noteExpected": false
+      },
+      {
+       "to": "done_elsewhere",
+       "noteExpected": false
+      },
+      {
+       "to": "report_received",
+       "noteExpected": false
+      },
+      {
+       "to": "cancelled",
+       "noteExpected": true
+      }
+     ],
+     "phoneAnswers": [
+      "done_here",
+      "done_elsewhere",
+      "needs_help",
+      "feel_fine",
+      "declined",
+      "no_answer"
+     ],
+     "teachBack": null,
+     "travel": null,
+     "contacts": []
+    },
+    {
+     "id": "5e4a1b5d-49bf-46e6-b068-03b489790342",
+     "planId": "05bc997a-01b7-4cdd-b77f-b9638800f48f",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "templateKey": "eye_check",
+     "kind": "visit",
+     "title": "Eye check",
+     "state": "approved",
+     "dueOn": "2027-01-17",
+     "assignee": "coordinator",
+     "doctorNote": null,
+     "sourceQuote": "Eye check in 1 month",
+     "sourceStart": 76,
+     "sourceEnd": 96,
+     "confidence": 0.95,
+     "flags": [],
+     "edited": false,
+     "helpReason": null,
+     "helpNote": null,
+     "helpSince": null,
+     "approvedAt": "2026-12-18T11:09:11.510Z",
+     "understoodAt": null,
+     "confirmedAt": null,
+     "doneElsewhere": false,
+     "updatedAt": "2026-12-18T11:09:11.510Z",
+     "allowed": [
+      {
+       "to": "arranged",
+       "noteExpected": false
+      },
+      {
+       "to": "done_elsewhere",
+       "noteExpected": false
+      },
+      {
+       "to": "cancelled",
+       "noteExpected": true
+      }
+     ],
+     "phoneAnswers": [
+      "understood",
+      "done_here",
+      "done_elsewhere",
+      "needs_help",
+      "feel_fine",
+      "declined",
+      "no_answer"
+     ],
+     "teachBack": null,
+     "travel": null,
+     "contacts": []
+    }
+   ],
+   "reports": [],
+   "messages": [],
+   "consents": [
+    {
+     "id": "86885f0f-ac00-4c6c-8ca9-fd0efacebd59",
+     "purpose": "caregiver_share",
+     "granted": true,
+     "caregiverId": "c76b1405-47f9-4593-bc1a-8f165522368b",
+     "at": "2026-12-20T11:09:11.510Z",
+     "revokedAt": null
+    }
+   ],
+   "caregivers": [
+    {
+     "id": "c76b1405-47f9-4593-bc1a-8f165522368b",
+     "name": "Meena",
+     "relation": "Daughter",
+     "canAct": true,
+     "scheduleAccess": false,
+     "phone": "+91 00000 00000",
+     "since": "2026-12-20T11:09:11.510Z",
+     "linkExpiresAt": null,
+     "revokedAt": null
+    }
+   ],
+   "audit": [
+    {
+     "id": "3",
+     "at": "2026-12-28T11:11:11.510Z",
+     "actorRole": "patient",
+     "actorName": "Kamala Devi",
+     "action": "task.transition",
+     "taskId": "a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "detail": {
+      "to": "needs_help",
+      "from": "understood",
+      "reason": "transport"
+     }
+    },
+    {
+     "id": "5",
+     "at": "2026-12-20T11:09:11.510Z",
+     "actorRole": "patient",
+     "actorName": "Kamala Devi",
+     "action": "consent.grant",
+     "taskId": null,
+     "detail": {
+      "canAct": true,
+      "purpose": "caregiver_share"
+     }
+    },
+    {
+     "id": "4",
+     "at": "2026-12-19T11:10:11.510Z",
+     "actorRole": "patient",
+     "actorName": "Kamala Devi",
+     "action": "task.transition",
+     "taskId": "7f557da2-896f-4a78-a6d4-e6e33e02dcb5",
+     "detail": {
+      "to": "understood",
+      "from": "approved"
+     }
+    },
+    {
+     "id": "2",
+     "at": "2026-12-19T11:10:11.510Z",
+     "actorRole": "patient",
+     "actorName": "Kamala Devi",
+     "action": "task.transition",
+     "taskId": "a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "detail": {
+      "to": "understood",
+      "from": "approved"
+     }
+    },
+    {
+     "id": "1",
+     "at": "2026-12-18T11:09:11.510Z",
+     "actorRole": "doctor",
+     "actorName": "Dr. Asha Menon",
+     "action": "plan.approve",
+     "taskId": null,
+     "detail": {
+      "removed": 0,
+      "approved": 3
+     }
+    }
+   ]
+  },
+  "GET /api/clinic/patients/b1aa926e-b6a6-4b81-a3d8-42187bd45203/vaccines key-00-for-p": {
+   "items": [
+    {
+     "vaccine": "pneumococcal_vaccine",
+     "dose": 1,
+     "dueOn": null,
+     "reason": "Advised from age 50. No pneumonia vaccine is recorded.",
+     "status": "due",
+     "last": null,
+     "source": {
+      "name": "IMA consensus on adult immunisation, 2026",
+      "url": "https://www.ima-india.org/ima/pdfdata/unified-consensus-on-adult-immunization-2026.pdf"
+     },
+     "title": "Pneumonia vaccine"
+    },
+    {
+     "vaccine": "shingles_vaccine",
+     "dose": 1,
+     "dueOn": null,
+     "reason": "Advised from age 50, as two doses. No dose is recorded.",
+     "status": "due",
+     "last": null,
+     "source": {
+      "name": "IMA consensus on adult immunisation, 2026",
+      "url": "https://www.ima-india.org/ima/pdfdata/unified-consensus-on-adult-immunization-2026.pdf"
+     },
+     "title": "Shingles vaccine"
+    }
+   ],
+   "onPlan": [
+    {
+     "vaccine": "flu_vaccine",
+     "title": "Flu vaccine",
+     "planId": "05bc997a-01b7-4cdd-b77f-b9638800f48f",
+     "draft": false
+    }
+   ],
+   "decisions": []
+  },
+  "GET /api/clinic/metrics key-00-for-p": {
+   "window": {
+    "from": "2026-12-02",
+    "to": "2026-12-30"
+   },
+   "operations": {
+    "completion": [
+     {
+      "date": "2026-12-17",
+      "due": 2,
+      "confirmed": 2
+     },
+     {
+      "date": "2026-12-18",
+      "due": 1,
+      "confirmed": 0
+     },
+     {
+      "date": "2026-12-21",
+      "due": 3,
+      "confirmed": 1
+     },
+     {
+      "date": "2026-12-22",
+      "due": 1,
+      "confirmed": 1
+     },
+     {
+      "date": "2026-12-23",
+      "due": 1,
+      "confirmed": 0
+     },
+     {
+      "date": "2026-12-24",
+      "due": 1,
+      "confirmed": 0
+     },
+     {
+      "date": "2026-12-25",
+      "due": 3,
+      "confirmed": 0
+     },
+     {
+      "date": "2026-12-27",
+      "due": 1,
+      "confirmed": 0
+     }
+    ],
+    "completionDefinition": "Approved tasks by the day they were due, and how many of them the clinic has confirmed since. A task counts from the day after its due date. Cancelled tasks are left out.",
+    "appointments": {
+     "booked": 0,
+     "completed": 0,
+     "cancelled": 0,
+     "noShow": 0,
+     "unrecorded": 0,
+     "attendance": {
+      "num": 0,
+      "den": 0,
+      "rate": null,
+      "definition": "Visits marked completed, out of visits marked completed or missed, by the day of the visit. Cancelled visits, and visits nobody has marked yet, are left out."
+     }
+    },
+    "reminders": {
+     "attempts": 0,
+     "responses": 0,
+     "escalated": 0,
+     "outcomes": {
+      "understood": 0,
+      "needsHelp": 0,
+      "stop": 0,
+      "noAnswer": 0,
+      "wrongNumber": 0
+     },
+     "response": {
+      "num": 0,
+      "den": 0,
+      "rate": null,
+      "definition": "Reminder attempts the patient answered (understood, asked for help, or asked to stop), out of all attempts made in the period. No answer and wrong number are not responses. Attempts are simulated: no real call or message is sent."
+     }
+    },
+    "engagement": {
+     "patients": 6,
+     "actions": 28,
+     "caregiverActions": 0,
+     "engaged": {
+      "num": 6,
+      "den": 8,
+      "rate": 0.75,
+      "definition": "Patients who, themselves or through family, updated a task or asked a question in the period. Out of all patients on the clinic’s list today. Opening a page is not counted."
+     }
+    }
+   },
+   "northStar": {
+    "num": 4,
+    "den": 13,
+    "rate": 0.3076923076923077,
+    "definition": "Care finished and confirmed by the clinic, here or elsewhere. Out of approved tasks whose due date passed in the selected period. Cancelled tasks are left out; declined and unreachable ones stay in. A patient saying \"done\" does not count until the clinic confirms.",
+    "confirmedHere": 4,
+    "confirmedElsewhere": 0
+   },
+   "knownOutcome": {
+    "num": 8,
+    "den": 13,
+    "rate": 0.6153846153846154,
+    "definition": "The clinic knows what happened: confirmed, or a reason is recorded (help asked, declined, unreachable). Same tasks as Confirmed. This can rise without more care being done, so read the two together.",
+    "helpAsked": 2,
+    "declined": 1,
+    "unreachable": 1
+   },
+   "onTime": {
+    "num": 3,
+    "den": 13,
+    "rate": 0.23076923076923078,
+    "definition": "Tasks reported done on or before the due date and later confirmed. Same tasks as Confirmed."
+   },
+   "understood": {
+    "num": 17,
+    "den": 22,
+    "rate": 0.7727272727272727,
+    "definition": "Tasks marked \"clear\" within 7 days of approval, out of tasks approved in the selected period. This is a tap or an answer on the phone. It is not proof of understanding.",
+    "byPhone": 2
+   },
+   "helpResolved": {
+    "num": 1,
+    "den": 3,
+    "rate": 0.3333333333333333,
+    "definition": "Help requests that were settled: arranged, done, a clear no, or closed by staff after speaking to the patient. Out of requests in the selected period, without those the person took back.",
+    "medianHours": 24
+   },
+   "draft": {
+    "suggested": 28,
+    "approvedUnchanged": 22,
+    "edited": 0,
+    "removed": 0,
+    "pending": 6,
+    "definition": "What the doctor did with tasks drafted from notes in the selected period. Tasks added by hand and discarded drafts are left out."
+   },
+   "byLanguage": [
+    {
+     "language": "en",
+     "num": 2,
+     "den": 5,
+     "rate": 0.4
+    },
+    {
+     "language": "hi",
+     "num": 0,
+     "den": 3,
+     "rate": 0
+    },
+    {
+     "language": "kn",
+     "num": 2,
+     "den": 5,
+     "rate": 0.4
+    }
+   ],
+   "funnel": [
+    {
+     "stage": "approved",
+     "count": 22
+    },
+    {
+     "stage": "understood",
+     "count": 17
+    },
+    {
+     "stage": "done_reported",
+     "count": 8
+    },
+    {
+     "stage": "confirmed",
+     "count": 4
+    }
+   ],
+   "funnelDefinition": "Tasks approved in the selected period that reached each step at least once. \"Done\" includes done elsewhere and reports received. People may skip \"clear\".",
+   "activeDays": [
+    {
+     "date": "2026-12-17",
+     "actions": 3
+    },
+    {
+     "date": "2026-12-18",
+     "actions": 3
+    },
+    {
+     "date": "2026-12-19",
+     "actions": 2
+    },
+    {
+     "date": "2026-12-20",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-21",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-22",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-23",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-24",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-25",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-26",
+     "actions": 0
+    },
+    {
+     "date": "2026-12-27",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-28",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-29",
+     "actions": 1
+    },
+    {
+     "date": "2026-12-30",
+     "actions": 3
+    }
+   ],
+   "activeDaysDefinition": "Changes made by clinic staff each day. Opening a page is not counted.",
+   "questions": {
+    "total": 1,
+    "handedOff": 1,
+    "urgent": 0,
+    "definition": "Questions patients and family asked in the selected period, how many went to a person, and how many had an emergency sign."
+   },
+   "staffMinutes": {
+    "measured": false,
+    "definition": "Not measured. The app cannot see how long staff spend. A pilot has to time it with a stopwatch."
+   }
+  },
+  "GET /api/clinic/metrics?from=2026-11-03&to=2026-12-01 key-00-for-p": {
+   "window": {
+    "from": "2026-11-03",
+    "to": "2026-12-01"
+   },
+   "operations": {
+    "completion": [],
+    "completionDefinition": "Approved tasks by the day they were due, and how many of them the clinic has confirmed since. A task counts from the day after its due date. Cancelled tasks are left out.",
+    "appointments": {
+     "booked": 0,
+     "completed": 0,
+     "cancelled": 0,
+     "noShow": 0,
+     "unrecorded": 0,
+     "attendance": {
+      "num": 0,
+      "den": 0,
+      "rate": null,
+      "definition": "Visits marked completed, out of visits marked completed or missed, by the day of the visit. Cancelled visits, and visits nobody has marked yet, are left out."
+     }
+    },
+    "reminders": {
+     "attempts": 0,
+     "responses": 0,
+     "escalated": 0,
+     "outcomes": {
+      "understood": 0,
+      "needsHelp": 0,
+      "stop": 0,
+      "noAnswer": 0,
+      "wrongNumber": 0
+     },
+     "response": {
+      "num": 0,
+      "den": 0,
+      "rate": null,
+      "definition": "Reminder attempts the patient answered (understood, asked for help, or asked to stop), out of all attempts made in the period. No answer and wrong number are not responses. Attempts are simulated: no real call or message is sent."
+     }
+    },
+    "engagement": {
+     "patients": 0,
+     "actions": 0,
+     "caregiverActions": 0,
+     "engaged": {
+      "num": 0,
+      "den": 8,
+      "rate": 0,
+      "definition": "Patients who, themselves or through family, updated a task or asked a question in the period. Out of all patients on the clinic’s list today. Opening a page is not counted."
+     }
+    }
+   },
+   "northStar": {
+    "num": 0,
+    "den": 0,
+    "rate": null,
+    "definition": "Care finished and confirmed by the clinic, here or elsewhere. Out of approved tasks whose due date passed in the selected period. Cancelled tasks are left out; declined and unreachable ones stay in. A patient saying \"done\" does not count until the clinic confirms.",
+    "confirmedHere": 0,
+    "confirmedElsewhere": 0
+   },
+   "knownOutcome": {
+    "num": 0,
+    "den": 0,
+    "rate": null,
+    "definition": "The clinic knows what happened: confirmed, or a reason is recorded (help asked, declined, unreachable). Same tasks as Confirmed. This can rise without more care being done, so read the two together.",
+    "helpAsked": 0,
+    "declined": 0,
+    "unreachable": 0
+   },
+   "onTime": {
+    "num": 0,
+    "den": 0,
+    "rate": null,
+    "definition": "Tasks reported done on or before the due date and later confirmed. Same tasks as Confirmed."
+   },
+   "understood": {
+    "num": 0,
+    "den": 0,
+    "rate": null,
+    "definition": "Tasks marked \"clear\" within 7 days of approval, out of tasks approved in the selected period. This is a tap or an answer on the phone. It is not proof of understanding.",
+    "byPhone": 0
+   },
+   "helpResolved": {
+    "num": 0,
+    "den": 0,
+    "rate": null,
+    "definition": "Help requests that were settled: arranged, done, a clear no, or closed by staff after speaking to the patient. Out of requests in the selected period, without those the person took back.",
+    "medianHours": null
+   },
+   "draft": {
+    "suggested": 0,
+    "approvedUnchanged": 0,
+    "edited": 0,
+    "removed": 0,
+    "pending": 0,
+    "definition": "What the doctor did with tasks drafted from notes in the selected period. Tasks added by hand and discarded drafts are left out."
+   },
+   "byLanguage": [
+    {
+     "language": "en",
+     "num": 0,
+     "den": 0,
+     "rate": null
+    },
+    {
+     "language": "hi",
+     "num": 0,
+     "den": 0,
+     "rate": null
+    },
+    {
+     "language": "kn",
+     "num": 0,
+     "den": 0,
+     "rate": null
+    }
+   ],
+   "funnel": [
+    {
+     "stage": "approved",
+     "count": 0
+    },
+    {
+     "stage": "understood",
+     "count": 0
+    },
+    {
+     "stage": "done_reported",
+     "count": 0
+    },
+    {
+     "stage": "confirmed",
+     "count": 0
+    }
+   ],
+   "funnelDefinition": "Tasks approved in the selected period that reached each step at least once. \"Done\" includes done elsewhere and reports received. People may skip \"clear\".",
+   "activeDays": [
+    {
+     "date": "2026-11-18",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-19",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-20",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-21",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-22",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-23",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-24",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-25",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-26",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-27",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-28",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-29",
+     "actions": 0
+    },
+    {
+     "date": "2026-11-30",
+     "actions": 0
+    },
+    {
+     "date": "2026-12-01",
+     "actions": 0
+    }
+   ],
+   "activeDaysDefinition": "Changes made by clinic staff each day. Opening a page is not counted.",
+   "questions": {
+    "total": 0,
+    "handedOff": 0,
+    "urgent": 0,
+    "definition": "Questions patients and family asked in the selected period, how many went to a person, and how many had an emergency sign."
+   },
+   "staffMinutes": {
+    "measured": false,
+    "definition": "Not measured. The app cannot see how long staff spend. A pilot has to time it with a stopwatch."
+   }
+  },
+  "GET /api/clinic/review key-00-for-p": {
+   "today": "2026-12-30",
+   "weeks": [
+    {
+     "from": "2026-12-28",
+     "to": "2027-01-03",
+     "recommended": 0,
+     "due": 6,
+     "onTime": 5,
+     "opened": 5,
+     "cleared": 3,
+     "result": "running"
+    },
+    {
+     "from": "2026-12-21",
+     "to": "2026-12-27",
+     "recommended": 0,
+     "due": 8,
+     "onTime": 5,
+     "opened": 10,
+     "cleared": 6,
+     "result": "missed"
+    },
+    {
+     "from": "2026-12-14",
+     "to": "2026-12-20",
+     "recommended": 5,
+     "due": 3,
+     "onTime": 3,
+     "opened": 6,
+     "cleared": 5,
+     "result": "kept"
+    }
+   ],
+   "drifting": false,
+   "stuck": [
+    {
+     "key": "task:143f0816-2f65-4196-9bb2-3ed5b1a0cc36",
+     "patientId": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+     "patientName": "Harbhajan Singh",
+     "title": "Foot check",
+     "reasonText": "No answer so far. Try at another time of day.",
+     "openedOn": "2026-12-19"
+    },
+    {
+     "key": "task:84b38a67-889c-4248-8955-1b091895e9cf",
+     "patientId": "fcb1a915-a15e-4292-9bc9-435f030b7472",
+     "patientName": "Harbhajan Singh",
+     "title": "Full blood count test (CBC)",
+     "reasonText": "9 days late.",
+     "openedOn": "2026-12-22"
+    },
+    {
+     "key": "task:2642334b-d6c6-4fd6-a373-238643fe4338",
+     "patientId": "b9909c70-6c30-4d61-b5fb-109b360bd5ea",
+     "patientName": "Farida Khan",
+     "title": "Shingles vaccine",
+     "reasonText": "Done at another place. Ask where and when, then confirm.",
+     "openedOn": "2026-12-23"
+    },
+    {
+     "key": "task:c6b6f4f5-79c0-4dc1-b039-4bdf3ac15abc",
+     "patientId": "8a799925-feb1-4213-b621-c90b0728f985",
+     "patientName": "Venkatesh Rao",
+     "title": "Kidney blood test",
+     "reasonText": "The patient says the test is done. Get the report.",
+     "openedOn": "2026-12-26"
+    }
+   ],
+   "unowned": [
+    {
+     "key": "task:a1c1178d-8e38-4878-931b-bdd7f330df7c",
+     "patientId": "b1aa926e-b6a6-4b81-a3d8-42187bd45203",
+     "patientName": "Kamala Devi",
+     "title": "Flu vaccine",
+     "reasonText": "Needs help to travel.",
+     "openedOn": "2026-12-28"
+    },
+    {
+     "key": "task:a9fc580d-cb60-448d-abac-42bbe1500606",
+     "patientId": "8a799925-feb1-4213-b621-c90b0728f985",
+     "patientName": "Venkatesh Rao",
+     "title": "Cholesterol blood test",
+     "reasonText": "The report is here. The doctor has not read it yet.",
+     "openedOn": "2026-12-29"
+    },
+    {
+     "key": "task:ebdd9215-ee76-49b2-b098-c252446661b3",
+     "patientId": "5ea0a82a-1fb4-4d4b-aa4f-0a8705244870",
+     "patientName": "Shanta Kulkarni",
+     "title": "Pneumonia vaccine",
+     "reasonText": "Feels fine and asks if this is still needed. Call back; the doctor decides.",
+     "openedOn": "2026-12-29"
+    },
+    {
+     "key": "message:f6b62590-6cbd-4311-aa93-26c1778d2c31",
+     "patientId": "62d08287-eada-4e7a-b802-82894640a849",
+     "patientName": "Lakshmi Hegde",
+     "title": "ನನ್ನ ಮಾತ್ರೆ ಬೆಳಿಗ್ಗೆ ತಗೋಬೇಕಾ ರಾತ್ರಿ ತಗೋಬೇಕಾ?",
+     "reasonText": "Asked about a medicine. Saathi did not answer.",
+     "openedOn": "2026-12-29"
+    }
+   ],
+   "owners": []
+  }
+ }
+}
