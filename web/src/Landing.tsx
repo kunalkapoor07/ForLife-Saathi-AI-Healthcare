@@ -92,8 +92,16 @@ const reach: [title: string, detail: string][] = [
 
 export function Landing() {
   useEffect(() => { document.title = 'ForLife Saathi | Care that stays with you'; }, []);
+  // The Hindi and Kannada letters are five times the size of the photo and sit below the first screen, so they come after it.
+  const [settled, setSettled] = useState(document.readyState === 'complete');
+  useEffect(() => {
+    const done = () => setSettled(true);
+    if (document.readyState === 'complete') { done(); return; }
+    window.addEventListener('load', done);
+    return () => window.removeEventListener('load', done);
+  }, []);
   return (
-    <div className="saathi-marketing">
+    <div className="saathi-marketing" data-settled={settled || undefined}>
       <MarketingHeader />
       <main>
         <section className="sm-hero" aria-labelledby="landing-title">
@@ -103,7 +111,7 @@ export function Landing() {
             <ShowcaseLauncher />
             <Link to="/demo" className="sm-link">Or take the 90-second tour</Link>
           </div>
-          <img src="/care-hero.webp" alt="A doctor and an older patient look at a tablet together" width="1050" height="788" fetchPriority="high" />
+          <img src="/care-hero.webp" srcSet="/images/care-hero-800.webp 800w, /care-hero.webp 1050w" sizes="(min-width: 900px) 54vw, 100vw" alt="A doctor and an older patient look at a tablet together" width="1050" height="788" fetchPriority="high" />
         </section>
 
         <section className="sm-band sm-band-white" aria-labelledby="thread-title">

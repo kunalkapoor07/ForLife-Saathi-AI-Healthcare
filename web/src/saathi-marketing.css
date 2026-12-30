@@ -221,3 +221,5 @@
   .sm-thread > li:nth-child(2)::before { left: 24px; }
   .sm-thread > li.sm-thread-end::before { display: block; right: calc(100% - 26px); }
 }
+
+.saathi-marketing:has(.sm-hero):not([data-settled]) :is(:lang(hi), :lang(kn)) { font-family: system-ui, sans-serif; }
