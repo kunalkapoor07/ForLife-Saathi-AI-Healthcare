@@ -52,7 +52,7 @@ export const careWords = (lang: Lang) => COPY[lang].alone;
 export function SafetyCheck({ lang, onAnswer }: { lang: Lang; onAnswer: (sign: SafetyAnswer) => void }) {
   const copy = COPY[lang];
   return (
-    <section lang={lang} aria-labelledby="safety-title" className="mb-5 rounded-2xl border-2 border-alarm p-4">
+    <section lang={lang} aria-labelledby="safety-title" className="mb-5 rounded-xl border-2 border-alarm p-4">
       <h2 id="safety-title" className="mt-0 mb-1 text-[1.3rem]">{copy.title}</h2>
       <p className="mt-0 mb-4">{copy.sub}</p>
       <div className="grid gap-3">

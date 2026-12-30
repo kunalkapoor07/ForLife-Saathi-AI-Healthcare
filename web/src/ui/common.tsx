@@ -5,9 +5,10 @@ import type { ApiFailure } from '../lib/http.ts';
 import { Link } from '../lib/router.tsx';
 import { Icon, type IconName } from './icons.tsx';
 
-export function PrototypeLabel({ lang = 'en' }: { lang?: UiLang }) {
+/** Patient pages pass a size that grows with their text setting. */
+export function PrototypeLabel({ lang = 'en', fontSize = 13 }: { lang?: UiLang; fontSize?: number | string }) {
   return (
-    <aside aria-label="Prototype" lang={lang} className="border-b border-line bg-white px-4 py-1.5 text-center text-ink" style={{ fontSize: 13, lineHeight: 1.5 }}>
+    <aside aria-label="Prototype" lang={lang} className="border-b border-line bg-white px-4 py-1.5 text-center text-ink" style={{ fontSize, lineHeight: 1.5 }}>
       {ui(lang, 'label')}
     </aside>
   );

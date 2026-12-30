@@ -5,7 +5,8 @@ import type { ClinicOpenHours } from '../../../shared/types.ts';
 import { longDate, weekday } from '../lib/dates.ts';
 import { Mark, PrototypeLabel } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { EmergencyBar, PatientError, PatientTop } from './parts.tsx';
+import { EmergencyBar, PatientError, PatientTop, slotTime } from './parts.tsx';
+import './patient-portal.css';
 import { isDeadLink, usePatient, useToken } from './usePatient.ts';
 import { PATIENT_KEY, patientLoginToken } from '../lib/account.ts';
 import { PatientAccount } from './PatientAccount.tsx';
@@ -25,14 +26,13 @@ function hoursLine(hours: ClinicOpenHours, lang: UiLang) {
   const locale = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' }[lang];
   // 7 January 2024 was a Sunday, day 0.
   const name = (day: number) => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + day)));
-  const time = (slot: string) => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(`2024-01-07T${slot}:00Z`));
   const runs: number[][] = [];
   for (const day of [1, 2, 3, 4, 5, 6, 0].filter((d) => hours.days.includes(d))) {
     const run = runs.at(-1);
     if (run && (run.at(-1)! + 1) % 7 === day) run.push(day); else runs.push([day]);
   }
   const days = runs.map((run) => run.length > 2 ? `${name(run[0]!)}–${name(run.at(-1)!)}` : run.map(name).join(', ')).join(', ');
-  return `${days}, ${time(hours.opens)} – ${time(hours.closes)}`;
+  return `${days}, ${slotTime(hours.opens, lang)} – ${slotTime(hours.closes, lang)}`;
 }
 
 function PrintCardInner({token,account}:{token:string;account:boolean}) {
@@ -63,7 +63,7 @@ function PrintCardInner({token,account}:{token:string;account:boolean}) {
           <a className="btn min-h-14" href={account?'/p':`/p#t=${token}`}><Icon name="back" />{t('back')}</a>
           <button className="btn btn-pen min-h-14" onClick={() => window.print()}><Icon name="print" />{t('printButton')}</button>
           <div role="group" aria-label={t('changeLanguage')} className="flex flex-wrap gap-2">
-            {UI_LANGS.map((l: UiLang) => <button key={l} lang={l} aria-pressed={l === lang} className={`btn min-h-14 ${l === lang ? 'border-pen bg-wash' : ''}`} onClick={() => p.setLang(l)}>{LANG_NAME[l]}</button>)}
+            {UI_LANGS.map((l: UiLang) => <button key={l} lang={l} aria-pressed={l === lang} className={`btn min-h-14 ${l === lang ? 'border-pen bg-wash font-bold' : ''}`} onClick={() => p.setLang(l)}>{LANG_NAME[l]}</button>)}
           </div>
         </div>
       </header>
