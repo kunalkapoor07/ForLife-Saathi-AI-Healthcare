@@ -3,7 +3,7 @@ import { ui, type UiLang } from '../../../shared/i18n.ts';
 import { month, parts, weekday } from '../lib/dates.ts';
 import type { ApiFailure } from '../lib/http.ts';
 import { Link } from '../lib/router.tsx';
-import { Icon } from './icons.tsx';
+import { Icon, type IconName } from './icons.tsx';
 
 export function PrototypeLabel({ lang = 'en' }: { lang?: UiLang }) {
   return (
@@ -77,7 +77,7 @@ export function Sheet({ title, onClose, children, wide, top, footer }: { title: 
       aria-labelledby={id}
       onCancel={(e) => { e.preventDefault(); close.current(); }}
       onClick={(e) => { if (e.target === ref.current) close.current(); }}
-      className={`m-auto open:flex max-h-[calc(100dvh-16px)] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border-0 bg-white p-0 ${wide ? 'max-w-[720px]' : 'max-w-[520px]'}`}
+      className={`m-auto open:flex max-h-[calc(100dvh-16px)] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl border-0 bg-white p-0 shadow-float ${wide ? 'max-w-[720px]' : 'max-w-[520px]'}`}
     >
       {top}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
@@ -98,6 +98,19 @@ export function ErrorNote({ error, onRetry, title = 'This did not work' }: { err
         <p className="m-0">{error.offline ? 'What you typed is still here.' : error.message}</p>
       </div>
       {onRetry && <button className="btn" onClick={onRetry}>Try again</button>}
+    </div>
+  );
+}
+
+/** A list with nothing in it. Says why, and offers the way on where there is one. */
+export function Empty({ icon, title, children, action, level = 2 }: { icon?: IconName; title: string; children?: ReactNode; action?: ReactNode; level?: 2 | 3 }) {
+  const Heading = level === 2 ? 'h2' : 'h3';
+  return (
+    <div className="empty">
+      {icon && <Icon name={icon} size={28} />}
+      <Heading className="text-lg">{title}</Heading>
+      {children && <p>{children}</p>}
+      {action && <div className="mt-2 flex flex-wrap gap-3">{action}</div>}
     </div>
   );
 }
