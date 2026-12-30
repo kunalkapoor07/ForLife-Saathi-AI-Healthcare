@@ -68,3 +68,20 @@ test('the workspace admin sees which clinic needs a visit', async ({ page }) => 
   await expect(section.getByText('Below target').first()).toBeVisible();
   await expectNoOverflow(page);
 });
+
+test('a clear week says so, and the weeks stay a readable table on a small phone', async ({ page }) => {
+  await startDemo(page);
+  await page.route('**/api/clinic/review', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), stuck: [], unowned: [] } });
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/clinic/review');
+  await expect(page.getByRole('heading', { name: 'Nothing is stuck' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Every newer item has an owner' })).toBeVisible();
+  const weeks = page.getByRole('table', { name: 'Weeks for this clinic' });
+  await expect(weeks.getByRole('columnheader')).toHaveCount(4);
+  await expect(weeks.getByRole('row').nth(1)).toContainText('Still running');
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page);
+});

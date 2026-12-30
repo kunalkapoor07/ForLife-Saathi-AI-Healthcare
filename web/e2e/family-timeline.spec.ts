@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ui } from '../../shared/i18n.ts';
-import type { Lang } from '../../shared/types.ts';
+import type { Lang, Metrics } from '../../shared/types.ts';
 import { addDays } from '../src/lib/dates.ts';
 import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
 
@@ -87,6 +87,7 @@ test('the numbers page says what each number is out of, and refuses a period ove
     await expectNoOverflow(page);
     await expectNoAxeViolations(page);
   }
+  await page.getByRole('button', { name: 'Choose dates' }).click();
   await page.getByLabel('From', { exact: true }).fill(addDays(today, -90));
   await page.getByRole('button', { name: 'Apply dates' }).click();
   await expect(page.getByRole('alert')).toHaveText('Choose up to 90 days ending no later than today.');
@@ -94,4 +95,70 @@ test('the numbers page says what each number is out of, and refuses a period ove
   await expect(page.getByRole('button', { name: 'Last 7 days' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('From', { exact: true })).toHaveValue(addDays(today, -6));
   await expect(page.getByText(/in the period before/).first()).toBeVisible();
+});
+
+test('Analytics answers six questions in order, and every chart is also written out', async ({ page }) => {
+  await startDemo(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/clinic/numbers');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Do we know what happened?', 'What got in the way?', 'Is it getting better?', 'Are the words working?', 'What does the clinic do?', 'What did Ask Saathi do?',
+  ]);
+  const section = (name: string) => page.getByRole('region', { name });
+  await expect(section('Do we know what happened?').getByRole('listitem')).toHaveText([/^Confirmed: \d+/, /^Not done, reason known: \d+/, /^Clinic does not know yet: \d+/]);
+  await expect(section('What got in the way?').getByRole('listitem')).toHaveText([/^Asked for help(None|\d+)$/, /^Said no(None|\d+)$/, /^Cannot be reached(None|\d+)$/, /^Not known yet(None|\d+)$/]);
+  await section('Is it getting better?').getByText('Show each day').click();
+  await expect(section('Is it getting better?').getByRole('columnheader', { name: 'Tasks due' })).toBeVisible();
+  await expect(section('Are the words working?').getByRole('listitem').filter({ hasText: /^(English|Hindi|Kannada)/ })).toHaveCount(3);
+  await section('What does the clinic do?').getByText('Show actions each day').click();
+  await expect(section('What does the clinic do?').getByRole('row')).toHaveCount(15);
+  await expect(section('What did Ask Saathi do?')).toContainText('do not add these together');
+  await expect(section('What did Ask Saathi do?')).toContainText('Not measured.');
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Ask Saathi' }).click();
+  await expect(section('What did Ask Saathi do?')).toBeInViewport();
+  await expectNoAxeViolations(page);
+});
+
+test('Analytics tells nothing due from zero, and shows no percentage below 20', async ({ page }) => {
+  const demo = await startDemo(page);
+  const headers = { Authorization: `Bearer ${demo.sessions.doctor}` };
+  const { today } = await (await page.request.get('/api/me', { headers })).json();
+  const ago = (n: number) => addDays(today, -n);
+  let outOf = 19;
+  await page.route('**/api/clinic/metrics*', async (route) => {
+    const res = await route.fetch();
+    const m = (await res.json()) as Metrics;
+    const some = <T extends { num: number; den: number; rate: number | null }>(r: T): T => ({ ...r, num: 5, den: outOf, rate: 5 / outOf });
+    m.window = { from: ago(89), to: today };
+    m.operations.completion = [{ date: ago(30), due: outOf, confirmed: 0 }];
+    m.operations.appointments.attendance = some(m.operations.appointments.attendance);
+    m.operations.reminders.response = some(m.operations.reminders.response);
+    m.operations.engagement.engaged = some(m.operations.engagement.engaged);
+    m.northStar = some(m.northStar);
+    m.knownOutcome = some(m.knownOutcome);
+    m.onTime = some(m.onTime);
+    m.understood = some(m.understood);
+    m.helpResolved = some(m.helpResolved);
+    m.byLanguage = [{ language: 'en', num: 5, den: outOf, rate: 5 / outOf }, { language: 'hi', num: 0, den: 0, rate: null }];
+    m.questions = { ...m.questions, total: outOf, handedOff: 5, urgent: 1 };
+    await route.fulfill({ response: res, json: m });
+  });
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/clinic/numbers');
+    const weeks = page.getByRole('region', { name: 'Is it getting better?' }).getByRole('listitem');
+    await expect(weeks.filter({ hasText: '0 of 19' })).toHaveCount(1); // due, and none confirmed
+    await expect(weeks.filter({ hasText: /None due$/ }).first()).toBeVisible();
+    await expect(weeks.last()).toContainText('Still running');
+    await expect(weeks.last()).toContainText('None due yet');
+    await expect(page.getByRole('listitem').filter({ hasText: /^Hindi/ })).toHaveText('HindiNone due yet');
+    await expect(page.locator('main')).not.toContainText(/\b0 of 0\b/);
+    await expect(page.locator('main')).not.toContainText('%');
+    await expectNoOverflow(page);
+    await expectNoAxeViolations(page);
+  }
+  outOf = 20;
+  await page.reload();
+  await expect(page.getByText('Known outcome', { exact: true }).locator('..')).toContainText('5 of 20 (25%)');
+  await expect(page.getByRole('listitem').filter({ hasText: /^Passed to the clinic/ })).toContainText('5 of 20 (25%)');
 });

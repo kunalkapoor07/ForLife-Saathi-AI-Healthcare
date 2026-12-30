@@ -28,7 +28,8 @@ test('shares a booked visit with a caregiver and shows it in the mobile timeline
   await expectNoOverflow(page);
 
   await page.goto('/clinic/numbers');
-  await expect(page.getByRole('heading', { name: 'Clinic activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What does the clinic do?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Choose dates' }).click();
   await page.getByLabel('From', { exact: true }).fill(addDays(today, -3));
   await page.getByLabel('Through', { exact: true }).fill(addDays(today, -1));
   const rangeResponse = page.waitForResponse(response => response.url().includes('/api/clinic/metrics?'));
