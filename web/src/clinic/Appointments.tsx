@@ -4,8 +4,9 @@ import type { Appointment, AppointmentPurpose, AppointmentStatus, VisitReply } f
 import { addDays, dayDiff, longDate, month, parts, weekday, weekStart, timeNow } from '../lib/dates.ts';
 import { go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote, Sheet } from '../ui/common.tsx';
+import { Empty, ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { ClinicHours } from './ClinicHours.tsx';
 import { useClinic } from './ctx.tsx';
 
@@ -161,7 +162,7 @@ export function Appointments() {
           </select></label>
           <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has already passed today.' : 'This time is free.'}</p>
         </div>
-        <div aria-live="polite">{(closedOrLate || sameDay) && <div className="mt-3 rounded-lg bg-[#fff0cc] p-3">
+        <div aria-live="polite">{(closedOrLate || sameDay) && <div className="mt-3 rounded-lg bg-marigold-wash p-3 text-marigold-ink">
           {closedOrLate && <p className="m-0">{HOURS[closedOrLate]} You can still book it.</p>}
           {sameDay && <p className="m-0">This patient already has a visit on this day at {sameDay.slot}. Book another only if both are needed.</p>}
         </div>}</div>
@@ -170,10 +171,10 @@ export function Appointments() {
         <div className="mt-4 flex flex-wrap gap-3"><button className="btn btn-pen" disabled={action.busy || !id}>{editing ? 'Save changes' : 'Confirm booking'}</button><button className="btn" type="button" onClick={() => setOpen(false)}>Close</button></div>
       </form>
     </Sheet>}
-    {scopedName && <p className="sheet flex flex-wrap items-center gap-3 p-4"><span className="flex-1">Showing visits for <strong>{scopedName}</strong>.</span><button className="btn" onClick={() => go('/clinic/appointments', true)}>Show all patients</button></p>}
-    {unrecorded.length > 0 && filter !== 'unrecorded' && <section className="sheet clinic-banner mt-5"><Icon name="calendar" size={20} /><div><h2>{unrecorded.length} past {unrecorded.length === 1 ? 'visit has' : 'visits have'} no outcome</h2><p>Mark each one completed, no-show or cancelled. Nothing is recorded automatically.</p></div><button className="btn" onClick={() => { setSelected(''); setSearch(''); setFilter('unrecorded'); }}>Review past visits</button></section>}
-    <div className="my-4 flex flex-wrap gap-1" role="group" aria-label="Calendar view">{(Object.keys(VIEW) as View[]).map((view) => <button key={view} className={`btn min-h-11 ${mode === view ? 'btn-pen' : ''}`} aria-pressed={mode === view} onClick={() => { setMode(view); setSelected(''); }}>{VIEW[view]}</button>)}</div>
-    {mode !== 'agenda' && <section className="sheet my-5 p-4" aria-labelledby="schedule-week">
+    {scopedName && <div className="banner mb-3"><div><p>Showing visits for <strong>{scopedName}</strong>.</p></div><button className="btn" onClick={() => go('/clinic/appointments', true)}>Show all patients</button></div>}
+    {unrecorded.length > 0 && filter !== 'unrecorded' && <section className="banner mb-3" data-tone="late"><Icon name="calendar" size={23} /><div><h2>{unrecorded.length} past {unrecorded.length === 1 ? 'visit has' : 'visits have'} no outcome</h2><p>Mark each one completed, no-show or cancelled. Nothing is recorded automatically.</p></div><button className="btn" onClick={() => { setSelected(''); setSearch(''); setFilter('unrecorded'); }}>Review past visits</button></section>}
+    <div className="segmented mb-3" role="group" aria-label="Calendar view">{(Object.keys(VIEW) as View[]).map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { setMode(view); setSelected(''); }}>{VIEW[view]}</button>)}</div>
+    {mode !== 'agenda' && <section className="sheet mb-5 p-4" aria-labelledby="schedule-week">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="schedule-week" className="m-0 text-lg">{mode === 'week' ? `Week of ${longDate(first)}` : `${month(week)} ${parts(week).y}`}</h2><div className="flex flex-wrap gap-2">
         <button className="btn" aria-label={`Previous ${mode}`} onClick={() => chooseWeek(mode === 'week' ? addDays(week, -7) : monthStart(week, -1))}><Icon name="back" /></button><button className="btn" onClick={() => chooseWeek(me.today)}>Today</button><button className="btn" aria-label={`Next ${mode}`} onClick={() => chooseWeek(mode === 'week' ? addDays(week, 7) : monthStart(week, 1))}><Icon name="next" /></button></div></div>
       {mode === 'month' && <div aria-hidden="true" className="clinic-month-heads">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => <span key={name}>{name}</span>)}</div>}
@@ -197,21 +198,23 @@ export function Appointments() {
         <button className="btn btn-pen mt-3" disabled={action.busy}>Block time</button>
       </form>
     </Sheet>}
-    <section className="sheet clinic-queue-tools" aria-labelledby="visit-list">
-      <h2 id="visit-list">Visit list{selected && ` · ${longDate(selected)}`}</h2>
-      <div className="clinic-filter-form clinic-filter-form-short">
-        <label className="clinic-search"><span>Search appointments</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient or visit type" onChange={(event) => setSearch(event.target.value)} /></span></label>
-        <label>Show<select className="field" value={filter} onChange={(event) => setFilter(event.target.value as AppointmentFilter)}><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="change">Asked to change</option><option value="unrecorded">Outcome not recorded</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No-shows</option><option value="all">All appointments</option></select></label>
+    <section className="clinic-tools" aria-labelledby="visit-list">
+      <div className="clinic-tools-title"><h2 id="visit-list">Visit list{selected && ` · ${longDate(selected)}`}</h2>{load.data && <p role="status">{rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}</p>}</div>
+      <div className="clinic-tools-form clinic-tools-short">
+        <label className="clinic-search"><span className="sr-only">Search appointments</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient or visit type" onChange={(event) => setSearch(event.target.value)} /></span></label>
+        <label><span>Show</span><select className="field" value={filter} onChange={(event) => setFilter(event.target.value as AppointmentFilter)}><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="change">Asked to change</option><option value="unrecorded">Outcome not recorded</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No-shows</option><option value="all">All appointments</option></select></label>
       </div>
-      {load.data && <p className="pt-2" role="status">{rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}</p>}
     </section>
-    {load.loading && !load.data && <p role="status">Loading appointments…</p>}
-    {load.data && rows.length === 0 && <div className="sheet my-3 p-5"><h2 className="mt-0 text-xl">No matching appointments</h2><p className="mb-0">Book a visit or choose a different filter.</p></div>}
+    {load.loading && !load.data && <Loading label="Loading appointments…" />}
+    {load.data && rows.length === 0 && (search || selected || filter !== 'upcoming'
+      ? <Empty icon="search" title="No matching appointments" action={<button className="btn" onClick={() => { setSearch(''); setSelected(''); setFilter('upcoming'); }}>Show upcoming visits</button>}>Nothing fits this search, date or filter.</Empty>
+      : <Empty icon="calendar" title="No visits booked">Visits appear here once you book them. The patient sees the visit on their own page too.</Empty>)}
     {days.map((date) => <section key={date} aria-labelledby={`visits-${date}`}>
     <h3 id={`visits-${date}`} className="mt-5 mb-2 text-lg">{date === me.today ? 'Today, ' : ''}{weekday(date)}, {longDate(date)}</h3>
-    <ul className="grid list-none gap-3 p-0">{rows.filter((appointment) => appointment.day === date).map((appointment) => <li className="sheet flex flex-wrap items-center justify-between gap-3 p-4" key={appointment.id}>
-      <div><Link to={`/clinic/patients/${appointment.patientId}`} className="text-lg font-bold">{appointment.patientName}</Link><p className="m-0 text-soft"><strong className="text-ink">{appointment.slot} IST</strong> · {appointment.minutes} min · {PURPOSE[appointment.purpose]}{appointment.doctorName && ` · ${appointment.doctorName}`}</p><span className="tag clinic-appointment-status" data-tone={appointment.status === 'completed' ? 'done' : appointment.status === 'cancelled' ? 'quiet' : undefined}>{STATUS[appointment.status]}</span>{appointment.status === 'booked' && appointment.patientReply && <span className="tag ml-2" data-tone={appointment.patientReply === 'coming' ? 'done' : undefined}>{REPLY[appointment.patientReply]}</span>}{toDiscuss(appointment) > 0 && <p className="m-0 mt-1"><Link to={`/clinic/patients/${appointment.patientId}`} className="inline-flex min-h-10 items-center">{toDiscuss(appointment)} {toDiscuss(appointment) === 1 ? 'vaccine' : 'vaccines'} to discuss<span className="sr-only"> with {appointment.patientName}</span></Link></p>}</div>
-      {appointment.status === 'booked' && <div className="flex flex-wrap gap-2"><button className="btn min-h-11" aria-label={`Reschedule: ${appointment.patientName}, ${appointment.slot}`} onClick={() => begin(appointment)}>Reschedule</button>{appointment.day <= me.today && <button className="btn min-h-11" aria-label={`Complete: ${appointment.patientName}, ${appointment.slot}`} onClick={() => confirmStatus(appointment, 'completed')}>Complete</button>}{(appointment.day < me.today || (appointment.day === me.today && appointment.slot <= timeNow())) && <button className="btn min-h-11" aria-label={`No-show: ${appointment.patientName}, ${appointment.slot}`} onClick={() => confirmStatus(appointment, 'no_show')}>No-show</button>}<button className="btn min-h-11" aria-label={`Cancel: ${appointment.patientName}, ${appointment.slot}`} onClick={() => confirmStatus(appointment, 'cancelled')}>Cancel</button></div>}
+    <ul className="clinic-rows">{rows.filter((appointment) => appointment.day === date).map((appointment) => <li className="clinic-visit" key={appointment.id}>
+      <p className="clinic-visit-time"><strong>{appointment.slot}</strong> IST</p>
+      <div><Link to={`/clinic/patients/${appointment.patientId}`} className="text-lg font-bold">{appointment.patientName}</Link><p className="m-0 text-soft">{appointment.minutes} min · {PURPOSE[appointment.purpose]}{appointment.doctorName && ` · ${appointment.doctorName}`}</p><span className="tag" data-tone={appointment.status === 'completed' ? 'done' : appointment.status === 'cancelled' ? 'quiet' : undefined}>{STATUS[appointment.status]}</span>{appointment.status === 'booked' && appointment.patientReply && <span className="tag ml-2" data-tone={appointment.patientReply === 'coming' ? 'done' : undefined}>{REPLY[appointment.patientReply]}</span>}{toDiscuss(appointment) > 0 && <p className="m-0 mt-1"><Link to={`/clinic/patients/${appointment.patientId}`} className="inline-flex min-h-10 items-center">{toDiscuss(appointment)} {toDiscuss(appointment) === 1 ? 'vaccine' : 'vaccines'} to discuss<span className="sr-only"> with {appointment.patientName}</span></Link></p>}</div>
+      {appointment.status === 'booked' && <div className="clinic-visit-actions"><button className="btn min-h-11" aria-label={`Reschedule: ${appointment.patientName}, ${appointment.slot}`} onClick={() => begin(appointment)}>Reschedule</button>{appointment.day <= me.today && <button className="btn min-h-11" aria-label={`Complete: ${appointment.patientName}, ${appointment.slot}`} onClick={() => confirmStatus(appointment, 'completed')}>Complete</button>}{(appointment.day < me.today || (appointment.day === me.today && appointment.slot <= timeNow())) && <button className="btn min-h-11" aria-label={`No-show: ${appointment.patientName}, ${appointment.slot}`} onClick={() => confirmStatus(appointment, 'no_show')}>No-show</button>}<button className="btn min-h-11" aria-label={`Cancel: ${appointment.patientName}, ${appointment.slot}`} onClick={() => confirmStatus(appointment, 'cancelled')}>Cancel</button></div>}
     </li>)}</ul></section>)}
     {closing && <Sheet title={CONFIRM[closing.status].title} onClose={() => setClosing(null)}>
       <p>{closing.appointment.patientName} · {longDate(closing.appointment.day)} · {closing.appointment.slot} IST</p>

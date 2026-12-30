@@ -3,8 +3,9 @@ import type { VaccineItem, VaccineReason } from '../../../shared/types.ts';
 import { longDate, parts, relDays } from '../lib/dates.ts';
 import { go, Link } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote, Sheet } from '../ui/common.tsx';
+import { Empty, ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { VACCINE_REASON } from './words.ts';
 
@@ -41,7 +42,7 @@ export function VaccinePanel({ id, name, version }: { id: string; name: string; 
   const doctor = role === 'doctor';
 
   return (
-    <section aria-labelledby="vaccines" className="sheet mb-6 p-4">
+    <section aria-labelledby="vaccines" className="sheet p-4">
       <h2 id="vaccines" className="mt-0 mb-1 text-xl">Vaccines to discuss ({items.length})</h2>
       <p className="mt-0 text-soft">From age and past doses only. Check conditions, allergies and medicines yourself. {name} does not see this list.</p>
       {act.error && <ErrorNote error={act.error} />}
@@ -53,7 +54,7 @@ export function VaccinePanel({ id, name, version }: { id: string; name: string; 
             <p className="m-0 text-soft">{lastDose(item)}</p>
             {doctor && (
               <div className="mt-2 flex flex-wrap gap-2">
-                <button className="btn btn-pen min-h-11" aria-label={`Add to plan: ${item.title}`} disabled={act.busy} onClick={() => void act.run(async () => {
+                <button className="btn min-h-11" aria-label={`Add to plan: ${item.title}`} disabled={act.busy} onClick={() => void act.run(async () => {
                   const { planId } = await api.planVaccine(id, item.vaccine);
                   go(`/clinic/patients/${id}/plan?draft=${planId}`);
                 })}><Icon name="plus" size={16} />Add to plan</button>
@@ -131,23 +132,25 @@ export function VaccineList() {
   return (
     <>
       <Link to="/clinic/patients" className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />All patients</Link>
-      <h1 className="mt-1 mb-1 text-3xl">Vaccines to discuss</h1>
-      <p className="mt-0 max-w-[70ch] text-soft">A prompt for the doctor, from age and past doses only. Patients see nothing until a plan is approved.</p>
-      <label className="block max-w-[320px] font-medium">Show<select className="field mt-1" value={show} onChange={(e) => setShow(e.target.value as typeof show)}><option value="all">Everyone</option><option value="visit">With a visit booked</option><option value="repeat">Next dose of a started course</option></select></label>
+      <div className="clinic-page-heading"><div><h1>Vaccines to discuss</h1><p>A prompt for the doctor, from age and past doses only. Patients see nothing until a plan is approved.</p></div></div>
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2"><label className="flex items-center gap-2 font-semibold">Show<select className="field font-normal" value={show} onChange={(e) => setShow(e.target.value as typeof show)}><option value="all">Everyone</option><option value="visit">With a visit booked</option><option value="repeat">Next dose of a started course</option></select></label>{data && <p role="status" className="m-0 text-soft">{rows.length} {rows.length === 1 ? 'patient' : 'patients'}</p>}</div>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="The vaccine list could not load" />}
-      {!data && !error && <p role="status">Loading vaccines…</p>}
-      {data && <>
-        <p role="status">{rows.length} {rows.length === 1 ? 'patient' : 'patients'}</p>
-        <ul className="m-0 grid list-none gap-3 p-0">
+      {!data && !error && <Loading label="Loading vaccines…" rows={5} />}
+      {data && rows.length > 0 && (
+        <ul className="clinic-rows">
           {rows.map((p) => (
-            <li key={p.patientId} data-testid="vaccine-row" className="sheet p-4">
+            <li key={p.patientId} data-testid="vaccine-row">
               <p className="m-0 flex flex-wrap items-baseline gap-x-3"><Link to={`/clinic/patients/${p.patientId}`} className="text-lg font-bold">{p.patientName}</Link><span className="text-soft">{p.age} years{p.nextVisitOn ? ` · visit ${relDays(p.nextVisitOn, me.today)}` : ''}</span></p>
-              <ul className="m-0 mt-1 list-none p-0">{p.items.map((i) => <li key={i.vaccine} className="flex flex-wrap items-center gap-2 py-1"><span>{i.title}{i.last ? ', next dose' : ''}</span><When item={i} /></li>)}</ul>
+              <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-8 p-0">{p.items.map((i) => <li key={i.vaccine} className="flex flex-wrap items-center gap-2 py-1"><span>{i.title}{i.last ? ', next dose' : ''}</span><When item={i} /></li>)}</ul>
             </li>
           ))}
-          {rows.length === 0 && <li className="sheet p-6">Nobody on this list.</li>}
         </ul>
-      </>}
+      )}
+      {data && rows.length === 0 && (
+        <Empty icon="check" title="Nobody on this list" action={show !== 'all' && <button className="btn" onClick={() => setShow('all')}>Show everyone</button>}>
+          {show === 'visit' ? 'No patient with a visit booked has a vaccine to discuss.' : show === 'repeat' ? 'No started course has a next dose to discuss.' : 'Patients appear here when their age or an earlier dose gives a reason to ask.'}
+        </Empty>
+      )}
     </>
   );
 }

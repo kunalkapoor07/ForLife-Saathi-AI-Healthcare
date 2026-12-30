@@ -7,6 +7,7 @@ import { go, Link, usePath, useSearch } from '../lib/router.tsx';
 import { endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { ADMIN_KEY, sessionEndedPath } from '../lib/account.ts';
 import { AlertBar, AlertsCard } from './Alerts.tsx';
 import { Appointments } from './Appointments.tsx';
@@ -29,15 +30,18 @@ import { VaccineList } from './Vaccines.tsx';
 import { groupOf, needsAttention } from './words.ts';
 import './clinic.css';
 
-const NAV:{to:string;label:string;icon:IconName}[] = [
+const DAILY:{to:string;label:string;icon:IconName}[] = [
   { to: '/clinic', label: 'Overview', icon: 'overview' },
   { to: '/clinic/patients', label: 'Patients', icon: 'people' },
   { to: '/clinic/appointments', label: 'Appointments', icon: 'calendar' },
   { to: '/clinic/reminders', label: 'Reminders', icon: 'bell' },
-  { to: '/clinic/review', label: 'Weekly review', icon: 'check' },
-  { to: '/clinic/numbers', label: 'Analytics', icon: 'file' },
+];
+const OTHER: typeof DAILY = [
+  { to: '/clinic/review', label: 'Weekly review', icon: 'review' },
+  { to: '/clinic/numbers', label: 'Analytics', icon: 'chart' },
   { to: '/clinic/settings', label: 'Settings', icon: 'settings' },
 ];
+const NAV = [...DAILY, ...OTHER];
 /** Lists that change while staff watch them. Pages where people write are left alone. */
 const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines', '/clinic/review'];
 const REFRESH_MS = 30_000;
@@ -175,7 +179,7 @@ function Shell() {
     if (!parts[0]) return <Today />;
     if (parts[0] === 'appointments') return <Appointments />;
     if (parts[0] === 'notifications') return <Notifications />;
-    if (parts[0] === 'settings'||parts[0]==='switches') return <><h1 className="m-0 text-3xl">Settings</h1><section className="sheet my-5 p-5"><h2 className="mt-0">Clinic access</h2><p>{me.data?.clinic.name} · {role==='doctor'?'Doctor':'Clinic staff'}</p>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}</section><AlertsCard/><Switches/></>;
+    if (parts[0] === 'settings'||parts[0]==='switches') return <><div className="clinic-page-heading"><div><h1>Settings</h1><p>{me.data?.clinic.name} · {roleName}</p></div>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}</div>{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}<AlertsCard/><Switches/></>;
 
     if (parts[0] === 'reminders') return <Reminders />;
     if (parts[0] === 'review') return <Review />;
@@ -192,37 +196,57 @@ function Shell() {
   const ctx: ClinicCtx | null = me.data ? { api, me: me.data, role, demo, tick, say, countWork, refreshMe: me.reload, openAlert, receivers: alerts.data?.receivers ?? null, reloadAlerts } : null;
 
   const englishPatient = demo.demoPatients.find((p) => p.language === 'en') ?? demo.demoPatients[0];
-  const patientDemo = !demo.authenticated && englishPatient && <Link className="btn btn-plain" to={`/p?showcase=1#t=${englishPatient.patientToken}`}><Icon name="people"/> Patient demo</Link>;
-  const roleSwitch = !demo.authenticated && <div role="group" aria-label="Demo: who are you?" className="flex w-fit overflow-hidden rounded-lg border border-pen">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} className={`min-h-11 px-3 font-medium ${role===r?'bg-pen text-white':'bg-white text-pen'}`} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>;
-  const clockControls = me.data && !demo.persistent && <><span>Demo clock: <strong>{longDate(me.data.today)}</strong></span><button className="btn" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button></>;
+  const showDemo = !demo.persistent && !!me.data;
+  const patientDemo = !demo.authenticated && englishPatient;
+  const roleSwitch = !demo.authenticated && <div role="group" aria-label="Demo: who are you?" className="segmented">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>;
+  const roleName = role==='doctor'?'Doctor':'Clinic staff';
+  const clinicName = me.data?.clinic.name??'Clinic';
+  // One link for the bar of a phone and one for the bar of a desktop. Only one of them is ever shown.
+  const notifications = (short: boolean) => (
+    <Link className="btn" to="/clinic/notifications" aria-current={path==='/clinic/notifications'?'page':undefined}>
+      <Icon name="bell"/><span className={short?'sr-only':undefined}>Notifications</span>
+      {!!work?.count&&<span className="clinic-count" data-urgent={work.urgent||undefined}>{work.count}<span className="sr-only"> {work.count===1?'needs':'need'} attention{work.urgent&&', some urgent'}</span></span>}
+    </Link>
+  );
+  const navLink = (n: (typeof NAV)[number]) => {
+    const active=n.to==='/clinic'?path==='/clinic':path.startsWith(n.to)||(n.to==='/clinic/settings'&&path==='/clinic/switches');
+    return <Link key={n.to} to={n.to} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;
+  };
 
   return (
     <div className="min-h-dvh clinic-shell">
       <a href="#main" className="btn btn-pen sr-only focus:not-sr-only">Skip to content</a>
       {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
       <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
-        <aside aria-label="Clinic navigation controls" className="clinic-sidebar border-b border-line bg-white lg:min-h-[calc(100dvh-34px)] lg:border-b-0 lg:border-r"><div className="lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto">
-          <div className="flex items-center justify-between gap-2 p-4 lg:block lg:p-5"><Wordmark/><button className="btn min-h-11 lg:hidden" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name="list"/> Menu</button></div>
-          <nav id="clinic-navigation" aria-label="Clinic" className={`clinic-nav px-3 pb-4 lg:block ${menu?'block':'hidden'}`}>
-            {NAV.map(n=>{const active=n.to==='/clinic'?path==='/clinic':path.startsWith(n.to)||(n.to==='/clinic/settings'&&path==='/clinic/switches');return <Link key={n.to} to={n.to} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;})}
-            <div className="mt-5 border-t border-line pt-3"><button className="btn btn-plain w-full justify-start" onClick={logout}>{demo.authenticated?'Sign out':'Start over'}</button></div>
-            {(patientDemo||clockControls)&&<section aria-label="Demo controls" className="mt-3 grid gap-3 border-t border-line pt-3 lg:hidden">
-              <div className="flex flex-wrap items-center gap-2">{roleSwitch}{patientDemo}</div>
-              {clockControls&&<div className="flex flex-wrap items-center gap-2 text-sm">{clockControls}</div>}
-            </section>}
+        <aside aria-label="Clinic navigation controls" className="clinic-sidebar border-b border-line bg-white lg:border-b-0 lg:border-r"><div className="clinic-sidebar-inner">
+          <div className="flex items-center justify-between gap-2 px-4 pt-2 lg:px-5 lg:pt-4 lg:pb-2"><Wordmark/><div className="flex flex-none gap-2 lg:hidden">{notifications(true)}<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[379px]:sr-only">Menu</span></button></div></div>
+          <p className="m-0 truncate px-4 pb-2 text-sm text-soft lg:hidden"><strong className="text-ink">{clinicName}</strong><span className="ml-2">{roleName}</span></p>
+          <nav id="clinic-navigation" aria-label="Clinic" className={`clinic-nav px-3 pb-4 lg:flex lg:flex-1 lg:flex-col ${menu?'block':'hidden'}`}>
+            {DAILY.map(navLink)}
+            <div className="clinic-nav-group">{OTHER.map(navLink)}</div>
+            <div className="clinic-nav-foot">
+              {(showDemo||patientDemo)&&<section aria-label="Demo controls" className="clinic-demo">
+                <p className="m-0 text-sm font-semibold">Demo</p>
+                <div className="lg:hidden">{roleSwitch}</div>
+                {me.data&&showDemo&&<>
+                  <p className="m-0 text-sm">Clock: <strong>{longDate(me.data.today)}</strong></p>
+                  <div className="flex gap-2"><button className="btn flex-1" disabled={clock.busy} onClick={()=>move(1)}>+1 day</button><button className="btn flex-1" disabled={clock.busy} onClick={()=>move(7)}>+7 days</button></div>
+                </>}
+                {patientDemo&&<Link className="clinic-demo-link" to={`/p?showcase=1#t=${patientDemo.patientToken}`}><Icon name="people"/>Patient demo</Link>}
+              </section>}
+              <button className="btn btn-plain w-full justify-start" onClick={logout}>{demo.authenticated?'Sign out':'Start over'}</button>
+            </div>
           </nav></div>
         </aside>
         <div className="min-w-0">
-          <header className="clinic-topbar flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-7">
-            <div className="clinic-identity min-w-0"><span className="clinic-metric-icon"><Icon name="clinic" size={22} /></span><div className="min-w-0"><p className="m-0 font-bold leading-tight line-clamp-2 break-words">{me.data?.clinic.name??'Clinic'}</p><p className="m-0 text-sm text-soft">{role==='doctor'?'Doctor':'Clinic staff'}</p></div></div>
-            <div className="flex flex-none items-center gap-2"><span className="hidden lg:block">{patientDemo}</span><Link className="btn" to="/clinic/notifications" aria-current={path==='/clinic/notifications'?'page':undefined}><Icon name="bell"/> Notifications{!!work?.count&&<span className="clinic-count" data-urgent={work.urgent||undefined}>{work.count}<span className="sr-only"> {work.count===1?'needs':'need'} attention{work.urgent&&', some urgent'}</span></span>}</Link>
-            <div className="hidden lg:block">{roleSwitch}</div></div>
+          <header className="clinic-topbar hidden items-center justify-between gap-3 border-b border-line bg-white px-7 py-2 lg:flex">
+            <p className="m-0 min-w-0 truncate"><strong>{clinicName}</strong> <span className="ml-1 text-soft">{roleName}</span></p>
+            <div className="flex flex-none items-center gap-3">{notifications(false)}{roleSwitch}</div>
           </header>
-          {clockControls&&<section aria-label="Demo clock" className="clinic-demo-controls hidden flex-wrap items-center justify-end gap-2 px-7 py-2 text-sm lg:flex">{clockControls}</section>}
-          <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto max-w-[1180px] px-4 pt-6 pb-20 md:px-7">
+          <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto max-w-[1180px] px-4 pt-5 pb-20 md:px-7">
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
-            {!ctx&&!me.error&&<p role="status">Opening the clinic…</p>}
+            {!ctx&&!me.error&&<Loading label="Opening the clinic…"/>}
             <AlertBar alerts={alerts.data?.alerts ?? []} offers={alerts.data?.offers ?? []}/>
             {ctx&&<ClinicProvider value={ctx}>{page()}</ClinicProvider>}
           </main>
