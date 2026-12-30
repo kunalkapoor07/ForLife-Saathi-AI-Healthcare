@@ -117,6 +117,6 @@ All numbers and failures: [eval/RESULTS.md](eval/RESULTS.md), [eval/BLIND2.md](e
 | `server/` | API, task rules, worklist, AI. Start with `app.ts` |
 | `web/` | Web app |
 | `eval/` | Test sets, scoring and results |
-| `docs/` | [PRD](docs/PRD.md), [prioritisation](docs/prioritisation.md), [research](docs/research_synthesis.md), [pilot](docs/pilot_and_metrics.md), [API](docs/API.md), [database](docs/DATABASE.md), [AI](docs/AI.md), [security](docs/SECURITY_PRIVACY.md), [hosting and accounts](docs/OPERATIONS.md) |
+| `docs/` | [PRD](docs/PRD.md), [design system](docs/design-system.md), [UI audit and test report](docs/ui-transformation.md), [prioritisation](docs/prioritisation.md), [research](docs/research_synthesis.md), [pilot](docs/pilot_and_metrics.md), [API](docs/API.md), [database](docs/DATABASE.md), [AI](docs/AI.md), [security](docs/SECURITY_PRIVACY.md), [hosting and accounts](docs/OPERATIONS.md) |
 
 Built with AI coding agents. MIT licence.

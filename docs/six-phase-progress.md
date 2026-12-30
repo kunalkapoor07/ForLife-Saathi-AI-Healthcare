@@ -11,6 +11,8 @@ One phase at a time. Each phase is its own pull request, and the next one starts
 | 5. Clinical review, calls, reminders and analytics | Not started |
 | 6. Regression testing and release readiness | Not started |
 
+On 30 December 2026 Kunal asked for one full UI and UX transformation. It takes the place of the design work left in phases 3 to 6. See [ui-transformation.md](ui-transformation.md).
+
 ## Phase 2
 
 Baseline: `e77b367` (main on 27 December 2026).
