@@ -179,7 +179,7 @@ function Shell() {
     if (!parts[0]) return <Today />;
     if (parts[0] === 'appointments') return <Appointments />;
     if (parts[0] === 'notifications') return <Notifications />;
-    if (parts[0] === 'settings'||parts[0]==='switches') return <><div className="clinic-page-heading"><div><h1>Settings</h1><p>{me.data?.clinic.name} · signed in as {role==='doctor'?'doctor':'clinic staff'}</p></div>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}</div>{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}<AlertsCard/><Switches/></>;
+    if (parts[0] === 'settings'||parts[0]==='switches') return <><div className="clinic-page-heading"><div><h1>Settings</h1><p>{me.data?.clinic.name} · {roleName}</p></div>{adminToken&&<Link to="/admin" className="btn">Manage clinics and team</Link>}</div>{demo.persistent&&<><AccountProfile token={demo.sessions[role]}/><PhoneVerification token={demo.sessions[role]}/></>}<AlertsCard/><Switches/></>;
 
     if (parts[0] === 'reminders') return <Reminders />;
     if (parts[0] === 'review') return <Review />;
@@ -219,8 +219,8 @@ function Shell() {
       {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
       <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
         <aside aria-label="Clinic navigation controls" className="clinic-sidebar border-b border-line bg-white lg:border-b-0 lg:border-r"><div className="clinic-sidebar-inner">
-          <div className="flex items-center justify-between gap-2 px-4 pt-2 lg:px-5 lg:pt-4 lg:pb-2"><Wordmark/><div className="flex flex-none gap-2 lg:hidden">{notifications(true)}<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[359px]:sr-only">Menu</span></button></div></div>
-          <p className="m-0 truncate px-4 pb-2 text-sm text-soft lg:hidden"><strong className="text-ink">{clinicName}</strong> · {roleName}</p>
+          <div className="flex items-center justify-between gap-2 px-4 pt-2 lg:px-5 lg:pt-4 lg:pb-2"><Wordmark/><div className="flex flex-none gap-2 lg:hidden">{notifications(true)}<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[379px]:sr-only">Menu</span></button></div></div>
+          <p className="m-0 truncate px-4 pb-2 text-sm text-soft lg:hidden"><strong className="text-ink">{clinicName}</strong><span className="ml-2">{roleName}</span></p>
           <nav id="clinic-navigation" aria-label="Clinic" className={`clinic-nav px-3 pb-4 lg:flex lg:flex-1 lg:flex-col ${menu?'block':'hidden'}`}>
             {DAILY.map(navLink)}
             <div className="clinic-nav-group">{OTHER.map(navLink)}</div>
@@ -240,7 +240,7 @@ function Shell() {
         </aside>
         <div className="min-w-0">
           <header className="clinic-topbar hidden items-center justify-between gap-3 border-b border-line bg-white px-7 py-2 lg:flex">
-            <p className="m-0 min-w-0 truncate"><strong>{clinicName}</strong> <span className="text-soft">· {roleName}</span></p>
+            <p className="m-0 min-w-0 truncate"><strong>{clinicName}</strong> <span className="ml-1 text-soft">{roleName}</span></p>
             <div className="flex flex-none items-center gap-3">{notifications(false)}{roleSwitch}</div>
           </header>
           <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto max-w-[1180px] px-4 pt-5 pb-20 md:px-7">

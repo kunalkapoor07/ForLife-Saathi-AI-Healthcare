@@ -271,7 +271,7 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
         {(undecided > 0 || doubles.length > 0) && (
           <div className="mb-1 flex flex-wrap items-center gap-x-4">
             {undecided > 0 && <button className="btn" onClick={() => focusNext(open)}>Next undecided<Icon name="next" size={16} /></button>}
-            {doubles.length > 0 && <button className="btn btn-plain px-0 text-left underline" onClick={() => focusNext(doubles)}>{doubles.length} {doubles.length === 1 ? 'is' : 'are'} already open for this patient</button>}
+            {doubles.length > 0 && <button className="btn btn-plain min-w-0 flex-1 justify-start px-0 text-left underline" onClick={() => focusNext(doubles)}>{doubles.length} {doubles.length === 1 ? 'is' : 'are'} already open for this patient</button>}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

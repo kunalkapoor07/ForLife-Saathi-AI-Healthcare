@@ -174,7 +174,7 @@ export function ReportPage({ id }: { id: string }) {
                 <label className="font-semibold">Kind of report<select className="field mt-1 font-normal" value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>{REPORT_KINDS.map((k) => <option key={k} value={k}>{KINDS[k]}</option>)}</select></label>
                 {!editing && <label className="font-semibold">For which task<select className="field mt-1 font-normal" value={taskId} onChange={(e) => setTaskId(e.target.value)}><option value="">No task</option>{tests.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
               </div>
-              <section className="sheet space-y-3 p-4" aria-labelledby="document-import-title">
+              <section className="sheet grid gap-3 p-4" aria-labelledby="document-import-title">
                 <h2 id="document-import-title" className="m-0 flex items-center gap-2 text-lg"><Icon name="file" size={20} />Import a report file</h2>
                 <p id="document-import-formats" className="m-0 text-soft">PDF, JPEG, or PNG up to 10 MB. PDFs can have up to six pages. Image and scan recognition supports English.</p>
                 <label className="block font-semibold">Choose a report file
@@ -182,7 +182,7 @@ export function ReportPage({ id }: { id: string }) {
                 </label>
                 <p className="m-0 text-soft">The file stays on this device. Creating a draft saves the text below in the clinic workspace.</p>
                 {documentFile && text.trim() && !importStatus && <p className="m-0 text-soft">Reading the file replaces the text below.</p>}
-                <button className="btn min-h-11" disabled={!documentFile || !!importProgress || act.busy} onClick={() => void importFile()}>Read file on this device</button>
+                <button className="btn min-h-11 justify-self-start" disabled={!documentFile || !!importProgress || act.busy} onClick={() => void importFile()}>Read file on this device</button>
                 <p role="status" className={importProgress || importStatus ? 'm-0' : 'sr-only'}>{importProgress || importStatus}</p>
                 {importError && <p role="alert" className="m-0 text-alarm">{importError}</p>}
               </section>

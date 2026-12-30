@@ -87,6 +87,8 @@ export function Today() {
   const booked = appointments.data?.appointments.filter((a) => a.day === today && a.status === 'booked').length;
   const inGroup = (...groups: Group[]) => data?.items.filter((item) => groups.includes(groupOf(item))).length;
   const urgent = inGroup('urgent') ?? 0;
+  /** While someone still has to accept an urgent message, the bar above every page says so. One red notice is enough. */
+  const barShows = !!data?.items.some((item) => groupOf(item) === 'urgent' && !item.accepted);
   /** One number of the summary. Pressing it shows those items, and pressing it again shows everything. */
   const figure = (value: number | undefined, words: string, to: FollowUpFilter) => (
     <button aria-pressed={!linkedItem && filter === to} disabled={value === undefined} onClick={() => { leaveItem(); setWhose('all'); setSearch(''); setFilter(filter === to ? 'all' : to); }}><Figure value={value}>{words}</Figure></button>
@@ -219,7 +221,7 @@ export function Today() {
   return (
     <>
       {head}
-      {urgent > 0 && <section className="banner mb-3" data-tone="urgent"><Icon name="alert" size={23} /><div><h2>{urgent} urgent {urgent === 1 ? 'follow-up' : 'follow-ups'}</h2><p>Review these first.</p></div><button className="btn btn-urgent" onClick={showUrgent}>View urgent</button></section>}
+      {urgent > 0 && !barShows && <section className="banner mb-3" data-tone="urgent"><Icon name="alert" size={23} /><div><h2>{urgent} urgent {urgent === 1 ? 'follow-up' : 'follow-ups'}</h2><p>Review these first.</p></div><button className="btn btn-urgent" onClick={showUrgent}>View urgent</button></section>}
       <NoReceivers />
       <JoinRequestNotice pending={joining} />
       <CancelledNotice tasks={data.cancelled} onSeen={done} />

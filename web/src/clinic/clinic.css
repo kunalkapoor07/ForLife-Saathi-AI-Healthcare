@@ -148,6 +148,10 @@
 
 @media (max-width: 649px) {
   .clinic-figures > span { display: none; }
+}
+
+/* Where the only button is "More", it stands beside the words. */
+@media (min-width: 380px) and (max-width: 649px) {
   .clinic-work-item[data-shared] { grid-template-columns: 58px minmax(0, 1fr) auto; }
   .clinic-work-item[data-shared]:not(:has(.clinic-more[open])) .clinic-work-actions { grid-column: auto; }
 }
