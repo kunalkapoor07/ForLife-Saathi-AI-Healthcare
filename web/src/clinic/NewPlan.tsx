@@ -280,7 +280,7 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
               <button className="btn btn-done min-h-12 px-5 text-lg sm:px-6" disabled={act.busy || kept.length === 0 || undecided > 0} onClick={approve}>
                 {act.busy ? 'Approving…' : `Approve ${kept.length} ${kept.length === 1 ? 'task' : 'tasks'}${removed.length ? `, remove ${removed.length}` : ''}`}
               </button>
-<p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{items.length - undecided} of {items.length} decided</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
+              <p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{items.length - undecided} of {items.length} decided</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
             </>
           ) : <p className="m-0 flex-1"><strong>Saved as a draft.</strong> Only the doctor can approve. It is on the doctor’s list now.</p>}
           <Link to={`/clinic/patients/${id}`} className="btn ml-auto hidden md:inline-flex">Leave as draft</Link>

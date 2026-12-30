@@ -27,7 +27,7 @@ export function PatientReminders({ctx}:{ctx:PatientCtx}){
    <div>
     <strong className="block text-[1.1rem]">{j.appointment_id?w.appointment:j.custom_title||(j.template_key?TEMPLATES[j.template_key]?.title[ctx.lang]:null)||ctx.t('next')}</strong>
     <p className="m-0"><time dateTime={day}>{weekday(day,ctx.lang)}<span className="sr-only">, {longDate(day,ctx.lang)}</span></time>, {w[j.reminder_window]} · {w[j.status]}</p>
-    {j.appointment_day&&<p className="m-0 text-soft">{w.visit}: {j.appointment_slot?visitDate(j.appointment_day,j.appointment_slot,ctx.lang):longDate(j.appointment_day,ctx.lang)}{j.appointment_status&&<> · {w.visits[j.appointment_status]}</>}</p>}
+    {j.appointment_day&&<p className="m-0 text-soft">{w.visit}: {j.appointment_status&&<>{w.visits[j.appointment_status]} · </>}{j.appointment_slot?visitDate(j.appointment_day,j.appointment_slot,ctx.lang):longDate(j.appointment_day,ctx.lang)}</p>}
     {j.appointment_id&&!j.appointment_day&&<p className="m-0 text-soft">{w.moved}</p>}
    </div>
  </li>;})}</ul>}

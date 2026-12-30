@@ -11,6 +11,8 @@ afterAll(stop);
 
 const move = (token: string, id: string, to: string, extra = {}) => call(token, 'POST', `/api/p/tasks/${id}/transition`, { to, ...extra });
 const staffMove = (token: string, id: string, to: string, note?: string) => call(token, 'POST', `/api/clinic/tasks/${id}/transition`, { to, ...(note ? { note } : {}) });
+const stepsOf = async (token: string, id: string): Promise<Record<string, boolean>> =>
+  Object.fromEntries((await box.home(token)).tasks.find((t) => t.id === id)!.steps.map((s) => [s.key, s.done]));
 const ask = (token: string, text: string, extra = {}) => call(token, 'POST', '/api/p/ask', { text, lang: 'en', ...extra });
 
 describe('from note to confirmed', () => {
@@ -65,6 +67,7 @@ describe('from note to confirmed', () => {
     const task = (await staffMove(box.coordinator, id, 'confirmed')).body as ClinicTask;
     expect(task.state).toBe('confirmed');
     expect(task.confirmedAt).not.toBeNull();
+    expect((await stepsOf(token, id)).reviewed).toBe(true);
     await call(box.doctor, 'PATCH', '/api/clinic/features', { report_explainer: false });
   });
 
@@ -114,6 +117,13 @@ describe('help, undo and phone answers', () => {
     expect((await staffMove(box.coordinator, id, 'confirmed', 'ok')).status).toBe(409);
     expect((await staffMove(box.doctor, id, 'confirmed')).status).toBe(400);
     expect((await staffMove(box.doctor, id, 'confirmed', 'Saw the paper report')).body.state).toBe('confirmed');
+  });
+
+  it('does not tell the patient that the doctor saw a report when nobody opened one', async () => {
+    const { id, token } = await box.newTask('Farida', 'kidney_test');
+    await move(token, id, 'done_elsewhere');
+    await staffMove(box.doctor, id, 'confirmed', 'Told on the phone');
+    expect(await stepsOf(token, id)).toMatchObject({ done_reported: true, reviewed: false, confirmed: true });
   });
 });
 
