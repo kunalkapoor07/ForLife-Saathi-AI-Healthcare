@@ -7,6 +7,7 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { SAMPLE_REPORTS } from '../samples.ts';
 import { ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { LANG_EN, RANGE, REPORT_WARNING } from './words.ts';
 
@@ -76,7 +77,7 @@ export function ReportPage({ id }: { id: string }) {
     }
   }, [detail.data, fromReport, fromTask, role]);
 
-  if (!detail.data) return detail.error ? <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" /> : <p role="status">Loading…</p>;
+  if (!detail.data) return detail.error ? <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" /> : <Loading label="Loading…" />;
   const { patient, tasks } = detail.data;
   const tests = tasks.filter((t) => t.kind === 'test' && OPEN.includes(t.state));
   const importFile = async () => {
@@ -161,12 +162,12 @@ export function ReportPage({ id }: { id: string }) {
   return (
     <>
       <Link to={`/clinic/patients/${id}`} className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />{patient.name}</Link>
-      <h1 className="mt-1 mb-2 text-3xl">{editing ? 'Correct the report text' : draft ? 'Check the explanation' : `Add a report for ${patient.name}`}</h1>
+      <div className="clinic-page-heading"><div><h1>{editing ? 'Correct the report text' : draft ? 'Check the explanation' : `Add a report for ${patient.name}`}</h1></div></div>
 
       {(!draft || editing) && (
         <>
-          {editing && <p className="rounded-lg bg-marigold-wash px-4 py-3 text-marigold-ink">Reading the corrected text replaces the values and the explanation in this draft.</p>}
-          {!on && <p className="rounded-lg bg-wash px-4 py-3"><strong>The report explainer is switched off.</strong> The doctor can write the explanation by hand. {role === 'doctor' ? <Link to="/clinic/switches">Change AI switches</Link> : 'Only the doctor can switch it on.'}</p>}
+          {editing && <div className="banner mb-4" data-tone="late"><Icon name="alert" /><div><p>Reading the corrected text replaces the values and the explanation in this draft.</p></div></div>}
+          {!on && <div className="banner mb-4"><div><p><strong>The report explainer is switched off.</strong> The doctor can write the explanation by hand. {role === 'doctor' ? <Link to="/clinic/switches">Change AI switches</Link> : 'Only the doctor can switch it on.'}</p></div></div>}
           <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
             <div className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -206,7 +207,7 @@ export function ReportPage({ id }: { id: string }) {
       {draft && !editing && (
         <>
           <p className="mt-0 max-w-[80ch]">The draft says only whether each value is inside the range printed on this report. It does not say what that means for the patient. That part is for the doctor to add.</p>
-          {draft.warnings.map((w) => <p key={w} className="my-2 flex items-center gap-2 rounded-lg bg-marigold-wash px-4 py-2 text-marigold-ink"><Icon name="alert" />{REPORT_WARNING[w]}</p>)}
+          {draft.warnings.map((w) => <div key={w} className="banner mb-2" data-tone="late"><Icon name="alert" /><div><p>{REPORT_WARNING[w]}</p></div></div>)}
           {draft.values.length > 0 && <ValuesTable values={draft.values} />}
           {source && <details className="mt-3"><summary className="min-h-11 font-semibold text-pen">Show the report text</summary><pre className="sheet whitespace-pre-wrap break-words p-4">{source}</pre></details>}
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -243,7 +244,7 @@ export function ReportPage({ id }: { id: string }) {
                 {!ready && <span>All three languages need words.</span>}
               </div>
             </>
-          ) : <p className="rounded-lg bg-wash px-4 py-3"><strong>Only the doctor can release this.</strong> It is saved and waiting on the doctor’s list.</p>}
+          ) : <div className="banner mt-4"><div><p><strong>Only the doctor can release this.</strong> It is saved and waiting on the doctor’s list.</p></div></div>}
         </>
       )}
     </>

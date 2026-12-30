@@ -6,8 +6,9 @@ import type { PhoneAnswerBody } from '../lib/api.ts';
 import { longDate, weekday } from '../lib/dates.ts';
 import { go, Link } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote } from '../ui/common.tsx';
+import { Empty, ErrorNote } from '../ui/common.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { FamilyLine } from './FamilyLine.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
@@ -38,7 +39,7 @@ export function PhoneCall({ id }: { id: string }) {
   const [travelFor, setTravelFor] = useState<ClinicTask | null>(null);
   const missed = useAction();
 
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <p role="status">Loading…</p>;
+  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <Loading label="Loading…" />;
   const { patient } = data;
   const lang = chosenLang ?? patient.language;
   const tasks = data.tasks
@@ -47,7 +48,7 @@ export function PhoneCall({ id }: { id: string }) {
   const waiting = tasks.filter((t) => !saved[t.id]);
   const family = data.caregivers.find((c) => !c.revokedAt);
   const back = <Link to={`/clinic/patients/${id}`} className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />{patient.name}</Link>;
-  if (!tasks.length) return <>{back}<h1 className="mt-1 text-3xl">Phone call mode</h1><p>There is no open task to call {patient.name} about.</p></>;
+  if (!tasks.length) return <>{back}<div className="clinic-page-heading"><div><h1>Phone call mode</h1></div></div><Empty icon="phone" title="Nothing to call about" action={<Link to={`/clinic/patients/${id}`} className="btn">Back to {patient.name}</Link>}>There is no open task to call {patient.name} about.</Empty></>;
 
   const via = inPerson ? { via: 'in_person' as const } : {};
   const nobody = () => void missed.run(async () => {
@@ -61,8 +62,8 @@ export function PhoneCall({ id }: { id: string }) {
   return (
     <>
       {back}
-      <h1 className="mt-1 mb-1 text-3xl">Phone call mode</h1>
-      <p className="mt-0 max-w-[75ch]">{many ? `One call for all ${tasks.length} open tasks. ` : ''}Read the lines aloud, then tap what {patient.name} says. It counts the same as an answer from their phone, and the record shows that you entered it.</p>
+      <div className="clinic-page-heading"><div><h1>Phone call mode</h1>
+      <p>{many ? `One call for all ${tasks.length} open tasks. ` : ''}Read the lines aloud, then tap what {patient.name} says. It counts the same as an answer from their phone, and the record shows that you entered it.</p></div></div>
       <div className="flex flex-wrap items-center gap-3">
         <a className="btn btn-pen min-h-12 px-5 text-lg" href={`tel:${patient.phone}`}><Icon name="phone" />Call {patient.phone}</a>
         <button className="btn min-h-12" disabled={missed.busy || !waiting.length || waiting.length < tasks.length} onClick={nobody}>Nobody picked up</button>
@@ -75,8 +76,8 @@ export function PhoneCall({ id }: { id: string }) {
       <section className="sheet clinic-call-card mt-4" aria-labelledby="script">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="script" className="m-0 text-xl">Say this</h2>
-          <div role="group" aria-label="Script language" className="flex gap-1">
-            {UI_LANGS.map((l) => <button key={l} lang={l} aria-pressed={lang === l} className={`btn ${lang === l ? 'border-pen bg-pen text-white' : ''}`} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}
+          <div role="group" aria-label="Script language" className="segmented">
+            {UI_LANGS.map((l) => <button key={l} lang={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}
           </div>
         </div>
         <Line lang={lang} {...line(['callOpen', 'callOkTime', many ? 'callAboutMany' : 'callAbout'], { name: patient.name, clinic: me.clinic.name, count: String(tasks.length) })} />
@@ -153,7 +154,7 @@ function TaskCard({ task, lang, place, saved, via, onSaved, onReload, onTravel }
           {act.error && <ErrorNote error={act.error} title="The answer was not saved" />}
           {saved ? (
             <>
-              <p className="m-0 flex gap-2 font-semibold text-done"><Icon name="check" />{saved}</p>
+              <p className="m-0 flex gap-2 font-semibold text-leaf"><Icon name="check" />{saved}</p>
               {task.helpReason === 'transport' && <button className="btn btn-pen mt-3 min-h-11 w-full" onClick={onTravel}>Arrange travel</button>}
             </>
           ) : !askWhy ? (

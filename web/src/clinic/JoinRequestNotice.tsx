@@ -14,8 +14,8 @@ export function useJoinRequests() {
 export function JoinRequestNotice({ pending }: { pending: number }) {
   const { role } = useClinic();
   if (!pending) return null;
-  return <section className="sheet clinic-banner" aria-label="Join requests waiting">
-    <span className="clinic-metric-icon"><Icon name="people" size={20} /></span>
+  return <section className="banner mb-3" aria-label="Join requests waiting">
+    <Icon name="people" size={23} />
     <div><h2>{pending} {pending === 1 ? 'patient is' : 'patients are'} waiting to join</h2><p>{role === 'doctor' ? 'Choose the record for each request, then approve or decline.' : 'A doctor needs to review this.'}</p></div>
     <Link to="/clinic/patients" className="btn min-h-11">{role === 'doctor' ? 'Review requests' : 'Open patients'}</Link>
   </section>;

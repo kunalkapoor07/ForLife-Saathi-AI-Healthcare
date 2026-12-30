@@ -86,7 +86,7 @@ export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, headi
   const act = useAction();
   return (
     <Sheet title={heading ?? `${MOVE[to]}?`} onClose={onClose}>
-      <p className="mt-0 border-l-4 border-marigold pl-3 font-semibold">{title}</p>
+      <p className="mt-0 font-semibold">{title}</p>
       {hint && <p>{hint}</p>}
       <label className="block font-semibold">Note {noteRequired ? '(needed: where and when it was done)' : noteExpected ? '(please add one)' : '(optional)'}
         <input className="field mt-1 font-normal" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
