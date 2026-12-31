@@ -19,7 +19,7 @@ import { Ask, clearChat } from './Ask.tsx';
 import { CareTimeline, PortalGuide } from './CareTimeline.tsx';
 import { Family } from './Family.tsx';
 import { FamilyRights, Home, openTasks, PatientTools, speakable, TravelLine, waitingTasks } from './Home.tsx';
-import { DayLeaf, LanguageBack, LanguageFirst, ListenButton, PageControls, PageSkeleton, PatientError, PatientTop, useTwoColumns, visitDate, VisitTime } from './parts.tsx';
+import { ColumnsSkeleton, DayLeaf, LanguageBack, LanguageFirst, ListenButton, PageControls, PageSkeleton, PatientError, PatientTop, TaskCard, useCramped, useTwoColumns, visitDate, VisitTime } from './parts.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import { isDeadLink, usePatient, useToken, type PatientCtx } from './usePatient.ts';
 import './patient-portal.css';
@@ -176,7 +176,7 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
                 <PageRow icon="later" onClick={() => open('timeline')}>{own.timeline}</PageRow>
               </div>
             </>} />}
-          {!wide && demoMenu && <div className="mt-6">{demoMenu}</div>}
+          {!wide && demoMenu && <div className="patient-demo-end">{demoMenu}</div>}
         </>}
         {home.viewer && view !== 'home' && view !== 'care' && <div className="mt-3"><FamilyRights ctx={ctx} short /></div>}
         {view === 'care' && <Home key={record ?? 'care'} initialTaskId={record} ctx={ctx} compact={dashboard} title={patientWords(lang).care} notice={notice} setNotice={setNotice} open={open}/>}
@@ -244,9 +244,9 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
 
 
 const WORDS = {
- en:{hello:'Hello',care:'My care plan',settings:'Settings',next:'Next appointment',none:'No upcoming appointments',pending:'Care tasks to do',more:'More tools and phone verification',signout:'Sign out',askDisabled:'Saathi is not enabled by your clinic yet.',help:'For changes, call your clinic.',loading:'Loading appointments…',purposes:{consultation:'Consultation',follow_up:'Follow-up',report_review:'Report review',other:'Clinic visit'},statuses:{booked:'Booked',completed:'Completed',cancelled:'Cancelled'}},
- hi:{hello:'नमस्ते',care:'मेरी देखभाल योजना',settings:'सेटिंग्स',next:'अगली अपॉइंटमेंट',none:'कोई आगामी अपॉइंटमेंट नहीं है',pending:'देखभाल के बाकी काम',more:'अन्य सुविधाएँ और फ़ोन सत्यापन',signout:'साइन आउट',askDisabled:'आपके क्लिनिक में साथी अभी उपलब्ध नहीं है।',help:'बदलाव के लिए क्लिनिक को फ़ोन करें।',loading:'अपॉइंटमेंट लोड हो रही हैं…',purposes:{consultation:'परामर्श',follow_up:'फॉलो-अप',report_review:'रिपोर्ट की समीक्षा',other:'क्लिनिक में मुलाकात'},statuses:{booked:'बुक की गई',completed:'पूरी हुई',cancelled:'रद्द हुई'}},
- kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇತರ ಸಾಧನಗಳು ಮತ್ತು ಫೋನ್ ಪರಿಶೀಲನೆ',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
+ en:{hello:'Hello',care:'My care plan',settings:'Settings',next:'Next appointment',none:'No upcoming appointments',pending:'Care tasks to do',more:'More tools',signout:'Sign out',askDisabled:'Saathi is not enabled by your clinic yet.',help:'For changes, call your clinic.',loading:'Loading appointments…',purposes:{consultation:'Consultation',follow_up:'Follow-up',report_review:'Report review',other:'Clinic visit'},statuses:{booked:'Booked',completed:'Completed',cancelled:'Cancelled'}},
+ hi:{hello:'नमस्ते',care:'मेरी देखभाल योजना',settings:'सेटिंग्स',next:'अगली अपॉइंटमेंट',none:'कोई आगामी अपॉइंटमेंट नहीं है',pending:'देखभाल के बाकी काम',more:'और सुविधाएँ',signout:'साइन आउट',askDisabled:'आपके क्लिनिक में साथी अभी उपलब्ध नहीं है।',help:'बदलाव के लिए क्लिनिक को फ़ोन करें।',loading:'अपॉइंटमेंट लोड हो रही हैं…',purposes:{consultation:'परामर्श',follow_up:'फॉलो-अप',report_review:'रिपोर्ट की समीक्षा',other:'क्लिनिक में मुलाकात'},statuses:{booked:'बुक की गई',completed:'पूरी हुई',cancelled:'रद्द हुई'}},
+ kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇನ್ನಷ್ಟು ಸಾಧನಗಳು',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
 };
 const DETAILS = {
   en: { skip: 'Skip to main content', progress: 'Care progress', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed', details: 'See details', also: 'Also here', demoMenu: 'Demo', toCalendar: 'Add to my calendar', calendarNote: 'Open the downloaded file to save the visit. If the clinic changes the time, add it again.', calendarText: 'Saved from Saathi. To change the visit, call your clinic.' },
@@ -294,6 +294,7 @@ function PageRow({ icon, onClick, children }: { icon: IconName; onClick: () => v
 function PatientOverview({ ctx, open, onSent }: { ctx: PatientCtx; open: (v: View, recordId?: string) => void; onSent: (n: Notice) => void }) {
   const { home, lang, t } = ctx, w = patientWords(lang), own = ownerWords(home, lang);
   const wide = useTwoColumns();
+  const tight = useCramped();
   const load = useLoad(() => ctx.api.appointments(), [ctx.api], [ctx.api, 'appointments']);
   const next = load.data?.appointments.filter((a) => a.status === 'booked' && !visitOver(a, home.today, timeNow())).sort((a, b) => (a.day + a.slot).localeCompare(b.day + b.slot))[0];
   const todo = openTasks(home.tasks);
@@ -309,9 +310,10 @@ function PatientOverview({ ctx, open, onSent }: { ctx: PatientCtx; open: (v: Vie
     const timer = setTimeout(() => setWaited(true), 800);
     return () => clearTimeout(timer);
   }, [asked]);
+  // Where that would push the answers off the first screen, it follows the card.
   // A visit on or before the task's day goes above it. So does any visit when the task has no date.
-  const visitFirst = !wide && !waited && !!next && !!task && next.day <= (task.dueOn ?? '9999');
-  if (!wide && !asked && !waited) return <Loading label={w.loading} shape="task" />;
+  const visitFirst = !wide && !tight && !waited && !!next && !!task && next.day <= (task.dueOn ?? '9999');
+  if (!wide && !asked && !waited) return <ColumnsSkeleton label={w.loading} />;
 
   const link = (view: View, icon: IconName, label: string) => <button className="patient-row patient-link" onClick={() => open(view)}><Icon name={icon} size="1.3em" /><span>{label}</span><Icon name="next" /></button>;
   const action = (view: View, icon: IconName, label: ReactNode) => <button className="patient-action" onClick={() => open(view)}><Icon name={icon} size={30} />{label}</button>;
@@ -324,15 +326,7 @@ function PatientOverview({ ctx, open, onSent }: { ctx: PatientCtx; open: (v: Vie
   const progress = [[w.pending, todo.length], [t('waitingTasks'), waiting.length], [t('finishedTasks'), finished]] as const;
   const demo = demoWords(home, lang);
 
-  const card = task ? <section className="patient-next-card" aria-labelledby="next-task" data-late={task.overdue || undefined}>
-      <div className="patient-next-head">
-        {task.dueOn && <DayLeaf day={task.dueOn} lang={lang} tone={task.overdue ? 'late' : 'plain'} />}
-        <div>
-          <p className="patient-next-label">{t(task.overdue ? 'nextLate' : 'next')}</p>
-          <h2 id="next-task" className="patient-next-title">{task.doctorTitle || task.title}</h2>
-          {task.dueText && <p className="patient-next-due">{task.dueText}</p>}
-        </div>
-      </div>
+  const card = task ? <TaskCard id="next-task" label={t(task.overdue ? 'nextLate' : 'next')} title={task.doctorTitle || task.title} late={task.overdue} dueOn={task.dueOn} lang={lang} dueText={task.dueText}>
       {task.state === 'arranged' && <p className="mt-2 mb-0"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
       <TravelLine task={task} ctx={ctx} />
       <p className="patient-next-what">{task.what}</p>
@@ -345,7 +339,7 @@ function PatientOverview({ ctx, open, onSent }: { ctx: PatientCtx; open: (v: Vie
         <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly quiet />
         <button className="btn btn-xl btn-plain" onClick={() => open('care', task.id)}>{w.details}</button>
       </div>
-    </section> : <section className="patient-next-card" aria-labelledby="next-task">
+    </TaskCard> : <section className="patient-next-card" aria-labelledby="next-task">
       <h2 id="next-task" className="patient-next-title">{t('nothingNow')}</h2>
       {waiting.length === 0 ? <p className="mb-0">{t('nothingNowSub')}</p> : <>
         <h3 className="mt-3 mb-0 text-[1rem] text-soft">{t('waitingTasks')}</h3>
@@ -354,6 +348,11 @@ function PatientOverview({ ctx, open, onSent }: { ctx: PatientCtx; open: (v: Vie
         </ul>
       </>}
     </section>;
+  const progressCard = <section className="patient-card" aria-labelledby="care-progress">
+        <h2 id="care-progress" className="mt-0 mb-2 text-[1.05rem]">{w.progress}</h2>
+        <dl className="patient-progress">{progress.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
+      </section>;
+  const guide = <PortalGuide ctx={ctx} />;
   return <div className="patient-cols">
     <div>
       {visitFirst && <button className="patient-next patient-visit-first" onClick={() => open('appointments', next.id)}>
@@ -361,19 +360,18 @@ function PatientOverview({ ctx, open, onSent }: { ctx: PatientCtx; open: (v: Vie
         <span><span className="block text-[0.8rem] text-soft">{w.next}<span className="patient-visit-purpose"> · {w.purposes[next.purpose]}</span></span><strong className="block">{visitDate(next.day, next.slot, lang)}</strong></span>
       </button>}
       {card}
+      {/* On a computer these stand under the task, so that both columns are about as long. */}
+      {wide && <div className="patient-under">{progressCard}<div className="patient-list">{guide}</div></div>}
       {flow && task && <TaskFlow flow={flow} task={task} ctx={ctx} onClose={() => setFlow(null)} onSent={onSent} />}
     </div>
     <div className="patient-side">
-      {!visitFirst && <section className="patient-next patient-card"><h2 className="mt-0 mb-2 text-[1.05rem]">{w.next}</h2>{visit}</section>}
+      {!visitFirst && <section className="patient-next patient-card patient-visit-card"><h2 className="mt-0 mb-2 text-[1.05rem]">{w.next}</h2>{visit}</section>}
       <div className="patient-tiles">{action('care', 'list', w.care)}{action('appointments', 'calendar', <span>{breakable(own.appointments)}</span>)}{home.qaEnabled ? action('ask', 'mic', t('askSaathi')) : <CallbackButton ctx={ctx} className="patient-action" size={30} />}<ClinicContact ctx={ctx} className="patient-action" size={30} /></div>
       {demo && home.clinic.phone.trim() && <p className="patient-demo-note">{demo.phone}</p>}
-      <section className="patient-card" aria-labelledby="care-progress">
-        <h2 id="care-progress" className="mt-0 mb-2 text-[1.05rem]">{w.progress}</h2>
-        <dl className="patient-progress">{progress.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
-      </section>
+      {!wide && progressCard}
       <div>
         <h2 className="mt-2 mb-2 text-[1.05rem]">{w.also}</h2>
-        <div className="patient-list">{link('reminders', 'bell', own.reminders)}{link('timeline', 'later', own.timeline)}{link('reports', 'file', t('reports'))}{link('family', 'people', t('familyTitle'))}{link('settings', 'settings', w.settings)}<PortalGuide ctx={ctx} /></div>
+        <div className="patient-list">{link('reminders', 'bell', own.reminders)}{link('timeline', 'later', own.timeline)}{link('reports', 'file', t('reports'))}{link('family', 'people', t('familyTitle'))}{link('settings', 'settings', w.settings)}{!wide && guide}</div>
       </div>
     </div>
   </div>;

@@ -32,6 +32,10 @@ const useOnline = () => useSyncExternalStore(online.watch, online.now);
 /** Room for two columns. The order on the page changes with it, so that the keyboard follows what the eye sees. */
 const twoColumns = window.matchMedia('(min-width: 1024px)');
 const watchColumns = (changed: () => void) => { twoColumns.addEventListener('change', changed); return () => twoColumns.removeEventListener('change', changed); };
+/** So little room that a visit above the task would push its answers off the first screen. */
+const cramped = window.matchMedia('(max-height: 499px), (max-width: 340px)');
+const watchCramped = (changed: () => void) => { cramped.addEventListener('change', changed); return () => cramped.removeEventListener('change', changed); };
+export const useCramped = () => useSyncExternalStore(watchCramped, () => cramped.matches);
 export const useTwoColumns = () => useSyncExternalStore(watchColumns, () => twoColumns.matches);
 
 /** The page in grey while it loads, in the same columns as the page that follows. */
@@ -39,10 +43,13 @@ export function PageSkeleton({ label }: { label: string }) {
   return (
     <main className="patient-main mx-auto w-full flex-1 px-4 pt-3 pb-10">
       <h1 className="sr-only">ForLife Saathi</h1>
-      <div aria-hidden="true" className="patient-head"><span className="bone h-14 w-full" /></div>
-      <div className="patient-cols"><Loading label={label} shape="task" /><div aria-hidden="true" className="patient-skeleton-side"><span className="bone h-28 w-full" /><span className="bone h-60 w-full" /></div></div>
+      <div aria-hidden="true" className="patient-head"><span className="bone h-14 w-full" /><span className="bone patient-skeleton-name" /></div>
+      <ColumnsSkeleton label={label} />
     </main>
   );
+}
+export function ColumnsSkeleton({ label }: { label: string }) {
+  return <div className="patient-cols"><Loading label={label} shape="task" /><div aria-hidden="true" className="patient-skeleton-side"><span className="bone h-28 w-full" /><span className="bone h-[28rem] w-full" /></div></div>;
 }
 
 /** Label and emergency line for the top of a page. The emergency line stays on screen while scrolling, and so does "no internet". */
@@ -207,21 +214,21 @@ export function ListenButton({ text, lang, t, quiet, localOnly }: { text: string
   );
 }
 
-/** The big calendar leaf: "Next", the date, then the task. */
-export function PageLeaf({ strip, late, dueOn, lang, dueText, more, children }: { strip: string; late: boolean; dueOn: string | null; lang: Lang; dueText: string; more: boolean; children: ReactNode }) {
+/** The next task: the date, what to do and until when. The same card on the first page and in the care plan. */
+export function TaskCard({ label, title, id, late, dueOn, lang, dueText, leaf, children }: {
+  label: string; title: ReactNode; id: string; late: boolean; dueOn: string | null; lang: Lang; dueText: string; leaf?: boolean; children: ReactNode;
+}) {
   return (
-    <section className="page-leaf" data-tone={late ? 'late' : 'plain'} data-more={more} aria-labelledby="leaf-title">
-      <div className="page-leaf-strip font-bold">{strip}</div>
-      <div className="px-4 pt-3 pb-5">
-        {dueOn && (
-          <p className="page-leaf-date">
-            <span aria-hidden="true" className="page-leaf-day">{parts(dueOn).d}</span>
-            <span aria-hidden="true" className="page-leaf-month">{month(dueOn, lang)}</span>
-            <span className="w-full pt-1 font-semibold">{dueText}</span>
-          </p>
-        )}
-        {children}
+    <section className={`patient-next-card ${leaf ? 'patient-plan-card' : ''}`} data-late={late || undefined} aria-labelledby={id}>
+      <div className="patient-next-head">
+        {dueOn && <DayLeaf day={dueOn} lang={lang} tone={late ? 'late' : 'plain'} />}
+        <div>
+          <p className="patient-next-label">{label}</p>
+          <h2 id={id} className="patient-next-title">{title}</h2>
+          {dueText && <p className="patient-next-due">{dueText}</p>}
+        </div>
       </div>
+      {children}
     </section>
   );
 }

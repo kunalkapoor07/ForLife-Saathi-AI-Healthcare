@@ -228,16 +228,14 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
                 </div>
               ))}
             </div>
-            <p className="mt-3 mb-0 flex items-start gap-3 font-semibold"><Icon name="eyeOff" size="1.3em" />{w.never}</p>
-          </fieldset>
-          </div><div className="grid content-start gap-6">
-          <div className="grid gap-3">
             <label className="flex min-h-14 items-center gap-3">
               <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
               {w.schedule}
             </label>
-            {phoneField}
-          </div>
+            <p className="mt-3 mb-0 flex items-start gap-3 font-semibold"><Icon name="eyeOff" size="1.3em" />{w.never}</p>
+          </fieldset>
+          </div><div className="grid content-start gap-6">
+          {phoneField}
           {howLong('days-new')}
           <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim() || !relation}>{t('familyShare')}</button>
           </div>

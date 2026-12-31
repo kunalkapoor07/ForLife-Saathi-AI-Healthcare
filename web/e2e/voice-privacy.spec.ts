@@ -42,7 +42,7 @@ test('a delayed consent response cannot start recording after leaving Ask Saathi
   try {
     await requested;
     await page.getByRole('button', { name: en('back'), exact: true }).click();
-    await expect(page.locator('.page-leaf')).toBeVisible();
+    await expect(page.locator('.patient-plan-card')).toBeVisible();
   } finally { release(); }
   // Let the pending response and event loop finish before inspecting the mock.
   await response;

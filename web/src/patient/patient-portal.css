@@ -119,6 +119,20 @@
     overflow-wrap: anywhere;
   }
 
+  @media (max-width: 340px) {
+    .patient-main {
+      padding-top: 6px;
+    }
+
+    .patient-head {
+      margin-bottom: 6px;
+    }
+
+    html[data-side='patient'] .patient-next-card {
+      padding-top: 8px;
+    }
+  }
+
   /* The clinic goes beside the name where it fits. */
   @media (max-width: 699px) {
     .patient-identity {
@@ -617,6 +631,11 @@
     line-height: 1.25;
   }
 
+  /* One width for all months, so that the words beside them line up. */
+  :is(.patient-row, .patient-visit) > .patient-leaf {
+    min-width: 4.6rem;
+  }
+
   .patient-leaf[data-tone='late'] {
     border-color: var(--color-marigold-ink);
   }
@@ -871,6 +890,14 @@
     html[data-side='patient'] dialog .btn-xl {
       min-height: 56px;
     }
+
+    html[data-side='patient'] dialog > .overflow-y-auto {
+      padding-block: 8px !important; /* a utility class sets it */
+    }
+
+    .patient-flow-task + p {
+      margin-bottom: 0.25rem;
+    }
   }
 
   /* What was picked in the help and "not now" questions, before it is sent. */
@@ -901,44 +928,29 @@
     min-height: 56px;
   }
 
-  /* The big calendar leaf of the care plan and of the family view. */
-  .page-leaf-strip {
-    padding: 0.5rem 18px 0.35rem;
-    font-size: 1.15rem;
+  .patient-under {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
   }
 
-  .page-leaf-date {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 0.75rem;
-    margin: 0;
-    padding-bottom: 0.375rem;
-    border-bottom: 2px solid var(--color-line);
-    font-weight: 600;
+  /* As high as a visit, so that nothing below moves when it arrives. */
+  .patient-visit-card {
+    min-height: calc(6.4rem + 34px);
   }
 
-  .page-leaf-day {
-    color: var(--color-pen);
-    font-size: 2.6rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 1.1;
+  .patient-demo-end {
+    margin-top: 1.5rem;
   }
 
-  .page-leaf-month {
-    font-size: 1.4rem;
-    font-weight: 700;
+  .patient-skeleton-name {
+    width: 60%;
+    height: 2.5rem;
   }
 
-  .page-leaf-title {
-    margin-block: 0.625rem 0.375rem;
-    font-size: 1.5rem;
-  }
-
-  @media (min-width: 1024px) {
-    .page-leaf-title {
-      font-size: 1.75rem;
+  @media (min-width: 700px) {
+    .patient-skeleton-name {
+      display: none;
     }
   }
 
@@ -1247,33 +1259,13 @@
       padding-block: 8px;
     }
 
-    .patient-next-head > .patient-leaf,
-    .page-leaf-date > [aria-hidden] {
+    .patient-next-head > .patient-leaf {
       display: none;
     }
 
     /* The bar at the bottom would hide the answers. It waits at the end of the page. */
     .patient-bar {
       position: static !important;
-    }
-
-    .page-leaf-strip {
-      padding-block: 4px 2px;
-      font-size: 1rem;
-    }
-
-    .page-leaf-date {
-      padding-bottom: 0;
-      border: 0;
-    }
-
-    .page-leaf-title {
-      margin-block: 0 4px;
-      font-size: 1.35rem;
-    }
-
-    .page-leaf > div:last-child {
-      padding-top: 4px;
     }
 
     .patient-visit-first > span,

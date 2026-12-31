@@ -80,7 +80,7 @@ test('a server that never answers ends in a message, and trying again works', as
   await expect(page.getByRole('alert')).toBeVisible();
   stuck = false;
   await page.getByRole('button', { name: ui('en', 'retry') }).click();
-  await expect(page.locator('.page-leaf')).toBeVisible();
+  await expect(page.locator('.patient-plan-card')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -103,7 +103,7 @@ test('a patient tells the clinic about a task with the keyboard alone', async ({
   const patient = demo.demoPatients.find((p) => p.language === 'en')!;
   await rememberLang(page, patient.patientToken, 'en');
   await page.goto(`/p#t=${patient.patientToken}`);
-  await page.locator('.page-leaf').waitFor();
+  await page.locator('.patient-plan-card').waitFor();
   /** Tabs to a control, and expects to see where the focus is on every stop. */
   const tabTo = async (name: string) => {
     const target = page.getByRole('button', { name, exact: true }).first();
