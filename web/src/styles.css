@@ -80,6 +80,13 @@
   html[data-side='patient'][data-size='large'] { font-size: 23px; }
   html[data-side='patient'][data-size='xlarge'] { font-size: 27px; }
   body { margin: 0; line-height: 1.45; font-weight: 420; }
+  /* Very wide windows, also from zooming out: everything grows, or the pages become a small block in an empty screen.
+     Each step grows less than the window does, so zooming out still makes things smaller. zoom also multiplies dvh and vw: divide those by --scale. */
+  :root { --scale: 1; }
+  @media screen and (min-width: 2200px) { :root { --scale: 1.2; } body { zoom: var(--scale); } }
+  @media screen and (min-width: 3000px) { :root { --scale: 1.35; } }
+  @media screen and (min-width: 3700px) { :root { --scale: 1.45; } }
+  @media screen and (min-width: 4600px) { :root { --scale: 1.75; } }
   :lang(hi), :lang(kn) { line-height: 1.6; }
   h1, h2, h3 { font-weight: 650; line-height: 1.2; text-wrap: balance; }
   :lang(hi) :is(h1, h2, h3), :lang(kn) :is(h1, h2, h3), :is(h1, h2, h3):lang(hi), :is(h1, h2, h3):lang(kn) { line-height: 1.4; }
@@ -100,6 +107,8 @@
 }
 
 @layer components {
+  .min-h-window { min-height: calc(100dvh / var(--scale)); }
+  .full-screen { width: calc(100vw / var(--scale)); height: calc(100dvh / var(--scale)); }
   /* Buttons. Clinic size by default; .btn-xl is the patient size (at least 60px tall). */
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;

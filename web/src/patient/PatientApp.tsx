@@ -144,7 +144,7 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
   const next = openTasks(home.tasks)[0];
 
   return (
-    <div className="patient-portal flex min-h-dvh flex-col">
+    <div className="patient-portal flex min-h-window flex-col">
       <a className="patient-skip" href="#patient-main" onClick={(event) => { event.preventDefault(); main.current?.focus(); }}>{patientWords(lang).skip}</a>
       <PatientTop lang={lang} />
       <main id="patient-main" ref={main} tabIndex={-1} className={`patient-main mx-auto w-full flex-1 px-4 pt-3 pb-10 ${dashboard && view === 'home' ? 'patient-dashboard' : ''}`}>

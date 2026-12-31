@@ -215,7 +215,7 @@ export function UrgentPanel({ t, onClose, told = true, closed = false }: { t: T;
       aria-labelledby="urgent-title"
       aria-describedby="urgent-body"
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="on-dark m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto border-0 bg-alarm p-0 text-white"
+      className="full-screen on-dark m-0 max-h-none max-w-none overflow-y-auto border-0 bg-alarm p-0 text-white"
     >
       <div className="mx-auto flex min-h-full max-w-[560px] flex-col gap-4 px-5 py-6">
         <h1 id="urgent-title" className="m-0 flex items-center gap-3 text-[1.6rem]"><Icon name="alert" size="1.5em" />{t('urgentTitle')}</h1>
@@ -243,7 +243,7 @@ export function CarePanel({ answer, answerLang, t, onClose, closed = false }: { 
       aria-labelledby="care-title"
       aria-describedby="care-body"
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto border-0 bg-wash p-0 text-ink"
+      className="full-screen m-0 max-h-none max-w-none overflow-y-auto border-0 bg-wash p-0 text-ink"
     >
       <div className="mx-auto flex min-h-full max-w-[560px] flex-col gap-4 px-5 py-6">
         <h1 id="care-title" className="m-0 text-[1.6rem]">{t('careTitle')}</h1>

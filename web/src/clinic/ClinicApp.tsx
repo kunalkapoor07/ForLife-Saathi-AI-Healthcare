@@ -232,7 +232,7 @@ function Shell() {
   const bar = !WRITING.test(path);
 
   return (
-    <div className="min-h-dvh clinic-shell" data-bar={bar||undefined}>
+    <div className="min-h-window clinic-shell" data-bar={bar||undefined}>
       <a href="#main" className="btn btn-pen sr-only focus:not-sr-only">Skip to content</a>
       {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
       <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">

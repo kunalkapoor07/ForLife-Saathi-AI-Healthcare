@@ -1,10 +1,10 @@
 /* The public site: homepage, guided demo and About. */
-.saathi-marketing { min-height: 100dvh; background: var(--color-canvas); }
+.saathi-marketing { --page: 1200px; min-height: calc(100dvh / var(--scale)); background: var(--color-canvas); }
 .saathi-marketing :is(h1, h2) { margin: 0; font-weight: 700; letter-spacing: -.025em; }
 .saathi-marketing h1 { font-size: clamp(2.6rem, 5.6vw, 5rem); line-height: 1.02; letter-spacing: -.035em; }
 .saathi-marketing h2 { font-size: clamp(1.75rem, 3.2vw, 2.6rem); line-height: 1.12; }
 .saathi-marketing h2:focus { outline: none; }
-.sm-container { width: min(100% - 32px, 1200px); margin-inline: auto; }
+.sm-container { width: min(100% - 32px, var(--page)); margin-inline: auto; }
 .sm-lead { max-width: 56ch; margin: 16px 0 0; color: var(--color-soft); font-size: clamp(1.1rem, 1.5vw, 1.3rem); line-height: 1.5; }
 .sm-link { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; font-weight: 600; }
 
@@ -221,5 +221,16 @@
   .sm-thread > li:nth-child(2)::before { left: 24px; }
   .sm-thread > li.sm-thread-end::before { display: block; right: calc(100% - 26px); }
 }
+
+/* Wide windows, also from zooming out. The page column grows (and --scale in styles.css grows everything with it), so the page never becomes a thin strip.
+   The photo stops at the column: running to the edge, it would leave the words squeezed beside an empty half. */
+@media (min-width: 1600px) {
+  .saathi-marketing { --page: 1360px; }
+  .sm-hero { width: min(100% - 32px, var(--page)); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; margin-inline: auto; padding-block: 48px; background: none; }
+  .sm-hero-copy { padding: 0; }
+  .sm-hero img { height: 600px; border-radius: 16px; }
+  main:has(> .sm-hero) { background: linear-gradient(#fff, #fff) no-repeat 0 0 / 100% 700px; }
+}
+@media (min-width: 2200px) { .saathi-marketing { --page: 1560px; } }
 
 .saathi-marketing:has(.sm-hero):not([data-settled]) :is(:lang(hi), :lang(kn)) { font-family: system-ui, sans-serif; }
