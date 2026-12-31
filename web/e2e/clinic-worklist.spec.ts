@@ -119,7 +119,7 @@ test('a patient asks to change a visit on the phone and staff see it', async ({ 
   await page.getByRole('button', { name: 'My appointments' }).click();
   const visit = page.getByRole('listitem').filter({ hasText: '12:15' });
   await visit.getByRole('button', { name: /^Ask to change/ }).click();
-  await expect(visit.getByRole('status')).toContainText('It stays booked until then.');
+  await expect(visit.getByRole('status')).toContainText('The visit stays booked.');
   await expectNoOverflow(page);
   await expectNoAxeViolations(page, true);
 

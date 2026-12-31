@@ -3,7 +3,7 @@ import type { PatientTask } from '../../../shared/types.ts';
 import { longDate } from '../lib/dates.ts';
 import { useAction } from '../lib/useLoad.ts';
 import { Icon, type IconName } from '../ui/icons.tsx';
-import { DayLeaf, ListenButton, PageLeaf, PatientError, StepList } from './parts.tsx';
+import { DayLeaf, ListenButton, PatientError, StepList, TaskCard } from './parts.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
 import { saveToCalendar } from './saveToCalendar.ts';
@@ -71,8 +71,8 @@ export function Home({ ctx, notice, setNotice, open, side, compact = false, titl
       <div>
       {task ? (
         <>
-          <PageLeaf strip={t(task.overdue ? 'nextLate' : 'next')} late={task.overdue} dueOn={task.dueOn} lang={lang} dueText={task.dueText} more={rest.length > 0}>
-            <h2 id="leaf-title" className="page-leaf-title"><span id={`patient-record-${task.id}`} tabIndex={-1}>{task.title}</span></h2>
+          <TaskCard leaf id="leaf-title" label={t(task.overdue ? 'nextLate' : 'next')} late={task.overdue} dueOn={task.dueOn} lang={lang} dueText={task.dueText}
+            title={<span id={`patient-record-${task.id}`} tabIndex={-1}>{task.title}</span>}>
             {task.state === 'arranged' && <p className="mt-0 mb-2"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
             {task.doctorTitle && <p className="mt-0">{t('doctorWrote')}: {task.doctorTitle}</p>}
             <TravelLine task={task} ctx={ctx} />
@@ -82,6 +82,8 @@ export function Home({ ctx, notice, setNotice, open, side, compact = false, titl
               {caregiver && can('arranged') && <button className="btn btn-xl btn-done" onClick={() => setFlow('arranged')}><Icon name="check" />{t('careArranged')}</button>}
               {can('needs_help') && <button className="btn btn-xl btn-help" onClick={() => setFlow('help')}><Icon name="help" />{t('iNeedHelp')}</button>}
             </div>
+            {!caregiver && (can('needs_help') || can('declined')) && <button className="btn btn-xl patient-not-now" onClick={() => setFlow('notnow')}><Icon name="later" />{t('notNow')}</button>}
+            {caregiver && can('done_elsewhere') && <button className="btn btn-xl patient-not-now" onClick={() => setFlow('elsewhere')}><Icon name="pin" />{t('careDoneElsewhere')}</button>}
             <p className="mt-4 mb-4">{task.what}</p>
             <ListenButton key={task.id + lang} text={speakable(task, t('prepare'))} lang={lang} t={t} localOnly quiet />
             <Fact label={t('why')}>{task.why}</Fact>
@@ -107,20 +109,12 @@ export function Home({ ctx, notice, setNotice, open, side, compact = false, titl
                 </div>
               </div>
             )}
-          </PageLeaf>
-
-          <div className={`grid gap-3 ${rest.length ? 'mt-10' : 'mt-6'}`}>
-            {!caregiver && (can('needs_help') || can('declined')) && <button className="btn btn-xl" onClick={() => setFlow('notnow')}><Icon name="later" />{t('notNow')}</button>}
-            {caregiver && can('done_elsewhere') && <button className="btn btn-xl" onClick={() => setFlow('elsewhere')}><Icon name="pin" />{t('careDoneElsewhere')}</button>}
-          </div>
+          </TaskCard>
         </>
       ) : (
-        <section className="page-leaf" data-tone="plain" data-more="false">
-          <div className="page-leaf-strip text-[1.25rem] font-bold">{t('today')}</div>
-          <div className="px-4 py-6">
-            <h2 className="mt-0 mb-2 text-[1.5rem]">{t('nothingNow')}</h2>
-            <p className="m-0">{waiting[0] ? t(`state_${waiting[0].state}`) : t('nothingNowSub')}</p>
-          </div>
+        <section className="patient-next-card patient-plan-card">
+          <h2 className="patient-next-title">{t('nothingNow')}</h2>
+          <p className="mb-0">{waiting.length > 0 ? t('waitingTasks') : t('nothingNowSub')}</p>
         </section>
       )}
       </div>

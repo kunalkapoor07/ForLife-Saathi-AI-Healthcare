@@ -28,7 +28,7 @@ test('one task goes from the doctor’s note to confirmed', async ({ page, brows
   const p = await phone.newPage();
   await p.goto(link!);
   await p.getByRole('button', { name: 'हिन्दी' }).click();
-  const leaf = p.locator('.page-leaf');
+  const leaf = p.locator('.patient-plan-card');
   await leaf.waitFor();
   const pick = async () => {
     if (!(await leaf.textContent())?.includes(title.hi)) await p.getByRole('button', { name: new RegExp(title.hi) }).click();

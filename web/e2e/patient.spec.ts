@@ -11,7 +11,7 @@ async function openPatient(page: import('@playwright/test').Page) {
   const p = demo.demoPatients.find((x) => x.language === 'en') ?? demo.demoPatients[0]!;
   await rememberLang(page, p.patientToken, 'en');
   await page.goto(`/p#t=${p.patientToken}`);
-  await page.locator('.page-leaf').waitFor();
+  await page.locator('.patient-plan-card').waitFor();
   return { demo, patient: p };
 }
 
@@ -181,7 +181,7 @@ test('the emergency line is on every patient screen, also with questions switche
   const staff = { Authorization: `Bearer ${demo.sessions.doctor}` };
   await page.request.patch('/api/clinic/features', { data: { patient_qa: false }, headers: staff });
   await page.reload();
-  await page.locator('.page-leaf').waitFor();
+  await page.locator('.patient-plan-card').waitFor();
   await expect(page.getByRole('button', { name: en('askSaathi') })).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(line).toBeInViewport();

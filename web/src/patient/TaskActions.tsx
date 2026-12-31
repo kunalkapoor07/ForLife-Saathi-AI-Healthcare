@@ -47,15 +47,24 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiFailure | null>(null);
 
+  const told = (s: Step, after: PatientTask): Notice => ({
+    text: t(s.sent),
+    ...(after.step === 'waiting_for_clinic' ? { detail: t(`state_${after.state}`) } : {}),
+    ...(after.allowed.includes('undo') ? { undoTaskId: task.id } : {}),
+  });
+
   async function send(s: Step) {
     setBusy(true);
     setError(null);
     try {
-      const after = await api.move(task.id, s.to, s.helpReason, s.note ?? (note.trim() || undefined));
-      onSent({ text: t(s.sent), ...(after.step === 'waiting_for_clinic' ? { detail: t(`state_${after.state}`) } : {}), ...(after.allowed.includes('undo') ? { undoTaskId: task.id } : {}) });
+      onSent(told(s, await api.move(task.id, s.to, s.helpReason, s.note ?? (note.trim() || undefined))));
     } catch (e) {
       const f = toFailure(e);
-      if (f.status === 409) onSent({ text: t('alreadyChanged') });
+      if (f.status === 409) {
+        // The first try may have reached the clinic while its reply was lost. Only the clinic's own record says so.
+        const now = await api.home(lang).then((h) => h.tasks.find((x) => x.id === task.id), () => undefined);
+        onSent(now?.state === s.to ? told(s, now) : { text: t('alreadyChanged') });
+      }
       else { setError(f); setStep(s); setBusy(false); }
     }
   }
