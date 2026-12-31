@@ -61,7 +61,7 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
   }
 
   const can = (m: PatientMove) => task.allowed.includes(m);
-  const name = <p className="mt-0 mb-4 rounded-lg bg-wash px-4 py-3 text-[1.1rem] font-semibold">{task.title}</p>;
+  const name = <p className="patient-flow-task">{task.title}</p>;
 
   if (step) {
     const title = step.to === 'arranged' ? 'careConfirmArranged' : step.to === 'declined' ? 'confirmDeclineTitle' : step.to === 'needs_help' ? (step.helpReason === 'feel_fine' ? 'confirmTell' : 'confirmHelpTitle') : 'confirmTell';
