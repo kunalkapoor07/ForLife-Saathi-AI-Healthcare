@@ -9,6 +9,7 @@ import { ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { LANG_EN, RANGE, REPORT_WARNING } from './words.ts';
 
 const KINDS: Record<ReportKind, string> = { hba1c: 'HbA1c', sugar: 'Blood sugar', lipid: 'Lipid profile', kidney: 'Kidney function', cbc: 'Blood count', thyroid: 'Thyroid', urine_acr: 'Urine ACR', other: 'Other' };
@@ -77,7 +78,7 @@ export function ReportPage({ id }: { id: string }) {
     }
   }, [detail.data, fromReport, fromTask, role]);
 
-  if (!detail.data) return detail.error ? <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" /> : <Loading label="Loading…" />;
+  if (!detail.data) return detail.error ? <LoadError error={detail.error} onRetry={detail.reload} what="load this patient" /> : <Loading label="Loading…" />;
   const { patient, tasks } = detail.data;
   const tests = tasks.filter((t) => t.kind === 'test' && OPEN.includes(t.state));
   const importFile = async () => {

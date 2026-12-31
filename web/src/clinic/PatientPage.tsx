@@ -8,6 +8,7 @@ import { copyText, Empty, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, NextCheckSheet, type TaskRef } from './TaskSheets.tsx';
 import { ResultsOverTime } from './Results.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
@@ -24,7 +25,7 @@ export function PatientPage({ id }: { id: string }) {
   // Opened from the Overview, the way back leads there and finds the list as it was.
   const [fromOverview] = useState(() => !cameBack() && openedFrom() === '/clinic');
 
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <Loading label="Loading patient…" />;
+  if (!data) return error ? <LoadError error={error} onRetry={reload} what="load this patient" /> : <Loading label="Loading patient…" />;
   const { patient } = data;
   const done = (m: string) => { setOpen(null); say(m); void reload(); };
   const demoToken = demo.demoPatients.find((p) => p.id === id)?.patientToken;
@@ -53,7 +54,7 @@ export function PatientPage({ id }: { id: string }) {
           <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>
         </div>
       </div>
-      {error && <ErrorNote error={error} onRetry={() => void reload()} title="This page may be out of date" />}
+      {error && <LoadError error={error} onRetry={reload} what="update this patient" old />}
 
       <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">

@@ -39,8 +39,8 @@ export function NoReceivers() {
   const { receivers } = useClinic();
   if (receivers !== 0) return null;
   return (
-    <section className="banner mb-3" data-tone="late" aria-labelledby="no-receivers">
-      <Icon name="bell" size={23} />
+    <section className="banner clinic-reminder mb-3" aria-labelledby="no-receivers">
+      <span><Icon name="bell" size={20} /></span>
       <div><h2 id="no-receivers">Urgent messages ring nobody</h2><p>Alerts are off in every browser.</p></div>
       <Link className="btn" to="/clinic/settings#alerts">Set up alerts</Link>
     </section>

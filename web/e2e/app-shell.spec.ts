@@ -7,12 +7,12 @@ test('the overview shows a new request without a reload, but never under an open
   const [first, second] = demo.demoPatients;
   const ask = async (token: string) => expect((await page.request.post('/api/p/operations/callback', { headers: { Authorization: `Bearer ${token}` }, data: {} })).ok()).toBeTruthy();
   await page.goto('/clinic');
-  const callbacks = page.getByText(/overdue · \d+ callback/);
-  await expect(callbacks).toContainText('0 callbacks');
+  const callbacks = page.getByRole('group', { name: 'Today in numbers' }).getByRole('button', { name: 'callback' });
+  await expect(callbacks).toHaveText('0 callbacks');
 
   await ask(first!.patientToken);
   await page.clock.runFor(31_000);
-  await expect(callbacks).toContainText('1 callback');
+  await expect(callbacks).toHaveText('1 callback');
 
   const card = page.getByTestId('work-row').filter({ has: page.locator('button', { hasText: 'WhatsApp' }) }).first();
   await card.getByText('More', { exact: true }).first().click();
@@ -25,7 +25,7 @@ test('the overview shows a new request without a reload, but never under an open
   expect(asked).toBe(0);
   await page.keyboard.press('Escape');
   await page.clock.runFor(31_000);
-  await expect(callbacks).toContainText('2 callbacks');
+  await expect(callbacks).toHaveText('2 callbacks');
 });
 
 test('phones keep the demo controls in the menu, and desktops keep the menu in view', async ({ page }) => {

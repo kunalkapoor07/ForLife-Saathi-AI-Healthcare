@@ -11,6 +11,7 @@ import { ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { LinkMaker } from './PatientPage.tsx';
 import { EditTaskSheet } from './TaskSheets.tsx';
 import { DRAFT_WARNING, FLAG, KIND, MUST_DECIDE, WHY_LEFT } from './words.ts';
@@ -92,7 +93,7 @@ export function NewPlan({ id }: { id: string }) {
     </>
   );
 
-  if (detail.error && !detail.data) return <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" />;
+  if (detail.error && !detail.data) return <LoadError error={detail.error} onRetry={detail.reload} what="load this patient" />;
 
   // A link to a draft waits for that draft. Without this, the form for a new plan would show first.
   if (draftId && !detail.data) return <Loading label="Loading the plan…" />;

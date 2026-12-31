@@ -5,6 +5,7 @@ import { Empty, ErrorNote } from '../ui/common.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { Link } from '../lib/router.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { TEMPLATES } from '../../../shared/templates.ts';
 import type { AppointmentStatus, TemplateKey } from '../../../shared/types.ts';
 import {Icon} from '../ui/icons.tsx';
@@ -46,7 +47,7 @@ export function Reminders(){
  const clear=()=>{setFilter('all');setSource('all');setSearch('');};
  return <><div className="clinic-page-heading"><div><h1>Reminders</h1><p>For patients who agreed to reminders. {canSimulate ? 'You can simulate a call here. No phone calls are placed.' : 'This workspace only tracks when a reminder is due. It does not call or message patients. Calls can be simulated in the clinic demo.'}</p></div><button className="btn" onClick={()=>void load.reload()}>Refresh queue</button></div>
  <p className="clinic-also !mt-0 mb-2"><strong className="text-ink">Callbacks</strong><span>{load.data?`${load.data.callbacks.length} waiting. Staff handle them in the follow-up list.`:'Staff handle these in the follow-up list.'}</span><Link to="/clinic?followup=callbacks">Open callbacks</Link></p>
- {load.error&&<ErrorNote error={load.error} onRetry={()=>void load.reload()}/>} {action.error&&<ErrorNote error={action.error}/>}
+ {load.error&&<LoadError error={load.error} onRetry={load.reload} what="load the reminders" old={!!load.data}/>} {action.error&&<ErrorNote error={action.error}/>}
  {classification&&<p role="status" className="banner mb-3">Last simulated intent: {label(classification)}</p>}
  {load.loading&&!load.data&&<Loading label="Loading reminders…"/>}
  {load.data&&jobs.length===0&&<Empty icon="bell" title="No reminders scheduled yet" action={<><Link to="/clinic/appointments?book=1" className="btn">Book appointment</Link><Link to="/clinic/patients" className="btn">See all patients</Link></>}>A reminder appears here by itself when two things are true: the patient turned reminders on in their own page, and they have a booked visit or an approved task with a date.</Empty>}

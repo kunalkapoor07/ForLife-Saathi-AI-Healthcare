@@ -13,6 +13,7 @@ import { Empty, ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { LANG_EN, LIVES } from './words.ts';
 const portalLabel={record_only:'Record only',invite_ready:'Invite ready',approval_pending:'Awaiting doctor approval',connected:'Connected'};
 export function Patients(){
@@ -52,7 +53,7 @@ export function Patients(){
  {add&&<PatientRegistration onSaved={()=>{if(demo.persistent)setAdd(false);void reload();}}/>}
  {demo.persistent&&<ClinicPatientAccess onReviewed={reload}/>}
  <div className="clinic-tools clinic-tools-form clinic-tools-short"><label className="clinic-search"><span className="sr-only">Search by name, phone or ID</span><span className="clinic-search-field"><Icon name="search" size={18}/><input type="search" className="field" placeholder="Name, phone or ID" value={q} onChange={e=>setQ(e.target.value)}/></span></label><label><span>Filter</span><select className="field" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All patients</option><option value="open">Open care tasks</option><option value="overdue">Overdue care</option><option value="completed">Completed care</option>{demo.persistent&&<option value="unverified">Unverified phone</option>}</select></label></div>
- {error&&<ErrorNote error={error} onRetry={()=>void reload()}/>}
+ {error&&<LoadError error={error} onRetry={reload} what="load the patients" old={!!data}/>}
  {!data&&!error&&<Loading label="Loading patients…" rows={6}/>}
  {data&&rows.length>0&&<ul className="clinic-rows">{rows.map(p=><li key={p.id}><div className="grid gap-x-3 gap-y-2 items-center md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]"><div><Link to={`/clinic/patients/${p.id}`} className="text-lg font-bold">{p.name}</Link><p className="mt-0.5 mb-0 text-sm text-soft">{p.age} years · {LANG_EN[p.language]} · {LIVES[p.livesWith].toLowerCase()}</p>{demo.persistent&&<p className="m-0 text-sm">{p.phone} <span className="tag" data-tone={p.phoneVerified?'done':'quiet'}>{p.phoneVerified?'Verified':'Unverified'}</span> <span className="tag">{portalLabel[p.portalStatus??'record_only']}</span></p>}</div><p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">{p.openTasks===0&&p.confirmedTasks===0?<span className="text-soft">No care tasks yet</span>:<span>{p.openTasks} open · {p.confirmedTasks} confirmed</span>}{p.overdueTasks>0&&<span className="tag" data-tone="late">{p.overdueTasks} overdue</span>}{p.nextDueOn&&<span className="text-sm text-soft">Next due {longDate(p.nextDueOn)}</span>}</p><div className="flex flex-wrap gap-2"><Link to={`/clinic/patients/${p.id}/plan`} className="btn" aria-label={`New plan for ${p.name}`}>New plan</Link>{demo.persistent&&p.portalStatus!=='connected'&&p.portalStatus!=='approval_pending'&&<button className="btn" disabled={inviteAction.busy} onClick={()=>invitePatient(p.id)}>{p.portalStatus==='invite_ready'?'Issue new invite':'Invite patient'}</button>}
  <button className="btn btn-plain" onClick={()=>setEdit(edit===p.id?'':p.id)}>{edit===p.id?'Close':'Manage'}</button></div></div>
