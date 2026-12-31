@@ -11,21 +11,21 @@ import type { PatientCtx } from './usePatient.ts';
 
 const WORDS = {
   en: {
-    guide: 'Listen to the portal guide', empty: 'Dated care activities will appear here.', report: 'Report released', visit: 'Clinic appointment',
+    guide: 'Hear how this page works', empty: 'Dated care activities will appear here.', report: 'Report released', visit: 'Clinic appointment',
     upcoming: 'Now and coming up', past: 'Earlier', late: 'Late',
     noVisits: '{name} has not shared appointments with you, so visits are not shown here.',
     visits: { booked: 'Booked', completed: 'Completed', cancelled: 'Cancelled', no_show: 'Missed' },
     guideText: 'Open My care plan to see the tasks your clinic approved. Use My appointments for visit times and My reminders for scheduled reminders. Open My care timeline to see dated care activities together.',
   },
   hi: {
-    guide: 'पोर्टल की जानकारी सुनें', empty: 'तारीख वाले देखभाल के काम यहाँ दिखेंगे।', report: 'रिपोर्ट जारी हुई', visit: 'क्लिनिक अपॉइंटमेंट',
+    guide: 'यह पेज कैसे काम करता है, सुनें', empty: 'तारीख वाले देखभाल के काम यहाँ दिखेंगे।', report: 'रिपोर्ट जारी हुई', visit: 'क्लिनिक अपॉइंटमेंट',
     upcoming: 'अभी और आगे', past: 'पहले', late: 'देरी हुई',
     noVisits: '{name} ने अपनी अपॉइंटमेंट आपसे साझा नहीं की हैं, इसलिए वे यहाँ नहीं दिखतीं।',
     visits: { booked: 'बुक की गई', completed: 'पूरी हुई', cancelled: 'रद्द हुई', no_show: 'छूट गई' },
     guideText: 'क्लिनिक से मंज़ूर काम देखने के लिए मेरी देखभाल योजना खोलें। मुलाक़ातों और रिमाइंडर के लिए मेरी अपॉइंटमेंट और मेरे रिमाइंडर खोलें। तारीख वाले सभी काम समयरेखा में देखें।',
   },
   kn: {
-    guide: 'ಪೋರ್ಟಲ್ ಮಾರ್ಗದರ್ಶಿ ಕೇಳಿ', empty: 'ದಿನಾಂಕ ಇರುವ ಆರೈಕೆ ಚಟುವಟಿಕೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.', report: 'ವರದಿ ಬಿಡುಗಡೆ', visit: 'ಕ್ಲಿನಿಕ್ ಭೇಟಿ',
+    guide: 'ಈ ಪುಟ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ, ಕೇಳಿ', empty: 'ದಿನಾಂಕ ಇರುವ ಆರೈಕೆ ಚಟುವಟಿಕೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.', report: 'ವರದಿ ಬಿಡುಗಡೆ', visit: 'ಕ್ಲಿನಿಕ್ ಭೇಟಿ',
     upcoming: 'ಈಗ ಮತ್ತು ಮುಂದೆ', past: 'ಹಿಂದಿನದು', late: 'ತಡವಾಗಿದೆ',
     noVisits: '{name} ತಮ್ಮ ಭೇಟಿಗಳನ್ನು ನಿಮ್ಮೊಂದಿಗೆ ಹಂಚಿಕೊಂಡಿಲ್ಲ, ಆದ್ದರಿಂದ ಅವು ಇಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ.',
     visits: { booked: 'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ', completed: 'ಪೂರ್ಣಗೊಂಡಿದೆ', cancelled: 'ರದ್ದಾಗಿದೆ', no_show: 'ತಪ್ಪಿದ ಭೇಟಿ' },
@@ -79,7 +79,6 @@ export function CareTimeline({ ctx, open, canSeeSchedule }: { ctx: PatientCtx; o
     {appointments.error && <PatientError error={appointments.error} t={t} onRetry={() => void appointments.reload()}/>}
     {appointments.loading && !appointments.data && <Loading label={`${t('loading')}…`} />}
     {items.length === 0 && appointments.data && <Empty icon="calendar" title={words.empty} />}
-    {list(words.upcoming, upcoming)}
-    {list(words.past, past)}
+    <div className="patient-cols" data-single={!upcoming.length || !past.length || undefined}>{list(words.upcoming, upcoming)}{list(words.past, past)}</div>
   </>;
 }

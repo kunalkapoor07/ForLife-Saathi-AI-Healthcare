@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { dayDiff, longDate, relDays } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { useLoad } from '../lib/useLoad.ts';
-import { Empty, ErrorNote } from '../ui/common.tsx';
+import { Empty } from '../ui/common.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { StepSheet } from './WorkSheets.tsx';
 import { WeekTable } from './WeekTable.tsx';
 
@@ -14,7 +15,7 @@ export function Review() {
   const { api, tick, say } = useClinic();
   const { data, error, reload } = useLoad(() => api.review(), [api, tick], [api, 'review']);
   const [step, setStep] = useState<ReviewItem | null>(null);
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The review could not load" /> : <Loading label="Loading the review…" />;
+  if (!data) return error ? <LoadError error={error} onRetry={reload} what="load the weekly review" /> : <Loading label="Loading the review…" />;
   const week = data.weeks[0] as ClinicWeek;
   const facts: Array<[string, number]> = [['New this week', week.opened], ['Cleared this week', week.cleared], ['Stuck', data.stuck.length], ['No owner yet', data.unowned.length]];
   const waited = (item: ReviewItem) => { const n = dayDiff(data.today, item.openedOn); return n > 0 ? ` (${n} ${n === 1 ? 'day' : 'days'})` : ''; };
@@ -29,7 +30,7 @@ export function Review() {
   return (
     <>
       <div className="clinic-page-heading"><div><h1>Weekly review</h1><p>Ten minutes, once a week. For each item, name one person and the day they will act.</p></div></div>
-      {error && <ErrorNote error={error} onRetry={() => void reload()} title="This page may be out of date" />}
+      {error && <LoadError error={error} onRetry={reload} what="update the weekly review" old />}
       {data.drifting && <div className="banner mt-4" data-tone="late"><p><strong>Three missed weeks in a row.</strong> Agree together what is in the way.</p></div>}
       <dl className="mt-5 mb-0 grid grid-cols-2 gap-x-10 gap-y-2 border-y border-line py-3 sm:flex sm:flex-wrap">
         {facts.map(([label, value]) => <div key={label} className="flex flex-row-reverse items-baseline justify-end gap-2"><dt className="text-soft">{label}</dt><dd className="m-0 text-2xl font-bold">{value}</dd></div>)}

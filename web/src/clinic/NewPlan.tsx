@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TEMPLATE_KEYS, TEMPLATES } from '../../../shared/templates.ts';
-import type { ApproveResult, ClinicTask, DraftResult, Suggestion, TemplateKey, Unmatched } from '../../../shared/types.ts';
-import { addDays, longDate, relDays } from '../lib/dates.ts';
-import { Link } from '../lib/router.tsx';
+import type { ApproveResult, ClinicTask, DraftResult, Plan, Suggestion, TemplateKey, Unmatched } from '../../../shared/types.ts';
+import { addDays, longDate, relDays, stamp } from '../lib/dates.ts';
+import type { ApiFailure } from '../lib/http.ts';
+import { go, Link } from '../lib/router.tsx';
 import { rememberPatientLink } from '../lib/session.ts';
 import { keepUnsent, staffKey, unsent } from '../lib/unsent.ts';
-import { useAction, useLoad } from '../lib/useLoad.ts';
+import { toFailure, useAction, useLoad } from '../lib/useLoad.ts';
 import { SAMPLE_NOTES } from '../samples.ts';
 import { ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { LinkMaker } from './PatientPage.tsx';
 import { EditTaskSheet } from './TaskSheets.tsx';
 import { DRAFT_WARNING, FLAG, KIND, MUST_DECIDE, WHY_LEFT } from './words.ts';
@@ -47,6 +49,8 @@ export function NewPlan({ id }: { id: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [choice, setChoice] = useState<Choices>({});
   const [result, setResult] = useState<ApproveResult | null>(null);
+  /** The draft was approved or removed before this page could do it. */
+  const [gone, setGone] = useState<Plan | 'removed' | null>(null);
   const act = useAction();
   const aiOn = me.clinic.features.plan_drafter;
 
@@ -79,8 +83,30 @@ export function NewPlan({ id }: { id: string }) {
   }, [draftId, detail.data]);
 
   const name = detail.data?.patient.name ?? 'patient';
+  /** The note of an attempt that got no answer. The draft may be saved all the same, so look before making another one. */
+  const unsure = useRef<string | null>(null);
+  const [made, setMade] = useState<string | null>(null);
+  const lookForDraft = async () => {
+    const before = new Set(detail.data?.plans.map((p) => p.id));
+    const found = (await api.patient(id)).plans.find((p) => p.status === 'draft' && !before.has(p.id) && p.noteText.trim() === unsure.current);
+    if (found) { unsure.current = null; setMade(found.id); }
+    return !!found;
+  };
   const start = (mode: 'draft' | 'manual') => void act.run(async () => {
-    const d = mode === 'draft' ? await api.draft(id, text) : await api.manualPlan(id, text.trim());
+    setMade(null);
+    if (unsure.current !== null && await lookForDraft()) return;
+    let d: DraftResult;
+    try {
+      d = mode === 'draft' ? await api.draft(id, text) : await api.manualPlan(id, text.trim());
+    } catch (e) {
+      const failure: ApiFailure = toFailure(e);
+      if (failure.offline || failure.status >= 500) {
+        unsure.current = text.trim();
+        if (await lookForDraft().catch(() => false)) return;
+      }
+      throw e;
+    }
+    unsure.current = null;
     // The note is stored with the draft now.
     setText('');
     openDraft(d, d.suggestions.map((s) => ({ ...s, doctorNote: null })));
@@ -92,7 +118,7 @@ export function NewPlan({ id }: { id: string }) {
     </>
   );
 
-  if (detail.error && !detail.data) return <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" />;
+  if (detail.error && !detail.data) return <LoadError error={detail.error} onRetry={detail.reload} what="load this patient" />;
 
   // A link to a draft waits for that draft. Without this, the form for a new plan would show first.
   if (draftId && !detail.data) return <Loading label="Loading the plan…" />;
@@ -104,11 +130,25 @@ export function NewPlan({ id }: { id: string }) {
         <p className="text-lg">{result.approved} {result.approved === 1 ? 'task is' : 'tasks are'} approved{result.removed ? ` and ${result.removed} removed` : ''}. Each one stays with the clinic until you confirm it.</p>
         <div className="sheet max-w-[600px] p-5">
           <h2 className="mt-0 mb-2 text-xl">Now give it to {name}</h2>
+          {detail.data?.plans.some((p) => p.status === 'approved') && <p className="mt-0 mb-2 font-semibold">An earlier link for {name} has stopped. Send this one.</p>}
           <p className="m-0">Send the link, hand over the printed card, or call if they have no smartphone.</p>
           <Link to={`/clinic/patients/${id}/call`} className="btn mt-3"><Icon name="phone" size={16} />Phone call mode</Link>
           <LinkMaker id={id} links={result} />
         </div>
         <p className="mt-5"><Link to={`/clinic/patients/${id}`} className="btn">Back to {name}</Link></p>
+      </>
+    );
+  }
+
+  const linked = draftId && !draft && detail.data ? detail.data.plans.find((p) => p.id === draftId) ?? 'removed' : null;
+  const past = gone ?? (linked === 'removed' || linked?.status === 'approved' ? linked : null);
+  if (past) {
+    const approved = past !== 'removed';
+    return (
+      <>
+        {head(approved ? 'This plan is already approved' : 'This draft is not here any more')}
+        <p className="text-lg">{approved ? `${past.approvedBy ? `Approved by ${past.approvedBy}` : 'Approved'}${past.approvedAt ? `, ${stamp(past.approvedAt)}` : ''}. Nothing was approved twice. The plan and its link are on ${name}’s page.` : `Someone may have removed it. You can write a new plan for ${name}.`}</p>
+        <div className="flex flex-wrap gap-3"><Link to={`/clinic/patients/${id}`} className="btn btn-pen">Open {name}’s page</Link>{!approved && <Link to={`/clinic/patients/${id}/plan`} className="btn">New plan</Link>}</div>
       </>
     );
   }
@@ -125,6 +165,7 @@ export function NewPlan({ id }: { id: string }) {
             <textarea id="note" className="field text-lg leading-relaxed" rows={9} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
             {kept.trim() && kept === text && <p role="status" className="mt-2 mb-0 text-soft">This is the note you typed before. It is not saved yet.</p>}
             {act.error && <ErrorNote error={act.error} title="The draft was not made" />}
+            {made && <div role="alert" className="banner mt-3" data-tone="late"><Icon name="list" /><div><p><strong>Your draft is already saved.</strong> The answer got lost on the way. Open it, so that {name} does not get two.</p></div><button className="btn btn-pen" onClick={() => { setText(''); keepUnsent(noteKey, null); go(`/clinic/patients/${id}/plan?draft=${made}`, true); }}>Open the draft</button></div>}
             <div className="mt-4 flex flex-wrap gap-3">
               {aiOn && <button className="btn btn-pen min-h-12 px-5" disabled={act.busy || !text.trim()} onClick={() => start('draft')}>{act.busy ? 'Reading the note…' : 'Draft tasks from this note'}</button>}
               <button className={`btn min-h-12 px-5 ${aiOn ? '' : 'btn-pen'}`} disabled={act.busy} onClick={() => start('manual')}>Add tasks by hand</button>
@@ -149,14 +190,15 @@ export function NewPlan({ id }: { id: string }) {
         const fresh = new Map((await api.patient(id)).tasks.map((t) => [t.id, t]));
         setItems((l) => l.map((s) => { const t = fresh.get(s.taskId); return t ? { ...s, title: t.title, dueOn: t.dueOn, doctorNote: t.doctorNote, flags: t.flags } : s; }));
       }}
+      onGone={(plan) => { keepUnsent(choicesKey(role, draft.planId), null); setGone(plan); window.scrollTo(0, 0); }}
       onApproved={(r) => { rememberPatientLink(id, r.patientLink); setResult(r); window.scrollTo(0, 0); }}
     />
   );
 }
 
-function Review({ id, name, draft, items, openTasks, choice, setChoice, head, addItem, refresh, onApproved }: {
+function Review({ id, name, draft, items, openTasks, choice, setChoice, head, addItem, refresh, onGone, onApproved }: {
   id: string; name: string; draft: DraftResult; items: Item[]; openTasks: ClinicTask[]; choice: Choices; setChoice: (f: (c: Choices) => Choices) => void;
-  head: (t: string, lead?: string) => ReactNode; addItem: (s: Item) => void; refresh: () => Promise<void>; onApproved: (r: ApproveResult) => void;
+  head: (t: string, lead?: string) => ReactNode; addItem: (s: Item) => void; refresh: () => Promise<void>; onGone: (plan: Plan | 'removed') => void; onApproved: (r: ApproveResult) => void;
 }) {
   const { api, me, role, say } = useClinic();
   const [active, setActive] = useState<string | null>(null);
@@ -173,6 +215,9 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
   const removed = items.filter((s) => choice[s.taskId] === 'remove');
   const open = items.filter((s) => !choice[s.taskId]);
   const undecided = open.length;
+  /** Nobody has said yes or no to anything yet: everything stands as it was drafted. */
+  const untouched = undecided === 0 && items.every((s) => choice[s.taskId] === usual(s));
+  const undated = kept.filter((s) => !s.dueOn);
   const twinOf = (s: Item) => s.templateKey === 'custom' ? undefined : openTasks.find((t) => t.templateKey === s.templateKey);
   const doubles = items.filter((s) => choice[s.taskId] !== 'remove' && twinOf(s));
   const [wide] = useState(isWide);
@@ -192,7 +237,17 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
     const next = among.find((s) => items.indexOf(s) > at) ?? among[0];
     if (next) focusCard(next.taskId);
   }
-  const approve = () => void act.run(async () => { onApproved(await api.approve(draft.planId, kept.map((s) => s.taskId), removed.map((s) => s.taskId))); });
+  const approve = () => void act.run(async () => {
+    try {
+      onApproved(await api.approve(draft.planId, kept.map((s) => s.taskId), removed.map((s) => s.taskId)));
+    } catch (e) {
+      // Often this is the second press after an answer that got lost, or a colleague was faster.
+      if (toFailure(e).status !== 409) throw e;
+      const plan = (await api.patient(id)).plans.find((p) => p.id === draft.planId) ?? 'removed';
+      if (plan !== 'removed' && plan.status === 'draft') throw e;
+      onGone(plan);
+    }
+  });
 
   return (
     <>
@@ -266,12 +321,14 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
 
       {/* On a phone the bar has no room for this sentence. */}
       {role === 'doctor' && <p className="mb-0 text-soft sm:hidden">{APPROVING}</p>}
-      {act.error && <ErrorNote error={act.error} title="The plan was not approved" />}
+      {act.error && <ErrorNote error={act.error} title={act.error.status === 409 ? 'This plan has changed' : 'The plan was not approved'} />}
+      {act.error?.status === 409 && <Link to={`/clinic/patients/${id}`} className="btn mb-3">Open {name}’s page</Link>}
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t-2 border-pen bg-white px-4 py-2.5 lg:py-3">
-        {(undecided > 0 || doubles.length > 0) && (
+        {(undecided > 0 || doubles.length > 0 || (role === 'doctor' && undated.length > 0)) && (
           <div className="mb-1 flex flex-wrap items-center gap-x-4">
             {undecided > 0 && <button className="btn" onClick={() => focusNext(open)}>Next undecided<Icon name="next" size={16} /></button>}
             {doubles.length > 0 && <button className="btn btn-plain min-w-0 flex-1 justify-start px-0 text-left underline" onClick={() => focusNext(doubles)}>{doubles.length} {doubles.length === 1 ? 'is' : 'are'} already open for this patient</button>}
+            {role === 'doctor' && undated.length > 0 && <button className="btn btn-plain px-0 text-left underline" onClick={() => setEditing(undated[0]!)}>{undated.length} {undated.length === 1 ? 'task has' : 'tasks have'} no date. Set {undated.length === 1 ? 'it' : 'one'}</button>}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -280,7 +337,7 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
               <button className="btn btn-done min-h-12 px-5 text-lg sm:px-6" disabled={act.busy || kept.length === 0 || undecided > 0} onClick={approve}>
                 {act.busy ? 'Approving…' : `Approve ${kept.length} ${kept.length === 1 ? 'task' : 'tasks'}${removed.length ? `, remove ${removed.length}` : ''}`}
               </button>
-              <p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{items.length - undecided} of {items.length} decided</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
+              <p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{untouched ? `${items.length} ${items.length === 1 ? 'task' : 'tasks'} included as drafted` : `${items.length - undecided} of ${items.length} decided`}</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
             </>
           ) : <p className="m-0 flex-1"><strong>Saved as a draft.</strong> Only the doctor can approve. It is on the doctor’s list now.</p>}
           <Link to={`/clinic/patients/${id}`} className="btn ml-auto hidden md:inline-flex">Leave as draft</Link>

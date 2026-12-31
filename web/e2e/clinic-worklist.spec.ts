@@ -77,7 +77,9 @@ test('the phone opens on an agenda with free times, and a stale screen cannot mo
   await moving.getByLabel('Time (IST)').fill('16:00');
   await moving.getByRole('button', { name: 'Save changes' }).click();
   await expect(moving.getByText(/Someone else moved this appointment/)).toBeVisible();
+  // The new time is not saved, so leaving asks first.
   await page.keyboard.press('Escape');
+  await moving.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByRole('button', { name: `Reschedule: ${patient.name}, 11:30` })).toBeVisible();
 });
 
@@ -117,7 +119,7 @@ test('a patient asks to change a visit on the phone and staff see it', async ({ 
   await page.getByRole('button', { name: 'My appointments' }).click();
   const visit = page.getByRole('listitem').filter({ hasText: '12:15' });
   await visit.getByRole('button', { name: /^Ask to change/ }).click();
-  await expect(visit.getByRole('status')).toContainText('It stays booked until then.');
+  await expect(visit.getByRole('status')).toContainText('The visit stays booked.');
   await expectNoOverflow(page);
   await expectNoAxeViolations(page, true);
 
@@ -161,7 +163,8 @@ test('the summary row filters the list to exactly the items it counts', async ({
   await page.route('**/api/clinic/worklist', async (route) => { await held; await route.continue(); });
   await page.goto('/clinic');
   const summary = page.getByRole('group', { name: 'Today in numbers' });
-  await expect(summary).toContainText('– overdue · – callbacks');
+  await expect(summary.getByRole('button', { name: 'overdue' })).toHaveText('– overdue, not done');
+  await expect(summary.getByRole('button', { name: 'callbacks' })).toHaveText('– callbacks');
   await expect(page.getByRole('status').filter({ hasText: 'Loading today’s list…' })).toBeVisible();
   release();
 

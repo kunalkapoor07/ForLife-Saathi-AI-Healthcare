@@ -81,8 +81,10 @@ test('the numbers page says what each number is out of, and refuses a period ove
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/clinic/numbers');
+    await page.getByRole('heading', { name: 'What does the clinic do?' }).click();
     await expect(page.getByRole('heading', { name: 'Visits attended' })).toBeVisible();
-    await page.getByText('How this period is counted').click();
+    await page.getByText('How these are counted').click();
+    await expect(page.getByText('Staff minutes saved', { exact: true })).toBeVisible();
     await expect(page.getByText('Both dates are included, midnight to midnight in India.')).toBeVisible();
     await expectNoOverflow(page);
     await expectNoAxeViolations(page);
@@ -110,12 +112,15 @@ test('Analytics answers six questions in order, and every chart is also written 
   await section('Is it getting better?').getByText('Show each day').click();
   await expect(section('Is it getting better?').getByRole('columnheader', { name: 'Tasks due' })).toBeVisible();
   await expect(section('Are the words working?').getByRole('listitem').filter({ hasText: /^(English|Hindi|Kannada)/ })).toHaveCount(3);
+  // Read now and then, so these two stay folded until someone opens them.
+  await expect(section('What does the clinic do?').getByText('Show actions each day')).toBeHidden();
+  await section('What does the clinic do?').getByRole('heading', { name: 'What does the clinic do?' }).click();
   await section('What does the clinic do?').getByText('Show actions each day').click();
   await expect(section('What does the clinic do?').getByRole('row')).toHaveCount(15);
-  await expect(section('What did Ask Saathi do?')).toContainText('do not add these together');
-  await expect(section('What did Ask Saathi do?')).toContainText('Not measured.');
   await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Ask Saathi' }).click();
   await expect(section('What did Ask Saathi do?')).toBeInViewport();
+  await expect(section('What did Ask Saathi do?').getByText('do not add these together')).toBeVisible();
+  await expect(section('What did Ask Saathi do?').getByText('Not measured.')).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
@@ -159,6 +164,7 @@ test('Analytics tells nothing due from zero, and shows no percentage below 20', 
   }
   outOf = 20;
   await page.reload();
+  await page.getByRole('heading', { name: 'What did Ask Saathi do?' }).click();
   await expect(page.getByText('Known outcome', { exact: true }).locator('..')).toContainText('5 of 20 (25%)');
   await expect(page.getByRole('listitem').filter({ hasText: /^Passed to the clinic/ })).toContainText('5 of 20 (25%)');
 });

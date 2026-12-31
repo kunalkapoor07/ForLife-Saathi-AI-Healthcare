@@ -29,6 +29,8 @@ function Choice({ icon, children, onClick, disabled }: { icon: IconName; childre
   );
 }
 
+const CHANGE = { en: 'Choose something else', hi: 'कुछ और चुनें', kn: 'ಬೇರೆ ಆಯ್ಕೆಮಾಡಿ' };
+
 /** One question at a time, and nothing is sent until the person has said yes to it. */
 export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
   flow: Flow; task: PatientTask; ctx: PatientCtx; preset?: HelpReason; onClose: () => void; onSent: (n: Notice) => void;
@@ -45,21 +47,30 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiFailure | null>(null);
 
+  const told = (s: Step, after: PatientTask): Notice => ({
+    text: t(s.sent),
+    ...(after.step === 'waiting_for_clinic' ? { detail: t(`state_${after.state}`) } : {}),
+    ...(after.allowed.includes('undo') ? { undoTaskId: task.id } : {}),
+  });
+
   async function send(s: Step) {
     setBusy(true);
     setError(null);
     try {
-      const after = await api.move(task.id, s.to, s.helpReason, s.note ?? (note.trim() || undefined));
-      onSent({ text: t(s.sent), ...(after.step === 'waiting_for_clinic' ? { detail: t(`state_${after.state}`) } : {}), ...(after.allowed.includes('undo') ? { undoTaskId: task.id } : {}) });
+      onSent(told(s, await api.move(task.id, s.to, s.helpReason, s.note ?? (note.trim() || undefined))));
     } catch (e) {
       const f = toFailure(e);
-      if (f.status === 409) onSent({ text: t('alreadyChanged') });
+      if (f.status === 409) {
+        // The first try may have reached the clinic while its reply was lost. Only the clinic's own record says so.
+        const now = await api.home(lang).then((h) => h.tasks.find((x) => x.id === task.id), () => undefined);
+        onSent(now?.state === s.to ? told(s, now) : { text: t('alreadyChanged') });
+      }
       else { setError(f); setStep(s); setBusy(false); }
     }
   }
 
   const can = (m: PatientMove) => task.allowed.includes(m);
-  const name = <p className="mt-0 mb-4 rounded-lg bg-wash px-4 py-3 text-[1.1rem] font-semibold">{task.title}</p>;
+  const name = <p className="patient-flow-task">{task.title}</p>;
 
   if (step) {
     const title = step.to === 'arranged' ? 'careConfirmArranged' : step.to === 'declined' ? 'confirmDeclineTitle' : step.to === 'needs_help' ? (step.helpReason === 'feel_fine' ? 'confirmTell' : 'confirmHelpTitle') : 'confirmTell';
@@ -67,7 +78,10 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
     return (
       <PatientSheet title={t(title)} lang={lang} backLabel={t('goBack')} disabled={busy} onClose={onClose}>
         {name}
-        <p className="mt-0 text-[1.1rem]">{step.label}</p>
+        <div className="patient-chosen">
+          <p><Icon name="check" size="1.4em" />{step.label}</p>
+          {(flow === 'help' || flow === 'notnow') && <button className="btn" disabled={busy} onClick={() => { setStep(null); setError(null); }}>{CHANGE[lang]}</button>}
+        </div>
         {step.to === 'declined' && <p>{t('confirmDeclineBody')}</p>}
         {step.to === 'arranged' && <p>{t('careConfirmArrangedBody', { name: home.patient.name })}</p>}
         {step.to === 'needs_help' && !step.note && (
@@ -86,7 +100,7 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
 
   if (flow === 'done') {
     return (
-      <PatientSheet title={t('whereDoneTitle')} lang={lang} backLabel={t('goBack')} disabled={busy} onClose={onClose}>
+      <PatientSheet answersAtOnce title={t('whereDoneTitle')} lang={lang} backLabel={t('goBack')} disabled={busy} onClose={onClose}>
         {name}
         <p className="mt-0">{t('whereDoneBody')}</p>
         <div className="grid gap-3">

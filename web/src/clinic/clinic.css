@@ -1,7 +1,15 @@
 .clinic-shell { background: var(--color-canvas); }
 
 /* The shell: one bar on a phone, a sidebar with the demo tools at its foot on a desktop. */
+.clinic-main { max-width: 1440px; overflow-wrap: break-word; }
+.clinic-main :is(h1, h2), .clinic-visit a { overflow-wrap: anywhere; }
+.clinic-main:not([data-wide]) > * { max-width: 1124px; }
 .clinic-topbar { min-height: 60px; }
+/* A long clinic name takes a second line. The role stands under it. */
+.clinic-identity { min-width: 0; margin: 0; line-height: 1.25; }
+.clinic-identity strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.clinic-identity span { color: var(--color-soft); font-size: .95rem; }
+.clinic-resize { display: none; }
 .clinic-nav a { margin-bottom: 2px; }
 .clinic-key { padding: 1px 6px; border: 1px solid var(--color-line); border-radius: 6px; color: var(--color-soft); font-family: inherit; font-size: .8rem; line-height: 1.4; }
 .clinic-toast { bottom: 16px; }
@@ -41,12 +49,24 @@
 .clinic-page-heading .clinic-page-date { margin: 0 0 2px; color: var(--color-pen); font-weight: 650; }
 .clinic-report-period { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; color: var(--color-pen); background: var(--color-wash); border-radius: 8px; font-weight: 650; }
 
-/* One line of numbers. Each one is a button that filters the list under it. */
-.clinic-figures { display: flex; flex-wrap: wrap; align-items: center; margin: -4px 0 12px -8px; color: var(--color-soft); }
-.clinic-figures > :is(a, button) { display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--color-ink); font-weight: 500; text-decoration: none; }
-.clinic-figures strong { font-size: 1.375rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.clinic-figures > :is(a, button):hover:not(:disabled) { background: var(--color-wash); }
+/* One strip of numbers. Each one filters the list under it, or opens the page it counts. */
+.clinic-figures { display: flex; flex-wrap: wrap; gap: 1px; margin: 0 0 14px; overflow: hidden; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-hair); }
+.clinic-figures > :is(a, button) { position: relative; display: flex; flex: 1 1 30%; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; min-height: 56px; padding: 6px 12px; border: 0; background: #fff; color: var(--color-ink); font-weight: 500; line-height: 1.25; text-align: start; text-decoration: none; }
+.clinic-figures:not(:has(> :nth-child(5))) > * { flex-basis: 40%; }
+.clinic-figures strong { font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.clinic-figures svg { position: absolute; top: 9px; right: 9px; color: var(--color-pen); }
+.clinic-figures > :is(a, button):hover:not(:disabled, [aria-pressed='true']) { background: var(--color-wash); }
+.clinic-figures > :is(a, button):focus-visible { outline-offset: -3px; border-radius: 10px; }
 .clinic-figures > button[aria-pressed='true'] { background: var(--color-pen); color: #fff; }
+.clinic-figures > button[aria-pressed='true'] svg { color: inherit; }
+.clinic-figures > button[aria-pressed='true']:focus-visible { outline-color: var(--color-marigold); }
+
+/* Something to set up, not something going wrong right now: one mark in marigold, and the rest is quiet. */
+.clinic-reminder { padding-block: 8px; background: #fff; }
+.clinic-reminder > span { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--color-marigold-wash); color: var(--color-marigold-ink); }
+.clinic-reminder > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.clinic-reminder h2 { font-size: 1rem; }
+.clinic-reminder p { color: var(--color-soft); }
 
 /* Search and filters stand on the page itself. The list below is the thing in a box. */
 .clinic-tools { margin: 16px 0 12px; }
@@ -64,20 +84,30 @@
 .clinic-tools-short label:not(.clinic-search) { grid-column: 1 / -1; }
 
 /* The work list. */
-.clinic-queue-group { margin-top: 16px; border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; }
+/* Not clipped, because the "More" menu of the last row opens over the edge. The first and the last part are rounded instead. */
+.clinic-queue-group { margin-top: 16px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+.clinic-queue-group > :first-child { border-radius: 11px 11px 0 0; }
+.clinic-queue-group > :last-child { border-radius: 0 0 11px 11px; }
 .clinic-queue-group-heading { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; padding: 9px 16px; background: var(--color-wash); color: var(--color-pen-deep); }
 .clinic-queue-group[data-priority='help'] .clinic-queue-group-heading { background: var(--color-marigold-wash); color: var(--color-marigold-ink); }
 .clinic-queue-group[data-priority='late'] .clinic-queue-group-heading { background: var(--color-rust-wash); color: var(--color-rust); }
 .clinic-queue-group[data-priority='urgent'] { border: 2px solid var(--color-alarm); }
 .clinic-queue-group[data-priority='urgent'] .clinic-queue-group-heading { background: var(--color-alarm); color: #fff; }
+.clinic-queue { container-type: inline-size; }
+.clinic-queue-columns { display: none; }
 .clinic-work-row { padding: 12px; }
 .clinic-work-row + .clinic-work-row { border-top: 1px solid var(--color-line); }
-.clinic-work-person { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 4px; }
-.clinic-work-person > p { flex: 1 1 260px; }
-.clinic-work-person > .btn { flex: 1 1 auto; }
+.clinic-work-person { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 4px; overflow-wrap: anywhere; }
 .clinic-work-item { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px 12px; padding-block: 8px; }
 .clinic-work-item + .clinic-work-item { border-top: 1px solid var(--color-hair); }
-.clinic-work-owner { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; font-size: .95rem; }
+.clinic-work-words { min-width: 0; }
+.clinic-work-words p { margin: 0; }
+.clinic-work-task { font-weight: 600; overflow-wrap: anywhere; }
+.clinic-work-due { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.clinic-work-reason > p + p { margin-top: 2px; }
+.clinic-work-reason .text-soft { font-size: .95rem; }
+.clinic-work-owner { display: flex; align-items: flex-start; gap: 6px; font-size: .95rem; color: var(--color-soft); }
+.clinic-work-owner strong { color: var(--color-ink); }
 .clinic-work-owner svg { flex: none; margin-top: 3px; color: var(--color-soft); }
 .clinic-work-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--color-paper); color: var(--color-ink); text-align: start; }
 .clinic-work-rest:hover { background: var(--color-wash); }
@@ -163,8 +193,16 @@
 .clinic-call-answers { display: grid; gap: 8px; }
 
 .clinic-visit-day { display: grid; justify-items: center; align-content: center; min-height: 72px; padding-inline: 5px; }
-.clinic-visit-day[data-today='true'] { box-shadow: inset 0 -3px var(--color-pen); }
-.clinic-visit-day[aria-pressed='true'] { box-shadow: none; }
+/* Today is marked by its word, a thick edge and its colour. The chosen day is the filled one. */
+.clinic-visit-day[data-today='true'] { border: 2.5px solid var(--color-pen); }
+.clinic-visit-day[data-today='true']:not([aria-pressed='true']) { background: var(--color-wash); color: var(--color-pen-deep); }
+.clinic-visit-peek { display: none; }
+.clinic-day { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-hair); }
+.clinic-day h3 { margin: 0; font-size: 1.1rem; }
+.clinic-day > p { margin: 4px 0 0; }
+.clinic-free { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.clinic-free p { flex-basis: 100%; margin: 0; color: var(--color-soft); }
+.clinic-free .btn { min-width: 72px; font-variant-numeric: tabular-nums; }
 .clinic-visit-day[data-closed='true']:not([aria-pressed='true']) { background: var(--color-paper); color: var(--color-soft); }
 .clinic-month, .clinic-month-heads { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .clinic-month-heads { margin-top: 12px; margin-bottom: 4px; color: var(--color-soft); font-size: .85rem; text-align: center; }
@@ -183,7 +221,6 @@
 }
 
 @media (max-width: 649px) {
-  .clinic-figures > span { display: none; }
   .clinic-queue-group:not([data-priority='urgent']) [data-hint] { display: none; }
   .clinic-tools-form:not([data-narrowing], .clinic-tools-short) label:not(.clinic-search) { display: none; }
 }
@@ -200,10 +237,14 @@
   .clinic-work-row { padding-inline: 16px; }
   .clinic-work-item { grid-template-columns: 58px minmax(0, 1fr) minmax(270px, 30%); }
   .clinic-work-actions { grid-column: auto; align-content: flex-start; }
-  .clinic-work-person > .btn { flex: none; }
   .clinic-task-actions { grid-column: 2; }
   .clinic-tools-form { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .clinic-tools-form label:not(.clinic-search) { grid-template-columns: auto minmax(130px, 190px); align-items: center; gap: 8px; }
+  .clinic-tools-form:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .clinic-tools-form:has(> :nth-child(4)) .clinic-search { grid-column: 1 / -1; }
+  .clinic-tools-form:has(> :nth-child(4)) label:not(.clinic-search) { grid-template-columns: auto minmax(0, 1fr); }
+  .clinic-figures > :is(a, button) { flex: 1 1 0; flex-basis: 0; }
+  .clinic-figures:not(:has(> :nth-child(5))) > * { flex-basis: 0; }
+  .clinic-tools-form label:not(.clinic-search) { grid-template-columns: auto minmax(120px, 190px); align-items: center; gap: 8px; }
   .clinic-search { grid-column: auto; }
   .clinic-tools-short label:not(.clinic-search) { grid-column: auto; }
   .clinic-tools-short { grid-template-columns: minmax(0, 1fr) auto; }
@@ -212,11 +253,59 @@
 }
 
 @media (min-width: 1024px) {
+  .clinic-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); }
+  .clinic-resize { display: inline-flex; min-width: 44px; padding: 0; color: var(--color-soft); }
+  /* The small menu keeps its words, so nobody has to guess an icon. The demo tools come back with the full menu. */
+  .clinic-layout[data-small] { grid-template-columns: 100px minmax(0, 1fr); }
+  .clinic-layout[data-small] .clinic-brand { flex-direction: column; padding-inline: 0; }
+  .clinic-layout[data-small] .clinic-brand > a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .clinic-layout[data-small] :is(.clinic-demo, .clinic-leave[data-demo]) { display: none; }
+  .clinic-layout[data-small] .clinic-nav { padding-inline: 6px; }
+  .clinic-layout[data-small] .clinic-nav a { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: .8125rem; line-height: 1.2; text-align: center; }
+  .clinic-layout[data-small] .clinic-leave { justify-content: center; padding-inline: 2px; font-size: .8125rem; }
   .clinic-layout { min-height: calc(100dvh / var(--scale) - 34px); }
   .clinic-sidebar-inner { position: sticky; top: 0; display: flex; flex-direction: column; height: calc(100dvh / var(--scale) - 34px); overflow-y: auto; }
   .clinic-nav-foot { margin-top: auto; padding-top: 12px; border-top: 0; }
   .clinic-note { position: sticky; top: 16px; max-height: calc(100dvh / var(--scale) - 130px); overflow-y: auto; }
   .clinic-fold > summary::after { margin-inline: 0; }
+  /* With room beside it, the menu floats, so nothing in the list moves. */
+  .clinic-more, .clinic-more[open] { position: relative; flex: none; }
+  .clinic-more > div { position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; flex-direction: column; flex-wrap: nowrap; gap: 4px; width: max-content; min-width: 190px; padding: 8px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; box-shadow: var(--shadow-float); }
+  .clinic-more > div .btn { flex: none; justify-content: flex-start; }
+  .clinic-task-actions .clinic-more > div { right: auto; left: 0; }
+}
+
+/* A wide list has one column for each question: who, what, by when, why, whose, and what to do. The columns line up from patient to patient. */
+@container (min-width: 1000px) {
+  .clinic-queue-columns, .clinic-work-row { display: grid; grid-template-columns: minmax(150px, 15%) minmax(0, 1fr); gap: 0 20px; }
+  .clinic-queue-columns { padding: 0 17px; margin-bottom: -10px; color: var(--color-soft); font-size: .875rem; font-weight: 600; }
+  .clinic-queue-columns > div, .clinic-work-item { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1.35fr) 132px 250px; gap: 4px 16px; }
+  .clinic-work-row { padding-block: 6px; }
+  .clinic-work-person { flex-direction: column; flex-wrap: nowrap; padding-block: 8px; margin: 0; }
+  .clinic-work-item { align-items: start; }
+  .clinic-work-mark { display: none; }
+  .clinic-work-words { display: contents; }
+  .clinic-work-words > * { min-width: 0; padding-top: 2px; }
+  .clinic-work-due { flex-direction: column; gap: 2px; }
+  .clinic-work-owner svg { display: none; }
+  .clinic-work-actions { grid-column: 5; flex-wrap: wrap; }
+  .clinic-work-rest { min-height: 40px; margin-block: 2px 8px; }
+}
+@container (min-width: 1240px) {
+  .clinic-queue-columns > div, .clinic-work-item { grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1.5fr) 160px 280px; gap: 4px 20px; }
 }
 
 .clinic-main:focus, .clinic-main h1:focus { outline: none; }
+
+@media (min-width: 1200px) {
+  .clinic-tools-form:has(> :nth-child(4)) { grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 8px 16px; }
+  .clinic-tools-form:has(> :nth-child(4)) .clinic-search { grid-column: auto; }
+  .clinic-tools-form:has(> :nth-child(4)) label:not(.clinic-search) { grid-template-columns: auto 158px; }
+  .clinic-visit-day { align-content: start; padding-block: 8px; }
+  .clinic-month .clinic-visit-day { align-content: center; }
+  .clinic-visit-peek { display: grid; width: 100%; margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--color-hair); font-size: .8125rem; font-weight: 500; text-align: start; }
+  .clinic-visit-peek > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .clinic-key { display: none; }
+}

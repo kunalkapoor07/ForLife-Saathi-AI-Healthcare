@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LANG_NAME, ui } from '../../shared/i18n.ts';
+import { DEMO } from '../src/patient/demoWords.ts';
 import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
 
 async function expectTwoColumns(page: Page) {
@@ -23,6 +24,8 @@ async function expectTwoColumns(page: Page) {
 }
 
 async function expectOneColumn(page: Page) {
+  // A new language shows a loading page until all of it can change together.
+  await expect(page.locator('.patient-action')).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
   const cards = await page.locator('.patient-action').evaluateAll(elements => elements.map(element => {
     const { left, top, bottom } = element.getBoundingClientRect();
@@ -48,7 +51,7 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
   await expect(page.locator('.patient-action')).toHaveText([
     'My care plan', 'My appointments', 'Ask Saathi', 'Call clinic',
   ]);
-  await expect(page.locator('.patient-link')).toHaveText(['My reminders', 'My care timeline', 'Your reports', 'Share with family', 'Settings']);
+  await expect(page.locator('.patient-link')).toHaveText(['My reminders', 'My care timeline', 'My reports', 'Share with family', 'Settings']);
 
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -101,7 +104,8 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
 });
 
 const CALLBACK = { en: 'Ask the clinic to call me', hi: 'क्लिनिक से मुझे फ़ोन करने को कहें', kn: 'ನನಗೆ ಕರೆ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೇಳಿ' };
-const SENT = { en: 'Your request was sent to the clinic.', hi: 'आपका अनुरोध क्लिनिक को भेज दिया गया है।', kn: 'ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.' };
+// The demo clinic gets the request, and nobody can call back.
+const SENT = { en: DEMO.en.callbackSent, hi: DEMO.hi.callbackSent, kn: DEMO.kn.callbackSent };
 
 test('with questions switched off, the patient gets a callback button and one way to call', async ({ page }) => {
   const demo = await startDemo(page);
@@ -201,12 +205,12 @@ test('without a clinic number, and for a view-only family member, nothing is off
   await page.goto('/');
   await rememberLang(page, shared.caregiver.token, 'en');
   await page.goto(`/p#t=${shared.caregiver.token}`);
-  await expect(page.locator('.page-leaf')).toBeVisible();
+  await expect(page.locator('.patient-plan-card')).toBeVisible();
   for (const view of ['ask', 'appointments', 'family', 'reports']) {
     await page.evaluate((v) => { history.replaceState({ view: v }, ''); }, view);
     await page.reload();
     if (view === 'ask') await expect(page.getByText('Saathi is not enabled by your clinic yet.')).toBeVisible();
-    else await expect(page.locator('.page-leaf')).toBeVisible();
+    else await expect(page.locator('.patient-plan-card')).toBeVisible();
     await expect(page.getByRole('button', { name: CALLBACK.en })).toHaveCount(0);
     await expect(page.getByRole('link', { name: ui('en', 'callClinic'), exact: true })).toHaveCount(1);
   }
@@ -321,10 +325,10 @@ test('the home card has a third answer, and only where the clinic can take it', 
   await third.click();
   await page.getByRole('button', { name: ui('en', 'help_feel_fine') }).click();
   await page.getByRole('button', { name: ui('en', 'confirmTellYes') }).click();
-  await expect(page.getByRole('status').filter({ hasText: ui('en', 'sentFine') })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: DEMO.en.sentFine })).toBeVisible();
   // Nothing is claimed as done: the clinic has a question to answer, so there are no steps to tick.
   const row = page.getByRole('main').locator('li').filter({ has: page.getByRole('heading', { name: title }) });
-  await expect(row).toContainText(ui('en', 'state_needs_help'));
+  await expect(row).toContainText(DEMO.en.state_needs_help);
   await expect(row.locator('.patient-steps')).toHaveCount(0);
 });
 
@@ -350,7 +354,7 @@ test('a task the patient reported shows what the clinic still has to do, and a c
   await expect(confirmed.locator('svg')).toHaveCount(4);
 
   // The open task says the same about itself, and leaves out a step that did not happen.
-  const open = page.locator('.page-leaf').getByRole('list', { name: ui('en', 'whereStands') });
+  const open = page.locator('.patient-plan-card').getByRole('list', { name: ui('en', 'whereStands') });
   await expect(open).toContainText('Doctor asked');
   await expect(open).not.toContainText('Arranged');
   await expectNoOverflow(page);

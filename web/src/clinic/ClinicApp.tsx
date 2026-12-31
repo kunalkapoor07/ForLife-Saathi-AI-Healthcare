@@ -4,9 +4,10 @@ import { call } from '../lib/http.ts';
 import { clinicApi } from '../lib/api.ts';
 import { longDate } from '../lib/dates.ts';
 import { go, Link, usePath, useSearch } from '../lib/router.tsx';
-import { endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
+import { demoEnded, endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
+import { ErrorNote, PrototypeLabel, Sheet, Wordmark } from '../ui/common.tsx';
+import { LoadError } from './LoadError.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { ADMIN_KEY, sessionEndedPath } from '../lib/account.ts';
 import { AlertBar, AlertsCard } from './Alerts.tsx';
@@ -50,6 +51,10 @@ const WRITING = /^\/clinic\/patients\/[^/]+\/(plan|call|report)$/;
 /** Lists that change while staff watch them. Pages where people write are left alone. */
 const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines', '/clinic/review'];
 const REFRESH_MS = 30_000;
+/** Lists use the width of a large screen. Pages to read or write on keep a shorter line. */
+const WIDE_PAGES = LIVE_PAGES;
+/** Whether this browser shows the small menu. It is a habit of one desk, so it stays on this device. */
+const SMALL_MENU = 'saathi.clinic.small-menu';
 /** These two pages load the follow-ups themselves. */
 const LOADS_WORK = ['/clinic', '/clinic/notifications'];
 
@@ -67,6 +72,19 @@ export function ClinicApp() {
   const demo = useDemo();
   const start = useAction();
   if (!demo) {
+    const begin = () => void start.run(async () => { await newDemo(); go('/clinic', true); });
+    if (demoEnded()) return (
+      <>
+        <PrototypeLabel />
+        <main className="mx-auto max-w-[640px] px-4 py-12">
+          <Wordmark />
+          <h1 className="mt-8 text-3xl">Your demo has ended</h1>
+          <p>Demo copies are deleted after 24 hours.</p>
+          {start.error && <ErrorNote error={start.error} title="The demo could not start" />}
+          <div className="flex flex-wrap gap-3"><button className="btn btn-pen min-h-12 px-6" disabled={start.busy} onClick={begin}>{start.busy ? 'Starting…' : 'Start a new demo'}</button><Link to="/login" className="btn min-h-12 px-6">Sign in</Link></div>
+        </main>
+      </>
+    );
     return (
       <>
         <PrototypeLabel />
@@ -75,7 +93,7 @@ export function ClinicApp() {
           <h1 className="mt-8 text-3xl">Open your clinic</h1><Link to="/login" className="btn btn-pen min-h-12 px-6">Sign in</Link><details className="mt-5"><summary>Try a fictional demo</summary>
           <p>You get your own copy with eight made-up patients. It is deleted after 24 hours. Do not enter real patient information.</p>
           {start.error && <ErrorNote error={start.error} title="The demo could not start" />}
-          <button className="btn btn-pen min-h-12 px-6" disabled={start.busy} onClick={() => void start.run(async () => { await newDemo(); })}>{start.busy ? 'Starting…' : 'Open the clinic view'}</button></details>
+          <button className="btn btn-pen min-h-12 px-6" disabled={start.busy} onClick={begin}>{start.busy ? 'Starting…' : 'Open the clinic view'}</button></details>
         </main>
       </>
     );
@@ -89,10 +107,12 @@ function Shell() {
   const api = useMemo(() => clinicApi(demo.sessions[role]), [demo, role]);
   const [tick, setTick] = useState(0);
   const [menu,setMenu]=useState(false);
+  const [small, setSmall] = useState(() => localStorage.getItem(SMALL_MENU) === '1');
+  const resize = () => { localStorage.setItem(SMALL_MENU, small ? '0' : '1'); setSmall(!small); };
   const [finding, setFinding] = useState(false);
   const [message, setMessage] = useState('');
   const me = useLoad(() => api.me(), [api, tick]);
-  const alerts = useLoad(() => api.alerts(), [api, tick]);
+  const alerts = useLoad(() => api.alerts(), [api]);
   const clock = useAction();
   const path = usePath();
   const say = useCallback((m: string) => setMessage(m), []);
@@ -137,13 +157,16 @@ function Shell() {
   }, [api, path, tick, countWork]);
   useEffect(() => {
     if (me.error?.status !== 401) return;
-    endDemo();
+    endDemo(true);
     if (demo.persistent) go(sessionEndedPath(location.pathname), true);
   }, [me.error, demo.persistent]);
   useEffect(() => { setMessage(''); setMenu(false); }, [path]);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenu(false);
+      if (event.key === 'Escape') {
+        if (document.getElementById('clinic-navigation')?.contains(document.activeElement)) document.querySelector<HTMLElement>('[aria-controls="clinic-navigation"]')?.focus();
+        setMenu(false);
+      }
       if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) setFinding(true);
@@ -169,27 +192,33 @@ function Shell() {
   // Urgent messages are watched on every page, also where nothing else refreshes.
   const reloadAlerts = alerts.reload;
   useEffect(() => {
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void reloadAlerts(); }, REFRESH_MS);
-    return () => clearInterval(timer);
+    const look = () => { if (document.visibilityState === 'visible') void reloadAlerts(); };
+    const timer = setInterval(look, REFRESH_MS);
+    document.addEventListener('visibilitychange', look);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look); };
   }, [reloadAlerts]);
   const openAlert = useCallback((messageId: string) => { void api.openAlert(messageId).then(reloadAlerts, () => undefined); }, [api, reloadAlerts]);
   const linkedMessage = /^message:(.+)$/.exec(new URLSearchParams(useSearch()).get('item') ?? '')?.[1];
   useEffect(() => { if (path === '/clinic' && linkedMessage) openAlert(linkedMessage); }, [path, linkedMessage, openAlert]);
   // A tap on a browser alert, when this tab was already open.
   useEffect(() => {
-    const show = (event: MessageEvent) => { if (event.data === 'show-urgent') { go('/clinic?followup=urgent'); setTick((n) => n + 1); } };
+    const show = (event: MessageEvent) => { if (event.data === 'show-urgent') { go('/clinic?followup=urgent'); setTick((n) => n + 1); void reloadAlerts(); } };
     navigator.serviceWorker?.addEventListener('message', show);
     return () => navigator.serviceWorker?.removeEventListener('message', show);
-  }, []);
+  }, [reloadAlerts]);
 
+  // The answer comes so fast that the second half of a double click would move the clock again.
   const move = (days: number) => void clock.run(async () => {
     const r = await api.advance(days);
     setTick((n) => n + 1);
+    void reloadAlerts();
     setMessage(`Demo clock is now ${longDate(r.today)}.`);
+    await new Promise((resolve) => setTimeout(resolve, 400));
   });
 
   const adminToken=demo.persistent?sessionStorage.getItem(ADMIN_KEY):null;
-  const logout=()=>{void (async()=>{if(demo.authenticated) await call('POST',demo.persistent?'/api/accounts/logout':'/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{});if(demo.persistent&&adminToken)await call('POST','/api/accounts/logout',adminToken,{}).catch(()=>{});sessionStorage.removeItem(ADMIN_KEY);endDemo();go(demo.authenticated?'/login':'/clinic');})();};
+  const logout=()=>{void (async()=>{if(demo.authenticated) await call('POST',demo.persistent?'/api/accounts/logout':'/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{});if(demo.persistent&&adminToken)await call('POST','/api/accounts/logout',adminToken,{}).catch(()=>{});sessionStorage.removeItem(ADMIN_KEY);endDemo();go(demo.authenticated?'/login':'/demo#demo-sandbox');})();};
+  const [leaving, setLeaving] = useState(false);
   const parts = path.split('/').slice(2);
   const page = () => {
     if (!parts[0]) return <Today />;
@@ -215,7 +244,7 @@ function Shell() {
   const showDemo = !demo.persistent && !!me.data;
   const patientDemo = !demo.authenticated && englishPatient;
   const roleSwitch = !demo.authenticated && <div role="group" aria-label="Demo: who are you?" className="segmented">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>;
-  const roleName = role==='doctor'?'Doctor':'Clinic staff';
+  const roleName = adminToken?'Clinic admin':role==='doctor'?'Doctor':'Coordinator';
   const clinicName = me.data?.clinic.name??'Clinic';
   // One link for the bar of a phone and one for the bar of a desktop. Only one of them is ever shown.
   const notifications = (short: boolean) => (
@@ -226,7 +255,7 @@ function Shell() {
   );
   const navLink = (n: (typeof NAV)[number]) => {
     const active=n.to==='/clinic'?path==='/clinic':path.startsWith(n.to)||(n.to==='/clinic/settings'&&path==='/clinic/switches');
-    return <Link key={n.to} to={n.to} className={BAR.includes(n)?'clinic-nav-daily':undefined} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;
+    return <Link key={n.to} to={n.to} className={BAR.includes(n)?'clinic-nav-daily':undefined} aria-current={active?'page':undefined}><Icon name={n.icon}/><span>{n.label}</span></Link>;
   };
   const findButton = (short: boolean) => <button className="btn" disabled={!me.data} aria-keyshortcuts="Control+K" onClick={()=>setFinding(true)}><Icon name="search"/><span className={short?'sr-only':undefined}>Find a patient</span>{!short&&<kbd aria-hidden="true" className="clinic-key">Ctrl K</kbd>}</button>;
   const bar = !WRITING.test(path);
@@ -235,10 +264,10 @@ function Shell() {
     <div className="min-h-window clinic-shell" data-bar={bar||undefined}>
       <a href="#main" className="btn btn-pen sr-only focus:not-sr-only">Skip to content</a>
       {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
-      <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
+      <div className="clinic-layout" data-small={small||undefined}>
         <aside aria-label="Clinic navigation controls" className="clinic-sidebar border-b border-line bg-white lg:border-b-0 lg:border-r"><div className="clinic-sidebar-inner">
-          <div className="flex items-center justify-between gap-2 px-4 pt-2 lg:px-5 lg:pt-4 lg:pb-2"><Wordmark/><div className="flex flex-none gap-2 lg:hidden">{bar&&findButton(true)}{notifications(true)}{!bar&&<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[379px]:sr-only">Menu</span></button>}</div></div>
-          <p className="m-0 truncate px-4 pb-2 text-sm text-soft lg:hidden"><strong className="text-ink">{clinicName}</strong><span className="ml-2">{roleName}</span></p>
+          <div className="clinic-brand flex items-center justify-between gap-2 px-4 pt-2 lg:pt-3 lg:pr-2 lg:pb-2"><Wordmark/><button className="clinic-resize btn btn-plain" aria-label={small?'Show the full menu':'Make the menu smaller'} title={small?'Show the full menu':'Make the menu smaller'} onClick={resize}><Icon name={small?'next':'back'}/></button><div className="flex flex-none gap-2 lg:hidden">{bar&&findButton(true)}{notifications(true)}{!bar&&<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[379px]:sr-only">Menu</span></button>}</div></div>
+          <p className="m-0 px-4 pb-2 text-sm text-soft lg:hidden"><strong className="text-ink">{clinicName}</strong><span className="ml-2">{roleName}</span></p>
           {bar&&<nav aria-label="Main pages" className="clinic-bar lg:hidden">
             {BAR.map((n)=><Link key={n.to} to={n.to} aria-current={(n.to==='/clinic'?path==='/clinic':path.startsWith(n.to))?'page':undefined}><Icon name={n.icon} size={22}/>{n.label}</Link>)}
             <button aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'} size={22}/>Menu</button>
@@ -256,24 +285,28 @@ function Shell() {
                 </>}
                 {patientDemo&&<Link className="clinic-demo-link" to={`/p?showcase=1#t=${patientDemo.patientToken}`}><Icon name="people"/>Patient demo</Link>}
               </section>}
-              <button className="btn btn-plain w-full justify-start" onClick={logout}>{demo.authenticated?'Sign out':'Start over'}</button>
+              <button className="clinic-leave btn btn-plain w-full justify-start" data-demo={!demo.authenticated||undefined} onClick={demo.authenticated?logout:()=>setLeaving(true)}>{demo.authenticated?'Sign out':'Leave demo'}</button>
             </div>
           </nav></div>
         </aside>
         <div className="min-w-0">
-          <header className="clinic-topbar hidden items-center justify-between gap-3 border-b border-line bg-white px-7 py-2 lg:flex">
-            <p className="m-0 min-w-0 truncate"><strong>{clinicName}</strong> <span className="ml-1 text-soft">{roleName}</span></p>
-            <div className="flex flex-none items-center gap-3">{findButton(false)}{notifications(false)}{roleSwitch}</div>
+          <header className="clinic-topbar hidden items-center justify-between gap-4 border-b border-line bg-white px-7 py-2 lg:flex">
+            <p className="clinic-identity" title={clinicName}><strong>{clinicName}</strong> <span>{roleName}</span></p>
+            <div className="flex flex-none items-center gap-2 xl:gap-3">{findButton(false)}{notifications(false)}{roleSwitch}</div>
           </header>
-          <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto max-w-[1180px] px-4 pt-5 pb-20 md:px-7">
+          <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto px-4 pt-5 pb-20 md:px-7" data-wide={WIDE_PAGES.includes(path)||undefined}>
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
-            {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
+            {me.error&&!me.data&&<LoadError error={me.error} onRetry={me.reload} what="open the clinic"/>}
             {!ctx&&!me.error&&<Loading label="Opening the clinic…"/>}
             <AlertBar alerts={alerts.data?.alerts ?? []} offers={alerts.data?.offers ?? []}/>
             {ctx&&<ClinicProvider value={ctx}>{page()}{finding&&<FindPatient onClose={()=>setFinding(false)}/>}</ClinicProvider>}
           </main>
         </div>
       </div>
+      {leaving&&<Sheet title="Leave this demo?" onClose={()=>setLeaving(false)}>
+        <p className="mt-0">You cannot open this copy again, and what you changed in it is lost. You can start a new demo at any time.</p>
+        <div className="mt-4 flex flex-wrap gap-3"><button className="btn btn-pen min-h-11 px-5" onClick={logout}>Leave demo</button><button className="btn min-h-11" onClick={()=>setLeaving(false)}>Stay here</button></div>
+      </Sheet>}
       <div aria-live="polite" className="clinic-toast pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4">
         {message && <p className="pointer-events-auto m-0 flex items-center gap-2 rounded-lg bg-ink px-4 py-3 font-medium text-white"><Icon name="check" />{message}</p>}
       </div>

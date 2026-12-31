@@ -3,9 +3,10 @@ import { MISSED_REASONS, type Acceptance, type MissedReason, type WorklistItem, 
 import { addDays, longDate } from '../lib/dates.ts';
 import { go } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote, Sheet } from '../ui/common.tsx';
+import { ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
+import { FormSheet } from './FormSheet.tsx';
 import { FamilyLine } from './FamilyLine.tsx';
 import { MISSED } from './words.ts';
 
@@ -15,15 +16,19 @@ export interface StepTarget { key: string; title: string; patientName: string; o
 export function StepSheet({ item, onClose, onDone }: { item: StepTarget; onClose: () => void; onDone: (message: string) => void }) {
   const { api, me } = useClinic();
   const staff = useLoad(() => api.staff(), [api]);
-  const [ownerId, setOwnerId] = useState((item.accepted ? item.accepted.offeredTo?.id : item.owner?.id ?? me.user?.id) ?? '');
-  const [nextOn, setNextOn] = useState(item.owner && item.owner.nextOn >= me.today ? item.owner.nextOn : addDays(me.today, 1));
+  const [start] = useState({
+    ownerId: (item.accepted ? item.accepted.offeredTo?.id : item.owner?.id ?? me.user?.id) ?? '',
+    nextOn: item.owner && item.owner.nextOn >= me.today ? item.owner.nextOn : addDays(me.today, 1),
+  });
+  const [ownerId, setOwnerId] = useState(start.ownerId);
+  const [nextOn, setNextOn] = useState(start.nextOn);
   const act = useAction();
   // Someone is responsible for this urgent message, so a colleague can only be asked.
   const now = item.accepted?.by;
   const people = (staff.data?.staff ?? []).filter((p) => p.id !== now?.id);
   const chosen = people.find((p) => p.id === ownerId);
   return (
-    <Sheet title={now ? 'Hand this message over' : 'Who takes the next step?'} onClose={onClose}>
+    <FormSheet title={now ? 'Hand this message over' : 'Who takes the next step?'} dirty={ownerId !== start.ownerId || nextOn !== start.nextOn} onClose={onClose}>
       <p className="mt-0"><strong>{item.patientName}</strong>: {item.title}</p>
       {staff.error && <ErrorNote error={staff.error} onRetry={() => void staff.reload()} title="The staff list could not load" />}
       <form onSubmit={(event) => {
@@ -41,7 +46,7 @@ export function StepSheet({ item, onClose, onDone }: { item: StepTarget; onClose
         {act.error && <ErrorNote error={act.error} />}
         <div className="mt-4 flex gap-3"><button className="btn btn-pen min-h-11 px-5" disabled={!chosen || act.busy}>{now ? 'Ask to take over' : 'Save'}</button><button type="button" className="btn min-h-11" onClick={onClose}>Cancel</button></div>
       </form>
-    </Sheet>
+    </FormSheet>
   );
 }
 
@@ -53,7 +58,7 @@ export function MissedSheet({ item, onClose, onDone }: { item: WorklistItem; onC
   const act = useAction();
   const save = (after: () => void, close = false) => void act.run(async () => { await api.missedVisit(visit.id, reason!, close); after(); });
   return (
-    <Sheet title={`Book ${item.patientName} again`} onClose={onClose}>
+    <FormSheet title={`Book ${item.patientName} again`} dirty={reason !== visit.reason} onClose={onClose}>
       <p className="mt-0">{item.reasonText}</p>
       <a className="btn btn-pen min-h-12 w-full text-lg" href={`tel:${item.phone}`}><Icon name="phone" />{item.phone}</a>
       {!demo.persistent && <p className="mt-1 text-sm text-soft">Fictional demo number.</p>}
@@ -74,6 +79,6 @@ export function MissedSheet({ item, onClose, onDone }: { item: WorklistItem; onC
         <button className="btn min-h-11" disabled={!reason || act.busy} onClick={() => save(() => onDone('Reason saved. The visit still needs booking.'))}>Save reason only</button>
         <button className="btn min-h-11" disabled={!reason || act.busy} onClick={() => save(() => onDone('Closed without a new visit.'), true)}>Close, no new visit</button>
       </div>
-    </Sheet>
+    </FormSheet>
   );
 }

@@ -10,6 +10,7 @@ import { Empty, ErrorNote } from '../ui/common.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { FamilyLine } from './FamilyLine.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
 import { HELP, LANG_EN, STATE, travelText } from './words.ts';
@@ -39,7 +40,7 @@ export function PhoneCall({ id }: { id: string }) {
   const [travelFor, setTravelFor] = useState<ClinicTask | null>(null);
   const missed = useAction();
 
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <Loading label="Loading…" />;
+  if (!data) return error ? <LoadError error={error} onRetry={reload} what="load this patient" /> : <Loading label="Loading…" />;
   const { patient } = data;
   const lang = chosenLang ?? patient.language;
   const tasks = data.tasks

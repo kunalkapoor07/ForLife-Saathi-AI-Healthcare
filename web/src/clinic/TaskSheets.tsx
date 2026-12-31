@@ -6,22 +6,23 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { copyText, ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
+import { FormSheet } from './FormSheet.tsx';
 import { FamilyLine } from './FamilyLine.tsx';
 import { LANG_EN, MOVE, OUTCOME } from './words.ts';
 
 export interface TaskRef { taskId: string; title: string; patientName: string; phone: string; language: Lang; familyContact?: FamilyContact }
 
 export function CallSheet({ task, onClose, onDone, prefer }: { task: TaskRef; onClose: () => void; onDone: (message: string) => void; prefer?: ContactOutcome }) {
-  const { api } = useClinic();
+  const { api, demo } = useClinic();
   const [channel, setChannel] = useState<ContactChannel>('call');
   const [outcome, setOutcome] = useState<ContactOutcome | null>(prefer ?? null);
   const [note, setNote] = useState('');
   const act = useAction();
   return (
-    <Sheet title={`Contact ${task.patientName}`} onClose={onClose}>
+    <FormSheet title={`Contact ${task.patientName}`} dirty={note.trim() !== '' || outcome !== (prefer ?? null)} onClose={onClose}>
       <p className="mt-0">{task.title}. Speaks {LANG_EN[task.language]}.</p>
       <a className="btn btn-pen mb-1 min-h-12 w-full text-lg" href={`tel:${task.phone}`}><Icon name="phone" />{task.phone}</a>
-      <p className="mt-1 text-sm text-soft">Demo number. It does not connect to anyone.</p>
+      {!demo.persistent && <p className="mt-1 text-sm text-soft">Demo number. It does not connect to anyone.</p>}
       <FamilyLine contact={task.familyContact} />
       <fieldset className="m-0 border-0 p-0">
         <legend className="mb-1 p-0 font-semibold">How did you contact them?</legend>
@@ -47,7 +48,7 @@ export function CallSheet({ task, onClose, onDone, prefer }: { task: TaskRef; on
         <button className="btn btn-pen min-h-11 px-5" disabled={!outcome || act.busy} onClick={() => outcome && void act.run(async () => { await api.contact(task.taskId, channel, outcome, note.trim() || undefined); onDone(`Saved: ${OUTCOME[outcome].toLowerCase()}.`); })}>Save</button>
         <button className="btn min-h-11" onClick={onClose}>Cancel</button>
       </div>
-    </Sheet>
+    </FormSheet>
   );
 }
 
@@ -80,14 +81,24 @@ export function MessageSheet({ task, onClose }: { task: TaskRef; onClose: () => 
 }
 
 /** Used for every state change, so nothing moves on a stray tap. */
-export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, heading, hint, onClose, onDone }: {
-  taskId: string; title: string; to: TaskState; noteExpected?: boolean; noteRequired?: boolean; heading?: string; hint?: string; onClose: () => void; onDone: (message: string, task: ClinicTask) => void;
+export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, heading, action = MOVE[to], hint, onStale, onClose, onDone }: {
+  taskId: string; title: string; to: TaskState; noteExpected?: boolean; noteRequired?: boolean; heading?: string; action?: string; hint?: string;
+  /** Someone else was faster: read the list again. */ onStale: () => Promise<void>; onClose: () => void; onDone: (message: string, task: ClinicTask) => void;
 }) {
   const { api } = useClinic();
   const [note, setNote] = useState('');
   const act = useAction();
+  const stale = act.error?.status === 409;
+  useEffect(() => { if (stale) void onStale(); }, [stale]);
+  if (stale) return (
+    <FormSheet key="stale" title="Someone has already updated this task" dirty={false} onClose={onClose}>
+      <p className="mt-0 font-semibold">{title}</p>
+      <p role="alert">Nothing was changed now. The page behind this message shows how the task stands.</p>
+      <button className="btn btn-pen min-h-11 px-5" onClick={onClose}>Close</button>
+    </FormSheet>
+  );
   return (
-    <Sheet title={heading ?? `${MOVE[to]}?`} onClose={onClose}>
+    <FormSheet title={heading ?? `${MOVE[to]}?`} dirty={note.trim() !== ''} onClose={onClose}>
       <p className="mt-0 font-semibold">{title}</p>
       {hint && <p>{hint}</p>}
       <label className="block font-semibold">Note {noteRequired ? '(needed: where and when it was done)' : noteExpected ? '(please add one)' : '(optional)'}
@@ -95,10 +106,10 @@ export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, headi
       </label>
       {act.error && <ErrorNote error={act.error} />}
       <div className="mt-4 flex gap-3">
-        <button className={`btn min-h-11 px-5 ${to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} disabled={act.busy || (noteRequired && !note.trim())} onClick={() => void act.run(async () => { const after = await api.move(taskId, to, note.trim() || undefined); onDone(`${title}: ${MOVE[to].toLowerCase()}.`, after); })}>{MOVE[to]}</button>
+        <button className={`btn min-h-11 px-5 ${to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} disabled={act.busy || (noteRequired && !note.trim())} onClick={() => void act.run(async () => { const after = await api.move(taskId, to, note.trim() || undefined); onDone(`${title}: ${MOVE[to].toLowerCase()}.`, after); })}>{action}</button>
         <button className="btn min-h-11" onClick={onClose}>Cancel</button>
       </div>
-    </Sheet>
+    </FormSheet>
   );
 }
 
@@ -109,7 +120,7 @@ export function NextCheckSheet({ task, onClose }: { task: Pick<ClinicTask, 'pati
   const [dueOn, setDueOn] = useState('');
   const act = useAction();
   return (
-    <Sheet title={`Plan the next one: ${task.title}`} onClose={onClose}>
+    <FormSheet title={`Plan the next one: ${task.title}`} dirty={dueOn !== ''} onClose={onClose}>
       <form onSubmit={(event) => {
         event.preventDefault();
         void act.run(async () => {
@@ -132,7 +143,7 @@ export function NextCheckSheet({ task, onClose }: { task: Pick<ClinicTask, 'pati
         {act.error && <ErrorNote error={act.error} title="The draft was not made" />}
         <div className="mt-4 flex gap-3"><button className="btn btn-pen min-h-11 px-5" disabled={!dueOn || act.busy}>Make the draft</button><button type="button" className="btn min-h-11" onClick={onClose}>Cancel</button></div>
       </form>
-    </Sheet>
+    </FormSheet>
   );
 }
 
@@ -143,7 +154,7 @@ export function EditTaskSheet({ task, onClose, onDone }: { task: Pick<ClinicTask
   const [note, setNote] = useState(task.doctorNote ?? '');
   const act = useAction();
   return (
-    <Sheet title="Change this task" onClose={onClose}>
+    <FormSheet title="Change this task" dirty={title !== task.title || dueOn !== (task.dueOn ?? '') || note !== (task.doctorNote ?? '')} onClose={onClose}>
       <div className="grid gap-3">
         <label className="font-semibold">Task<input className="field mt-1 font-normal" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label className="font-semibold">Due by<input type="date" className="field mt-1 font-normal" min={me.today} value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></label>
@@ -165,6 +176,6 @@ export function EditTaskSheet({ task, onClose, onDone }: { task: Pick<ClinicTask
         >Save changes</button>
         <button className="btn min-h-11" onClick={onClose}>Cancel</button>
       </div>
-    </Sheet>
+    </FormSheet>
   );
 }

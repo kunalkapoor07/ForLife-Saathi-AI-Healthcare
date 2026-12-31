@@ -54,16 +54,24 @@ export function Leaf({ date, tone = 'plain' }: { date: string | null; tone?: Lea
   );
 }
 
+const lastTap = { x: -1000, y: -1000 };
+document.addEventListener('click', (e) => { lastTap.x = e.clientX; lastTap.y = e.clientY; }, true);
+
 /** Native dialog: focus stays inside, Escape closes, focus returns to the button that opened it. */
-export function Sheet({ title, onClose, children, wide, top, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: ReactNode; footer?: ReactNode }) {
+export function Sheet({ title, onClose, children, wide, top, footer, answersAtOnce }: { title: string; answersAtOnce?: boolean; onClose: () => void; children: ReactNode; wide?: boolean; top?: ReactNode; footer?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const close = useRef(onClose);
   close.current = onClose;
+  // Where one tap sends an answer, the second tap of a double tap could send one that nobody chose.
+  const opened = useRef({ at: 0, x: 0, y: 0 });
+  const isSecondTap = (e: { detail: number; clientX: number; clientY: number }) =>
+    answersAtOnce && e.detail > 0 && performance.now() - opened.current.at < 500 && Math.hypot(e.clientX - opened.current.x, e.clientY - opened.current.y) < 24;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
+    opened.current = { at: performance.now(), ...lastTap };
     const opener = document.activeElement;
     d.showModal();
     heading.current?.focus();
@@ -77,6 +85,7 @@ export function Sheet({ title, onClose, children, wide, top, footer }: { title: 
       ref={ref}
       aria-labelledby={id}
       onCancel={(e) => { e.preventDefault(); close.current(); }}
+      onClickCapture={(e) => { if (isSecondTap(e)) { e.preventDefault(); e.stopPropagation(); } }}
       onClick={(e) => { if (e.target === ref.current) close.current(); }}
       className={`m-auto open:flex max-h-[calc(100dvh/var(--scale)-16px)] w-[calc(100vw/var(--scale)-24px)] flex-col overflow-hidden rounded-3xl border-0 bg-white p-0 shadow-float ${wide ? 'max-w-[720px]' : 'max-w-[520px]'}`}
     >

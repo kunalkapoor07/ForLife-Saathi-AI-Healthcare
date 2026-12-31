@@ -7,8 +7,8 @@ const LAPTOP = { width: 1440, height: 900 };
 const WIDE = [{ width: 1920, height: 1000 }, { width: 2560, height: 1270 }, { width: 5120, height: 2540 }];
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 
-test('the homepage stays balanced on a wide window', async ({ page }) => {
-  for (const size of WIDE) {
+test('the homepage stays balanced on every desktop window', async ({ page }) => {
+  for (const size of [{ width: 1366, height: 768 }, LAPTOP, ...WIDE]) {
     await page.setViewportSize(size);
     await page.goto('/');
     const [hero, title, photo] = [await box(page, '.sm-hero'), await box(page, '.sm-hero h1'), await box(page, '.sm-hero img')];
@@ -16,6 +16,8 @@ test('the homepage stays balanced on a wide window', async ({ page }) => {
     expect(hero.width).toBeGreaterThan(size.width * 0.5);
     expect(Math.abs(title.x - (size.width - photo.x - photo.width))).toBeLessThan(20);
     expect(photo.width / photo.height).toBeLessThan(1.5);
+    // The same composition as on a laptop: the photo is a rounded sheet inside the page column.
+    await expect(page.locator('.sm-hero img')).toHaveCSS('border-radius', '16px');
     // Both demo buttons share a line.
     const tops = await page.locator('.sm-hero-copy').getByRole('button').evaluateAll((all) => all.slice(0, 2).map((b) => Math.round(b.getBoundingClientRect().top)));
     expect(tops).toHaveLength(2);

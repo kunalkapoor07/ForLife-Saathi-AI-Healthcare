@@ -22,6 +22,10 @@
   src: url('@fontsource-variable/noto-sans-kannada/files/noto-sans-kannada-kannada-wght-normal.woff2') format('woff2');
   unicode-range: U+0C80-0CFF, U+1CD0, U+1CD2-1CD3, U+1CDA, U+1CF2, U+1CF4;
 }
+/* Only the words हिन्दी and ಕನ್ನಡ, 10 KB together, for the language buttons. They would otherwise pull in both script fonts (210 KB) on every
+   English page. Made by scripts/language-names-font.sh. A letter that is not in it comes from 'Saathi'. */
+@font-face { font-family: 'Saathi names'; font-weight: 100 900; font-display: swap; src: url('./fonts/name-hi.woff2') format('woff2'); unicode-range: U+0900-097F; }
+@font-face { font-family: 'Saathi names'; font-weight: 100 900; font-display: swap; src: url('./fonts/name-kn.woff2') format('woff2'); unicode-range: U+0C80-0CFF; }
 
 @theme {
   --font-sans: 'Saathi', system-ui, sans-serif;
@@ -117,7 +121,9 @@
     transition: background-color 140ms, border-color 140ms, transform 140ms var(--ease-settle);
   }
   .btn:active:not(:disabled) { transform: translateY(1px); }
-  .btn:hover:not(:disabled) { border-color: var(--color-pen); background: var(--color-wash); }
+  @media (hover: hover) { .btn:hover:not(:disabled) { border-color: var(--color-pen); background: var(--color-wash); } }
+  /* A patient's sheet opens under the pointer: an answer must not look chosen before it is. */
+  dialog:has(.patient-flow-task) .btn.text-left:hover:not(:disabled) { background: #fff; border-color: var(--color-edge); text-decoration: underline; }
   .btn-pen { background: var(--color-pen); border-color: var(--color-pen); color: #fff; }
   .btn-pen:hover:not(:disabled) { background: var(--color-pen-deep); }
   .btn-done { background: var(--color-leaf); border-color: var(--color-leaf); color: #fff; }
@@ -129,7 +135,7 @@
   .btn-plain { border-color: transparent; background: transparent; color: var(--color-pen); }
   .btn:disabled { background: #e1e6ef; border-color: #b4bdcf; color: #55607a; }
   .btn-xl { min-width: 0; min-height: 64px; padding: 10px 18px; border-radius: 16px; border-width: 2px; font-size: 1.1rem; font-weight: 620; gap: 12px; }
-  .btn-xl:lang(hi), .btn-xl:lang(kn) { line-height: 1.35; }
+  .btn:lang(hi), .btn:lang(kn) { line-height: 1.35; }
   .btn-xl svg { flex: none; width: 1.4em; height: 1.4em; }
 
   .field { width: 100%; min-height: 44px; padding: 7px 10px; border: 1.5px solid var(--color-edge); border-radius: 8px; background: #fff; }
@@ -139,6 +145,7 @@
   /* A choice of a few, side by side: role, calendar view, language. Buttons inside carry aria-pressed. */
   .segmented { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-paper); }
   .segmented > button { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--color-soft); font-weight: 580; }
+  .segmented > button[lang] { font-family: 'Saathi names', var(--font-sans); }
   .segmented > button:hover { color: var(--color-pen); }
   .segmented > button[aria-pressed='true'] { background: var(--color-pen); color: #fff; }
 
@@ -225,3 +232,11 @@
 .patient-action:hover { background:var(--color-wash); border-color:var(--color-pen); }
 .patient-action.primary { color:white; border-color:var(--color-pen); background:var(--color-pen); }
 .patient-action.primary:hover { background:var(--color-pen-deep); }
+
+/* The page behind a dialog stays where it is. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+
+/* Windows high contrast removes background colours, so the chosen item gets an outline. */
+@media (forced-colors: active) {
+  :is([aria-pressed='true'], [aria-current]:not([aria-current='false']), [aria-selected='true']) { outline: 3px solid Highlight; outline-offset: -3px; }
+}

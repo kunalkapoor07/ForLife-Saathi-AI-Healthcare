@@ -42,7 +42,7 @@ for (const lang of ['en', 'hi', 'kn'] as Lang[]) {
       for (const size of ['textSizeNormal', 'textSizeLargest'] as const) {
         await page.goto('about:blank');
         await page.goto(`/p#t=${p.patientToken}`);
-        await page.locator('.page-leaf').waitFor();
+        await page.locator('.patient-plan-card').waitFor();
         await page.getByRole('button', { name: t(size) }).click();
         await test.step(`home ${size} at ${w}`, async () => {
           await expectNoOverflow(page);
@@ -111,6 +111,7 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   await page.getByRole('button', { name: t('familyTitle') }).click();
   await check(true);
   await page.getByLabel(t('familyName')).fill('Test Relative');
+  await page.getByRole('radio', { name: t('rel_daughter') }).check();
   await page.getByRole('button', { name: t('familyShare') }).click();
   const href = await page.getByRole('link', { name: t('familyOpen') }).getAttribute('href');
   await check(true);
@@ -137,10 +138,10 @@ test('on a plan link, both answers are on the first screen of a phone', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await rememberLang(page, p.patientToken, 'en');
   await page.goto(`/p#t=${p.patientToken}`);
-  await page.locator('.page-leaf').waitFor();
+  await page.locator('.patient-plan-card').waitFor();
   await page.evaluate(() => document.fonts.ready);
   for (const name of [ui('en', 'iHaveDone'), ui('en', 'iNeedHelp')]) {
-    const box = await page.locator('.page-leaf').getByRole('button', { name }).boundingBox();
+    const box = await page.locator('.patient-plan-card').getByRole('button', { name }).boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   }
 });

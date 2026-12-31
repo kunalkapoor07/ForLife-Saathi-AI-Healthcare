@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { VACCINE_REASON } from './words.ts';
 
 const day = (iso: string) => `${longDate(iso)} ${parts(iso).y}`;
@@ -27,8 +28,8 @@ function lastDose(item: VaccineItem) {
 }
 
 function When({ item }: { item: VaccineItem }) {
-  // Without an earlier dose there is no date, so nothing is "due". It is only a question for the doctor.
-  if (!item.dueOn) return <span className="tag">To discuss</span>;
+  // Without an earlier dose there is no date, so nothing is "due". It is only a question for the doctor, as the heading says.
+  if (!item.dueOn) return null;
   if (item.status === 'due') return <span className="tag" data-tone="late">Due now</span>;
   return <span className="tag">Due from {longDate(item.dueOn)}</span>;
 }
@@ -40,7 +41,7 @@ export function VaccinePanel({ id, name, version }: { id: string; name: string; 
   const [deciding, setDeciding] = useState<VaccineItem | null>(null);
   const [all, setAll] = useState(false);
   const act = useAction();
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The vaccine list could not load" /> : null;
+  if (!data) return error ? <LoadError error={error} onRetry={reload} what="load the vaccines" /> : null;
   const { onPlan, decisions } = data;
   const isDue = (item: VaccineItem) => Number(item.status === 'due' && !!item.dueOn);
   const items = [...data.items].sort((a, b) => isDue(b) - isDue(a));
@@ -141,7 +142,7 @@ export function VaccineList() {
       <Link to="/clinic/patients" className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />All patients</Link>
       <div className="clinic-page-heading"><div><h1>Vaccines to discuss</h1><p>A prompt for the doctor, from age and past doses only. Patients see nothing until a plan is approved.</p></div></div>
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2"><label className="flex items-center gap-2 font-semibold">Show<select className="field font-normal" value={show} onChange={(e) => setShow(e.target.value as typeof show)}><option value="all">Everyone</option><option value="visit">With a visit booked</option><option value="repeat">Next dose of a started course</option></select></label>{data && <p role="status" className="m-0 text-soft">{rows.length} {rows.length === 1 ? 'patient' : 'patients'}</p>}</div>
-      {error && <ErrorNote error={error} onRetry={() => void reload()} title="The vaccine list could not load" />}
+      {error && <LoadError error={error} onRetry={reload} what="load the vaccines" />}
       {!data && !error && <Loading label="Loading vaccines…" rows={5} />}
       {data && rows.length > 0 && (
         <ul className="clinic-rows">

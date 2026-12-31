@@ -91,14 +91,14 @@ test('switching clinics clears the chat, reports, appointments and open page of 
   page.on('request', r => { const a = r.headers()['authorization']; if (a && r.url().includes('/api/p/')) (switched ? after : before).add(a); });
   await page.getByRole('button', { name: ui('en', 'back'), exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Hello, Fictional Hill patient' })).toBeVisible();
-  await page.getByRole('button', { name: 'Your reports', exact: true }).click();
+  await page.getByRole('button', { name: 'My reports', exact: true }).click();
   await expect(page.getByText('Hill only explanation.')).toBeVisible();
   switched = true;
   await clinics.selectOption({ label: 'Lake clinic' });
   await expect(page.getByRole('heading', { name: 'Hello, Fictional Lake patient' })).toBeVisible();
   await expect(page.getByText('Hill only explanation.')).toHaveCount(0);
   await expect(page.locator('.patient-next')).not.toContainText('Consultation');
-  await page.getByRole('button', { name: 'Your reports', exact: true }).click();
+  await page.getByRole('button', { name: 'My reports', exact: true }).click();
   await expect(page.getByText(ui('en', 'reportNone'))).toBeVisible();
   expect(before.size).toBeGreaterThan(0);
   expect(after.size).toBe(1);

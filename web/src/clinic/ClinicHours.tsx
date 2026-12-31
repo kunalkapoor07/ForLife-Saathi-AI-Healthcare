@@ -2,8 +2,9 @@ import { useState } from 'react';
 import type { ClinicSchedule } from '../../../shared/appointments.ts';
 import { longDate, weekday } from '../lib/dates.ts';
 import { useAction } from '../lib/useLoad.ts';
-import { ErrorNote, Sheet } from '../ui/common.tsx';
+import { ErrorNote } from '../ui/common.tsx';
 import { useClinic } from './ctx.tsx';
+import { FormSheet } from './FormSheet.tsx';
 
 /** Monday first, as clinics read a week. */
 const DAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday']] as const;
@@ -16,10 +17,12 @@ export function ClinicHours({ schedule, onClose, onSaved }: { schedule: ClinicSc
   const [closes, setCloses] = useState(schedule.hours?.closes ?? '18:00');
   const [closed, setClosed] = useState(schedule.closedDays);
   const [date, setDate] = useState('');
+  const now = JSON.stringify([[...days].sort(), opens, closes, closed]);
+  const [start] = useState(now);
   const save = (next: ClinicSchedule) => void act.run(async () => { await api.saveSchedule(next); onSaved(); });
 
   return (
-    <Sheet title="Clinic hours and closed days" onClose={onClose}>
+    <FormSheet title="Clinic hours and closed days" dirty={now !== start} onClose={onClose}>
       <p className="mt-0">Booking shows a warning outside these hours. It never stops a booking, and visits already booked stay as they are.</p>
       <form onSubmit={(event) => { event.preventDefault(); save({ hours: { days, opens, closes }, closedDays: closed }); }}>
         <fieldset className="m-0 border-0 p-0">
@@ -50,6 +53,6 @@ export function ClinicHours({ schedule, onClose, onSaved }: { schedule: ClinicSc
           <button className="btn min-h-11" type="button" onClick={onClose}>Close</button>
         </div>
       </form>
-    </Sheet>
+    </FormSheet>
   );
 }

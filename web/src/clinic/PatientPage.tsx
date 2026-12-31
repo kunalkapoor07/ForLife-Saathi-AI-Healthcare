@@ -8,6 +8,8 @@ import { copyText, Empty, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
+import { More } from './More.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, NextCheckSheet, type TaskRef } from './TaskSheets.tsx';
 import { ResultsOverTime } from './Results.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
@@ -24,7 +26,7 @@ export function PatientPage({ id }: { id: string }) {
   // Opened from the Overview, the way back leads there and finds the list as it was.
   const [fromOverview] = useState(() => !cameBack() && openedFrom() === '/clinic');
 
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <Loading label="Loading patient…" />;
+  if (!data) return error ? <LoadError error={error} onRetry={reload} what="load this patient" /> : <Loading label="Loading patient…" />;
   const { patient } = data;
   const done = (m: string) => { setOpen(null); say(m); void reload(); };
   const demoToken = demo.demoPatients.find((p) => p.id === id)?.patientToken;
@@ -53,7 +55,7 @@ export function PatientPage({ id }: { id: string }) {
           <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>
         </div>
       </div>
-      {error && <ErrorNote error={error} onRetry={() => void reload()} title="This page may be out of date" />}
+      {error && <LoadError error={error} onRetry={reload} what="update this patient" old />}
 
       <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
@@ -94,7 +96,7 @@ export function PatientPage({ id }: { id: string }) {
           </Folded>}
           <Timeline data={data} />
         </div>
-        <aside className="grid gap-5">
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <ReachBox id={id} name={patient.name} hasTasks={openTasks.length > 0} {...(demoToken ? { token: demoToken } : {})} />
           <section className="sheet p-4">
             <h2 className="mt-0 mb-2 text-lg">Consent</h2>
@@ -119,7 +121,7 @@ export function PatientPage({ id }: { id: string }) {
       {open?.kind === 'step' && <StepSheet item={{ key: `task:${open.task.id}`, title: open.task.title, patientName: patient.name, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'travel' && <TravelSheet item={{ taskId: open.task.id, title: open.task.title, patientName: patient.name, travel: open.task.travel, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'edit' && <EditTaskSheet task={open.task} onClose={() => setOpen(null)} onDone={done} />}
-      {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onStale={reload} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );
 }
@@ -170,9 +172,7 @@ function TaskRow({ task: t, today, role, onOpen, lead, planned }: { task: Clinic
           {arrange && !travels && !calls && <button className={mainButton} onClick={() => onOpen({ kind: 'move', task: t, option: arrange })}>{MOVE.arranged}</button>}
           {t.state === 'confirmed' && t.kind !== 'vaccine' && (planned ? <p className="clinic-work-wait">Next one is planned</p> : <button className="btn" aria-label={`Plan the next one: ${t.title}`} onClick={() => onOpen({ kind: 'next', task: t })}><Icon name="calendar" size={16} />Plan the next one</button>)}
           {(others.length > 0 || !closed) && (
-            <details className="clinic-more">
-              <summary className="btn btn-plain" aria-label={`More for ${t.title}`}>More</summary>
-              <div>
+            <More about={t.title}>
                 {t.phoneAnswers.length > 0 && !calls && <Link className="btn" to={`/clinic/patients/${t.patientId}/call?task=${t.id}`}>Call</Link>}
                 {arrange && (travels || calls) && <button className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: arrange })}>{MOVE.arranged}</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'call', task: t })}>Log a contact</button>}
@@ -180,8 +180,7 @@ function TaskRow({ task: t, today, role, onOpen, lead, planned }: { task: Clinic
                 {others.map((o) => <button key={o.to} className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: o })}>{MOVE[o.to]}</button>)}
                 {role === 'doctor' && !closed && <button className="btn" onClick={() => onOpen({ kind: 'edit', task: t })}>Change task or date</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'step', task: t })}>{t.owner ? 'Change owner' : 'Name an owner'}</button>}
-              </div>
-            </details>
+            </More>
           )}
       </div>
     </li>

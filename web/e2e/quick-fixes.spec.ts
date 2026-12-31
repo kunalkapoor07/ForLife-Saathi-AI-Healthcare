@@ -43,6 +43,8 @@ test('a typed note and report text wait while staff look at another page', async
   await page.goBack();
   await expect(report).toHaveValue('');
   await page.getByRole('link', { name: other!.name }).first().click();
+  // The page first shows what it had a moment ago. The new draft is there once the fresh answer has come.
+  await expect(page.locator('a[href*="report?report="]')).toHaveCount(2);
   await page.locator('a[href*="report?report="]').first().click();
   await expect(doctorNote).toHaveValue('Fictional remark');
   await expect(page.getByLabel(/I have checked the values/)).not.toBeChecked();
@@ -60,8 +62,9 @@ test('closing the tab warns only while something is unsent, and starting over cl
   await note.fill('');
   expect(await asks()).toBe(false);
   await note.fill('Fictional note');
-  await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(page.getByRole('heading', { name: 'Open your clinic' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave demo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave demo' }).click();
+  await expect(page.getByRole('heading', { name: 'Now try the real product' })).toBeInViewport();
   expect(await asks()).toBe(false);
 });
 
@@ -71,13 +74,13 @@ test('a half-typed question waits for the patient', async ({ page }) => {
   await rememberLang(page, patient.patientToken, 'en');
   await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
   await page.getByRole('button', { name: 'Ask Saathi' }).click();
-  await page.getByLabel('Or type your question').fill('half a question');
+  await page.getByLabel(/^Type (or say )?your question$/).fill('half a question');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Ask Saathi' }).click();
-  await expect(page.getByLabel('Or type your question')).toHaveValue('half a question');
+  await expect(page.getByLabel(/^Type (or say )?your question$/)).toHaveValue('half a question');
   await page.getByRole('button', { name: 'What do I have to do?' }).click();
   await expect(page.getByText('“What do I have to do?”').first()).toBeVisible();
-  await expect(page.getByLabel('Or type your question')).toHaveValue('half a question');
+  await expect(page.getByLabel(/^Type (or say )?your question$/)).toHaveValue('half a question');
 });
 
 test('a visit that is over is no longer the next appointment', async ({ page }) => {
