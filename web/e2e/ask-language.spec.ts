@@ -280,10 +280,11 @@ test('on a phone with the largest text, a long second answer shows its beginning
   for (const question of ['What do I have to do?', 'What is HbA1c?', 'My knee hurts when I climb the stairs']) {
     await page.locator('#ask-text').fill(question);
     await page.getByRole('button', { name: en('askSend'), exact: true }).click();
-    const asked = page.locator('.ask-turn .ask-question').filter({ hasText: question });
+    // The same words stand there while it waits. The answer takes the focus.
+    const asked = page.locator('.ask-turn:focus .ask-question').filter({ hasText: question });
+    await expect(asked).toBeVisible();
     await expect(asked).toBeInViewport({ ratio: 1 });
     const bar = (await page.locator('.patient-emergency').boundingBox())!;
     await expect.poll(async () => (await asked.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    await expect(page.locator('.ask-turn')).toBeFocused();
   }
 });
