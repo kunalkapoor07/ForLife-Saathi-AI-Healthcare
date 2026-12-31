@@ -58,16 +58,16 @@ const lastTap = { x: -1000, y: -1000 };
 document.addEventListener('click', (e) => { lastTap.x = e.clientX; lastTap.y = e.clientY; }, true);
 
 /** Native dialog: focus stays inside, Escape closes, focus returns to the button that opened it. */
-export function Sheet({ title, onClose, children, wide, top, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: ReactNode; footer?: ReactNode }) {
+export function Sheet({ title, onClose, children, wide, top, footer, answersAtOnce }: { title: string; answersAtOnce?: boolean; onClose: () => void; children: ReactNode; wide?: boolean; top?: ReactNode; footer?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const close = useRef(onClose);
   close.current = onClose;
-  // The second tap of a double tap lands on whatever the sheet shows in that spot, and could send an answer nobody chose.
+  // Where one tap sends an answer, the second tap of a double tap could send one that nobody chose.
   const opened = useRef({ at: 0, x: 0, y: 0 });
   const isSecondTap = (e: { detail: number; clientX: number; clientY: number }) =>
-    e.detail > 0 && performance.now() - opened.current.at < 500 && Math.hypot(e.clientX - opened.current.x, e.clientY - opened.current.y) < 24;
+    answersAtOnce && e.detail > 0 && performance.now() - opened.current.at < 500 && Math.hypot(e.clientX - opened.current.x, e.clientY - opened.current.y) < 24;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;

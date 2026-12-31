@@ -91,7 +91,7 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
 
   if (flow === 'done') {
     return (
-      <PatientSheet title={t('whereDoneTitle')} lang={lang} backLabel={t('goBack')} disabled={busy} onClose={onClose}>
+      <PatientSheet answersAtOnce title={t('whereDoneTitle')} lang={lang} backLabel={t('goBack')} disabled={busy} onClose={onClose}>
         {name}
         <p className="mt-0">{t('whereDoneBody')}</p>
         <div className="grid gap-3">

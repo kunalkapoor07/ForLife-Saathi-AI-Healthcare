@@ -73,13 +73,13 @@ test('a half-typed question waits for the patient', async ({ page }) => {
   await rememberLang(page, patient.patientToken, 'en');
   await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
   await page.getByRole('button', { name: 'Ask Saathi' }).click();
-  await page.getByLabel('Or type your question').fill('half a question');
+  await page.getByLabel(/^Type (or say )?your question$/).fill('half a question');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Ask Saathi' }).click();
-  await expect(page.getByLabel('Or type your question')).toHaveValue('half a question');
+  await expect(page.getByLabel(/^Type (or say )?your question$/)).toHaveValue('half a question');
   await page.getByRole('button', { name: 'What do I have to do?' }).click();
   await expect(page.getByText('“What do I have to do?”').first()).toBeVisible();
-  await expect(page.getByLabel('Or type your question')).toHaveValue('half a question');
+  await expect(page.getByLabel(/^Type (or say )?your question$/)).toHaveValue('half a question');
 });
 
 test('a visit that is over is no longer the next appointment', async ({ page }) => {

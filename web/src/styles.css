@@ -117,7 +117,9 @@
     transition: background-color 140ms, border-color 140ms, transform 140ms var(--ease-settle);
   }
   .btn:active:not(:disabled) { transform: translateY(1px); }
-  .btn:hover:not(:disabled) { border-color: var(--color-pen); background: var(--color-wash); }
+  @media (hover: hover) { .btn:hover:not(:disabled) { border-color: var(--color-pen); background: var(--color-wash); } }
+  /* A patient's sheet opens under the pointer: an answer must not look chosen before it is. */
+  dialog:has(.patient-flow-task) .btn.text-left:hover:not(:disabled) { background: #fff; border-color: var(--color-edge); text-decoration: underline; }
   .btn-pen { background: var(--color-pen); border-color: var(--color-pen); color: #fff; }
   .btn-pen:hover:not(:disabled) { background: var(--color-pen-deep); }
   .btn-done { background: var(--color-leaf); border-color: var(--color-leaf); color: #fff; }

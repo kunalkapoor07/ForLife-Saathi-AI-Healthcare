@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { ui } from '../../shared/i18n.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
 import type { Metrics } from '../../shared/types.ts';
+import { DEMO } from '../src/patient/demoWords.ts';
 import { startDemo } from './helpers.ts';
 
 /**
@@ -70,7 +71,7 @@ test('the whole loop, with a change of language, moves the Overview and Analytic
   await p.getByRole('button', { name: t('iNeedHelp') }).click();
   await p.getByRole('button', { name: t('help_transport') }).click();
   await p.getByRole('button', { name: t('confirmHelpYes') }).click();
-  await expect(p.getByText(t('sentHelp'))).toBeVisible();
+  await expect(p.getByText(DEMO.kn.sentHelp)).toBeVisible();
 
   // The coordinator receives it: one more person needs help. Recording the travel settles that.
   await page.goto('/clinic');

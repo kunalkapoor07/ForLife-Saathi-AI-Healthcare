@@ -58,7 +58,7 @@ export function PatientTop({ lang }: { lang: Lang }) {
 export const NoTopLine = createContext(false);
 
 /** A sheet whose way back is always in view, however long the content or large the text. */
-export function PatientSheet({ title, lang, backLabel, onClose, disabled, wide, children }: { title: string; lang: Lang; backLabel: string; onClose: () => void; disabled?: boolean; wide?: boolean; children: ReactNode }) {
+export function PatientSheet({ title, lang, backLabel, onClose, disabled, wide, answersAtOnce, children }: { title: string; lang: Lang; backLabel: string; onClose: () => void; disabled?: boolean; wide?: boolean; answersAtOnce?: boolean; children: ReactNode }) {
   // The next question opens in the same sheet. The button that led to it is gone, so the reader starts at its title.
   const content = useRef<HTMLDivElement>(null);
   const shown = useRef(title);
@@ -70,7 +70,7 @@ export function PatientSheet({ title, lang, backLabel, onClose, disabled, wide, 
     heading?.scrollIntoView({ block: 'nearest' });
   }, [title]);
   return (
-    <Sheet title={title} onClose={onClose} wide={wide ?? false} top={<EmergencyBar lang={lang} />} footer={<button className="btn btn-xl w-full" disabled={disabled} onClick={onClose}>{backLabel}</button>}>
+    <Sheet title={title} onClose={onClose} wide={wide ?? false} answersAtOnce={answersAtOnce ?? false} top={<EmergencyBar lang={lang} />} footer={<button className="btn btn-xl w-full" disabled={disabled} onClick={onClose}>{backLabel}</button>}>
       <NoTopLine value><div ref={content}>{children}</div></NoTopLine>
     </Sheet>
   );
@@ -226,12 +226,12 @@ export function PageLeaf({ strip, late, dueOn, lang, dueText, more, children }: 
   );
 }
 
-export function PatientError({ error, t, onRetry }: { error: ApiFailure; t: T; onRetry?: () => void }) {
+export function PatientError({ error, t, onRetry, typed }: { error: ApiFailure; t: T; onRetry?: () => void; typed?: boolean }) {
   // The line at the top of the page already says that there is no internet.
   const covered = useContext(NoTopLine);
   const offline = !useOnline();
   // Where a page could not be read, nothing was typed, so only a form says that the words are still there.
-  const reading = error.offline && !!onRetry;
+  const reading = error.offline && !!onRetry && !typed;
   const saidAbove = offline && !covered && error.offline && !reading;
   return (
     <div role="alert" className="patient-alert">

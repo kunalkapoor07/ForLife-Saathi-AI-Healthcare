@@ -107,7 +107,7 @@ test('a failed change of language stays in one language and can be repeated or t
   await page.locator('.patient-language').click();
   await page.route('**/api/p/home*', (route) => route.abort());
   await page.getByRole('button', { name: LANG_NAME.kn, exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText(ui('kn', 'offlineSub'));
+  await expect(page.getByRole('alert')).toContainText(ui('kn', 'offline'));
   await watchScripts(page);
   expect((await scripts(page)).hi).toEqual([]);
   await expectNoAxeViolations(page, true);
@@ -115,7 +115,7 @@ test('a failed change of language stays in one language and can be repeated or t
   await expect(page.getByRole('button', { name: ui('hi', 'iHaveDone') })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
   await choose(page, 'kn');
-  await expect(page.getByRole('alert')).toContainText(ui('kn', 'offlineSub'));
+  await expect(page.getByRole('alert')).toContainText(ui('kn', 'offline'));
   await page.unroute('**/api/p/home*');
   await page.getByRole('button', { name: ui('kn', 'retry') }).click();
   await expect(page.getByRole('button', { name: ui('kn', 'iHaveDone') })).toBeVisible();

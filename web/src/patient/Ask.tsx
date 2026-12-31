@@ -462,7 +462,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
         <p role="status" className="m-0">{busy ? `${t('askThinking')}…` : stopped ? t('askStopped') : ''}</p>
         {busy && <button type="button" className="btn btn-xl" onClick={stopWaiting}><Icon name="stop" />{t('askStopMic')}</button>}
       </div>
-      {error && <PatientError error={error} t={t} {...(asked ? { onRetry: () => void send(asked) } : {})} />}
+      {error && <PatientError typed error={error} t={t} {...(asked ? { onRetry: () => void send(asked) } : {})} />}
 
       {heard !== null ? (
         <section ref={reviewRef} tabIndex={-1} aria-labelledby="ask-heard" className="patient-card ask-composer">
