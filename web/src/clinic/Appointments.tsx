@@ -214,7 +214,7 @@ export function Appointments() {
             {editing?.doctorId && !doctors.data?.doctors.some(item => item.id === editing.doctorId) && <option value={editing.doctorId}>{editing.doctorName ?? 'Assigned doctor'}</option>}
             {doctors.data?.doctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
-          <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has already passed today. You can still book it, for example for someone who walked in.' : 'This time is free.'}</p>
+          <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has passed. You can still record it.' : 'This time is free.'}</p>
         </div>
         <div aria-live="polite">{(closedOrLate || sameDay) && <div className="mt-3 rounded-lg bg-marigold-wash p-3 text-marigold-ink">
           {closedOrLate && <p className="m-0">{HOURS[closedOrLate]} You can still book it.</p>}

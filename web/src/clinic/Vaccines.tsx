@@ -28,8 +28,8 @@ function lastDose(item: VaccineItem) {
 }
 
 function When({ item }: { item: VaccineItem }) {
-  // Without an earlier dose there is no date, so nothing is "due". It is only a question for the doctor.
-  if (!item.dueOn) return <span className="tag">To discuss</span>;
+  // Without an earlier dose there is no date, so nothing is "due". It is only a question for the doctor, as the heading says.
+  if (!item.dueOn) return null;
   if (item.status === 'due') return <span className="tag" data-tone="late">Due now</span>;
   return <span className="tag">Due from {longDate(item.dueOn)}</span>;
 }

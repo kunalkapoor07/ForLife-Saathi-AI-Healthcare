@@ -81,12 +81,22 @@ export function MessageSheet({ task, onClose }: { task: TaskRef; onClose: () => 
 }
 
 /** Used for every state change, so nothing moves on a stray tap. */
-export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, heading, hint, onClose, onDone }: {
-  taskId: string; title: string; to: TaskState; noteExpected?: boolean; noteRequired?: boolean; heading?: string; hint?: string; onClose: () => void; onDone: (message: string, task: ClinicTask) => void;
+export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, heading, action = MOVE[to], hint, onStale, onClose, onDone }: {
+  taskId: string; title: string; to: TaskState; noteExpected?: boolean; noteRequired?: boolean; heading?: string; action?: string; hint?: string;
+  /** Someone else was faster: read the list again. */ onStale: () => Promise<void>; onClose: () => void; onDone: (message: string, task: ClinicTask) => void;
 }) {
   const { api } = useClinic();
   const [note, setNote] = useState('');
   const act = useAction();
+  const stale = act.error?.status === 409;
+  useEffect(() => { if (stale) void onStale(); }, [stale]);
+  if (stale) return (
+    <FormSheet key="stale" title="Someone has already updated this task" dirty={false} onClose={onClose}>
+      <p className="mt-0 font-semibold">{title}</p>
+      <p role="alert">Nothing was changed now. The page behind this message shows how the task stands.</p>
+      <button className="btn btn-pen min-h-11 px-5" onClick={onClose}>Close</button>
+    </FormSheet>
+  );
   return (
     <FormSheet title={heading ?? `${MOVE[to]}?`} dirty={note.trim() !== ''} onClose={onClose}>
       <p className="mt-0 font-semibold">{title}</p>
@@ -96,7 +106,7 @@ export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, headi
       </label>
       {act.error && <ErrorNote error={act.error} />}
       <div className="mt-4 flex gap-3">
-        <button className={`btn min-h-11 px-5 ${to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} disabled={act.busy || (noteRequired && !note.trim())} onClick={() => void act.run(async () => { const after = await api.move(taskId, to, note.trim() || undefined); onDone(`${title}: ${MOVE[to].toLowerCase()}.`, after); })}>{MOVE[to]}</button>
+        <button className={`btn min-h-11 px-5 ${to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} disabled={act.busy || (noteRequired && !note.trim())} onClick={() => void act.run(async () => { const after = await api.move(taskId, to, note.trim() || undefined); onDone(`${title}: ${MOVE[to].toLowerCase()}.`, after); })}>{action}</button>
         <button className="btn min-h-11" onClick={onClose}>Cancel</button>
       </div>
     </FormSheet>

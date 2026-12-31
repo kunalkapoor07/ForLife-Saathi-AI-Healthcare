@@ -10,8 +10,12 @@ const KEY = 'saathi.demo';
 const listeners = new Set<() => void>();
 let raw: string | null = read();
 let parsed: DemoSession | null = parse(raw);
+/** A demo was here and its 24 hours are over. An account that timed out is not a demo. */
+let ended = !parsed && wasDemo(raw);
+export const demoEnded = () => ended;
 
 function read() { try { return sessionStorage.getItem(KEY)??localStorage.getItem(KEY); } catch { return null; } }
+function wasDemo(s: string | null) { try { return !!s && !(JSON.parse(s) as DemoSession).persistent; } catch { return false; } }
 function parse(s: string | null): DemoSession | null {
   if (!s) return null;
   try {
@@ -19,7 +23,8 @@ function parse(s: string | null): DemoSession | null {
     return new Date(d.expiresAt).getTime() > Date.now() ? d : null;
   } catch { return null; }
 }
-function set(d: DemoSession | null) {
+function set(d: DemoSession | null, expired = false) {
+  ended = expired && !!parsed && !parsed.persistent;
   parsed = d;
   raw = d ? JSON.stringify(d) : null;
   try { if(d?.persistent&&raw){sessionStorage.setItem(KEY,raw);localStorage.removeItem(KEY);}else{sessionStorage.removeItem(KEY);if(raw)localStorage.setItem(KEY,raw);else localStorage.removeItem(KEY);} } catch { /* private mode: keep it in memory */ }
@@ -56,6 +61,7 @@ export function rememberPatientLink(patientId: string, link: string) {
 export const staffSignedIn = () => Boolean(parsed?.authenticated);
 /** The clinic session in this tab, so a password change does not sign this tab out. */
 export const staffToken = () => parsed?.authenticated ? parsed.sessions[parsed.role] || null : null;
-export function endDemo() { forgetUnsent(); set(null); }
+/** `expired`: the server no longer knows this demo, so the clinic page can say why it is gone. */
+export function endDemo(expired = false) { forgetUnsent(); set(null, expired); }
 
 export function adoptStaffSession(d: DemoSession) { forgetUnsent(); set(d); }

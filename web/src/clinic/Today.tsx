@@ -24,7 +24,7 @@ import { GROUPS, groupOf, HELP, LANG_EN, LIVES, OUTCOME, travelText, type Group 
 type Open =
   | { kind: 'call'; item: WorklistItem; prefer?: ContactOutcome }
   | { kind: 'message'; item: WorklistItem }
-  | { kind: 'move'; item: WorklistItem; to: TaskState; noteRequired?: boolean; heading?: string; hint?: string }
+  | { kind: 'move'; item: WorklistItem; to: TaskState; noteRequired?: boolean; heading?: string; action?: string; hint?: string }
   | { kind: 'answer'; item: WorklistItem }
   | { kind: 'callback'; item: WorklistItem }
   | { kind: 'missed'; item: WorklistItem }
@@ -55,6 +55,8 @@ const wantsTravel = (i: WorklistItem) => i.type === 'task' && i.helpReason === '
 const FOLD = 3;
 const DOCTOR_ONLY: NextAction[] = ['review', 'approve_plan', 'set_date'];
 type FollowUpFilter = 'all' | 'assistance' | 'overdue' | 'callbacks' | Group;
+/** Reported as done and waiting for the clinic. A date that has passed is no longer a delay, only the day it was due. */
+const saidDone = (i: WorklistItem) => ['done_reported', 'done_elsewhere', 'report_received', 'reviewed'].includes(i.state ?? '');
 /** The same items that the server counts as overdue: an open task whose date has passed, in whatever group it stands. */
 const isOverdue = (i: WorklistItem) => i.daysOverdue > 0 && ['approved', 'understood', 'arranged', 'needs_help'].includes(i.state ?? '');
 
@@ -78,9 +80,10 @@ export function Today() {
   const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick], [api, 'worklist']);
   useEffect(() => { if (data) countWork(data.items); }, [data, countWork]);
   const [open, setOpen] = useState<Open | null>(null);
-  const people=useLoad(()=>api.patients(),[api,tick],[api,'patients']);
+  // Both only fill the line under the list, so they are read once and not on every refresh.
+  const people=useLoad(()=>api.patients(),[api],[api,'patients']);
   const appointments=useLoad(()=>api.appointments(),[api,tick],[api,'appointments']);
-  const reminder=useLoad(()=>call<{jobs:{status:string}[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick],[api,'reminders']);
+  const reminder=useLoad(()=>call<{jobs:{status:string}[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[api],[api,'reminders']);
 
   const joining=useJoinRequests();
 
@@ -128,7 +131,7 @@ export function Today() {
       </div>
       <div role="group" aria-label="Today in numbers" className="clinic-figures">
         {figure(inGroup('urgent', 'help'), 'need help', 'assistance')}
-        {figure(data?.counts.overdue, 'overdue', 'overdue')}
+        {figure(data?.counts.overdue, 'overdue, not done', 'overdue')}
         {figure(data?.counts.callbacks, data?.counts.callbacks === 1 ? 'callback' : 'callbacks', 'callbacks')}
         {figure(inGroup('doctor'), 'for the doctor', 'doctor')}
         <Link to="/clinic/appointments?show=today"><Figure value={booked}>{booked === 1 ? 'visit today' : 'visits today'}</Figure><Icon name="next" size={16} /></Link>
@@ -152,6 +155,8 @@ export function Today() {
     .sort((a, b) => {
       const groupA = groupOf(a);
       const groupB = groupOf(b);
+      // By due date, a card shows its oldest task first. Urgent work stays on top of its card.
+      if (sort === 'due' && groupA !== 'urgent' && groupB !== 'urgent') return (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31');
       // Sort by priority order first, then by due time
       const priorityOrder = ['urgent', 'help', 'doctor', 'late', 'confirm', 'unreachable', 'declined', 'soon', 'wait'];
       const priorityA = priorityOrder.indexOf(groupA);
@@ -188,7 +193,7 @@ export function Today() {
       case 'review': return go(`${p}/report?task=${i.taskId ?? ''}`);
       case 'mark_received': return go(`${p}/report?task=${i.taskId ?? ''}`);
       case 'confirm': return setOpen({ kind: 'move', item: i, to: 'confirmed', noteRequired: outsideTest(i), hint: i.state === 'done_elsewhere' ? 'Done at another place. If you know where and when, add it to the note.' : 'Only confirmed tasks count as finished.' });
-      case 'close': return setOpen({ kind: 'move', item: i, to: 'confirmed', heading: 'Close the task?', hint: 'The doctor has read the report. Closing it counts it as finished.' });
+      case 'close': return setOpen({ kind: 'move', item: i, to: 'confirmed', heading: 'Close the task?', action: 'Close the task', hint: 'The doctor has read the report. Closing it counts it as finished.' });
       case 'set_date': return setOpen({ kind: 'date', item: i });
       case 'arrange': return wantsTravel(i) ? setOpen({ kind: 'travel', item: i }) : setOpen({ kind: 'call', item: i, prefer: 'arranged' });
       case 'rebook': return setOpen({ kind: 'missed', item: i });
@@ -215,7 +220,7 @@ export function Today() {
   const workItem = (i: WorklistItem, urgentCard: boolean, call: 'own' | 'here' | 'elsewhere', lead: boolean) => {
     const action = actionOf(i);
     const about = `${i.patientName}, ${i.title}`;
-    const late = i.daysOverdue > 0;
+    const late = i.daysOverdue > 0 && !saidDone(i);
     // The date already says how late it is.
     const reason = (i.reason === 'overdue' || i.reason === 'overdue_long') && /^\d+ days? late\.$/.test(i.reasonText) ? 'The date has passed. Not confirmed.' : i.reasonText;
     return (
@@ -224,7 +229,7 @@ export function Today() {
         <div className="clinic-work-words">
           <p className="clinic-work-task">{i.title}</p>
           <p className="clinic-work-due">{i.type === 'task' && (i.dueOn
-            ? <><span>{longDate(i.dueOn)}</span> <span className={late ? 'tag' : 'text-soft'} data-tone={late ? 'late' : undefined}>{relDays(i.dueOn, data.today)}</span></>
+            ? <><span>{longDate(i.dueOn)}</span> {!(saidDone(i) && i.dueOn < data.today) && <span className={late ? 'tag' : 'text-soft'} data-tone={late ? 'late' : undefined}>{relDays(i.dueOn, data.today)}</span>}</>
             : <span className="text-soft">No date yet</span>)}</p>
           <div className="clinic-work-reason">
             <p>{reason}</p>
@@ -324,7 +329,7 @@ export function Today() {
                         {shown.map((i) => workItem(i, g.id === 'urgent' && groupOf(i) === 'urgent', callOf(i), i === first))}
                         {waits.length > 0 && (
                           <button className="clinic-work-rest" onClick={(event) => { const row = event.currentTarget.closest('li'); setOpened([...opened, first.patientId]); if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); } }}>
-                            <span><strong>{waits.length} more:</strong> {waits.map((i) => `${i.title}${i.dueOn && i.type === 'task' ? `, ${relDays(i.dueOn, data.today)}` : ''}`).join('; ')}<span className="sr-only"> for {first.patientName}. Show</span></span><Icon name="next" size={18} />
+                            <span><strong>{waits.length} more:</strong> {waits.map((i) => `${i.title}${i.dueOn && i.type === 'task' ? `, ${saidDone(i) && i.dueOn < data.today ? `was due ${longDate(i.dueOn)}` : relDays(i.dueOn, data.today)}` : ''}`).join('; ')}<span className="sr-only"> for {first.patientName}. Show</span></span><Icon name="next" size={18} />
                           </button>
                         )}
                         {sameCall.length > 1 && !host && <div className="mt-2 flex justify-end">{callOnce(first, false)}</div>}
@@ -348,7 +353,7 @@ export function Today() {
 
       {open?.kind === 'call' && <CallSheet task={ref(open.item)} {...(open.prefer ? { prefer: open.prefer } : {})} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={ref(open.item)} onClose={() => setOpen(null)} />}
-      {open?.kind === 'move' && <MoveSheet taskId={open.item.taskId!} title={`${open.item.title}, ${open.item.patientName}`} to={open.to} noteRequired={open.noteRequired ?? false} {...(open.heading ? { heading: open.heading } : {})} {...(open.hint ? { hint: open.hint } : {})} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'move' && <MoveSheet taskId={open.item.taskId!} title={`${open.item.title}, ${open.item.patientName}`} to={open.to} noteRequired={open.noteRequired ?? false} {...(open.heading ? { heading: open.heading } : {})} {...(open.action ? { action: open.action } : {})} {...(open.hint ? { hint: open.hint } : {})} onStale={reload} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'missed' && <MissedSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'step' && <StepSheet item={open.item} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'travel' && <TravelSheet item={{ ...open.item, taskId: open.item.taskId! }} onClose={() => setOpen(null)} onDone={done} />}
