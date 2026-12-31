@@ -79,7 +79,6 @@ export function CareTimeline({ ctx, open, canSeeSchedule }: { ctx: PatientCtx; o
     {appointments.error && <PatientError error={appointments.error} t={t} onRetry={() => void appointments.reload()}/>}
     {appointments.loading && !appointments.data && <Loading label={`${t('loading')}…`} />}
     {items.length === 0 && appointments.data && <Empty icon="calendar" title={words.empty} />}
-    {list(words.upcoming, upcoming)}
-    {list(words.past, past)}
+    <div className="patient-cols" data-single={!upcoming.length || !past.length || undefined}>{list(words.upcoming, upcoming)}{list(words.past, past)}</div>
   </>;
 }

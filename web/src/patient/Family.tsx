@@ -5,6 +5,7 @@ import { useAction } from '../lib/useLoad.ts';
 import { copyText } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { clockTime, PatientError, PatientSheet } from './parts.tsx';
+import { demoWords } from './demoWords.ts';
 import type { PatientCtx } from './usePatient.ts';
 
 const RELATIONS = ['son', 'daughter', 'spouse', 'other'] as const;
@@ -70,8 +71,9 @@ function Rights({ id, rows }: { id?: string; rows: Array<[can: boolean, words: R
 export function Family({ ctx }: { ctx: PatientCtx }) {
   const { api, home, t, reload, lang } = ctx;
   const w = WORDS[lang];
+  const demo = demoWords(home, lang);
   const [name, setName] = useState('');
-  const [relation, setRelation] = useState<(typeof RELATIONS)[number]>('daughter');
+  const [relation, setRelation] = useState<(typeof RELATIONS)[number] | null>(null);
   const [canAct, setCanAct] = useState(false);
   const [scheduleAccess, setScheduleAccess] = useState(false);
   const [phone, setPhone] = useState('');
@@ -88,11 +90,12 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
   const share = (e: FormEvent) => {
     e.preventDefault();
     const who = name.trim();
-    if (!who) return;
+    if (!who || !relation) return;
     void act.run(async () => {
       const r = await api.share(who, relation, canAct, scheduleAccess, linkDays, phone.trim() || undefined);
       if (r.caregiver) setFresh({ id: r.caregiver.id, name: who, url: new URL(r.caregiver.link, window.location.origin).href });
       setName('');
+      setRelation(null);
       setCanAct(false);
       setScheduleAccess(false);
       setPhone('');
@@ -136,7 +139,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
           </label>
         ))}
       </div>
-      <p className="mt-2 mb-0 text-soft">{w.anyone}</p>
+      <p className="mt-2 mb-0 text-soft">{w.anyone}{demo && ` ${demo.link}`}</p>
     </fieldset>
   );
 
@@ -151,11 +154,18 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
         <section key={c.id} className="patient-card mt-4">
           <h2 className="m-0 text-[1.2rem]">{t('familyShared', { name: c.name })}</h2>
           <p className="mt-1 mb-3">{relName(c.relation)} · <strong>{c.canAct ? w.act : w.view}</strong></p>
+          <div className="patient-cols"><div>
           <Rights rows={[
             [true, w.sees], c.canAct && [true, w.actMeans], c.scheduleAccess && [true, w.visitsYes], !!c.phone && [true, w.phoneShared.replace('{phone}', c.phone)],
             !c.canAct && [false, w.readOnly], !c.scheduleAccess && [false, w.visitsNo], [false, w.never],
           ]} />
-          <p className="my-4 flex items-start gap-3 font-semibold"><Icon name="later" size="1.3em" />{c.linkExpiresAt ? w.works.replace('{time}', until(c.linkExpiresAt, lang)) : w.ended}</p>
+          <div className="mt-4 grid gap-3">
+            <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { canAct: !c.canAct })}>{c.canAct ? w.stopAct : w.allowAct}</button>
+            <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { scheduleAccess: !c.scheduleAccess })}>{c.scheduleAccess ? w.stopVisits : w.allowVisits}</button>
+            <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
+          </div>
+          </div><div>
+          <p className="mt-0 mb-4 flex items-start gap-3 font-semibold"><Icon name="later" size="1.3em" />{c.linkExpiresAt ? w.works.replace('{time}', until(c.linkExpiresAt, lang)) : w.ended}</p>
           {fresh?.id === c.id && (
             <div className="mb-4 rounded-lg bg-wash p-4">
               <p className="mt-0">{t('familyLinkReady', { name: c.name })}</p>
@@ -168,11 +178,6 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
             </div>
           )}
           <div className="grid gap-3">
-            <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { canAct: !c.canAct })}>{c.canAct ? w.stopAct : w.allowAct}</button>
-            <button className="btn btn-xl w-full" disabled={act.busy} onClick={() => void change(c.id, { scheduleAccess: !c.scheduleAccess })}>{c.scheduleAccess ? w.stopVisits : w.allowVisits}</button>
-            <button className="btn btn-xl w-full" onClick={() => setStopping(c)}><Icon name="close" />{t('familyStop')}</button>
-          </div>
-          <div className="mt-5 grid gap-3 border-t border-hair pt-5">
             {howLong(`days-${c.id}`)}
             <button className="btn btn-xl w-full" disabled={act.busy} aria-describedby={`new-link-${c.id}`} onClick={() => void renew(c)}>{w.newLink}</button>
             <p id={`new-link-${c.id}`} className="m-0 text-soft">{w.newLinkMeans}</p>
@@ -190,11 +195,12 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
               </details>
             )}
           </div>
+          </div></div>
         </section>
       ))}
 
       {active.length === 0 && (
-        <form onSubmit={share} className="patient-card mt-4 grid gap-6">
+        <form onSubmit={share} className="patient-card patient-cols mt-4"><div className="grid content-start gap-6">
           <label className="block font-bold">
             {t('familyName')}
             <input className="field mt-1 font-normal" value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} required />
@@ -204,7 +210,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
             <div className="patient-choices">
               {RELATIONS.map((r) => (
                 <label key={r} className="patient-choice" data-on={relation === r || undefined}>
-                  <input type="radio" name="relation" checked={relation === r} onChange={() => setRelation(r)} />
+                  <input type="radio" name="relation" required checked={relation === r} onChange={() => setRelation(r)} />
                   {t(`rel_${r}`)}
                 </label>
               ))}
@@ -224,6 +230,7 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
             </div>
             <p className="mt-3 mb-0 flex items-start gap-3 font-semibold"><Icon name="eyeOff" size="1.3em" />{w.never}</p>
           </fieldset>
+          </div><div className="grid content-start gap-6">
           <div className="grid gap-3">
             <label className="flex min-h-14 items-center gap-3">
               <input type="checkbox" className="size-7 flex-none accent-pen" checked={scheduleAccess} onChange={(e) => setScheduleAccess(e.target.checked)} />
@@ -232,7 +239,8 @@ export function Family({ ctx }: { ctx: PatientCtx }) {
             {phoneField}
           </div>
           {howLong('days-new')}
-          <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim()}>{t('familyShare')}</button>
+          <button className="btn btn-xl btn-pen" disabled={act.busy || !name.trim() || !relation}>{t('familyShare')}</button>
+          </div>
         </form>
       )}
 

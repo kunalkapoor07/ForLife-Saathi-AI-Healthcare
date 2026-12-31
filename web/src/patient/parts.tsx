@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LANG_NAME, UI_LANGS, ui } from '../../../shared/i18n.ts';
 import type { Lang, PatientTask, TextSize } from '../../../shared/types.ts';
 import { longDate, month, parts, weekday } from '../lib/dates.ts';
@@ -6,14 +6,15 @@ import type { ApiFailure } from '../lib/http.ts';
 import { useSpeaker } from '../lib/speech.ts';
 import { PrototypeLabel, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import type { T } from './usePatient.ts';
 
 /** On every patient and family screen. A plain phone link: it works with no AI, no login and no internet. */
 export function EmergencyBar({ lang }: { lang: Lang }) {
   return (
     <nav lang={lang} aria-label={ui(lang, 'urgentCall112Sub')} className="patient-emergency">
-      <a href="tel:112" className="flex-1 justify-center"><Icon name="phone" size="1.1em" />{ui(lang, 'emergencyBar')}</a>
-      <a href="tel:108" className="border-l-2 border-alarm">{ui(lang, 'emergency108')}</a>
+      <a href="tel:112" className="patient-emergency-main"><Icon name="phone" size="1.1em" />{ui(lang, 'emergencyBar')}</a>
+      <a href="tel:108" className="patient-emergency-other">{ui(lang, 'emergency108')}</a>
     </nav>
   );
 }
@@ -28,10 +29,26 @@ const online = {
 };
 const useOnline = () => useSyncExternalStore(online.watch, online.now);
 
+/** Room for two columns. The order on the page changes with it, so that the keyboard follows what the eye sees. */
+const twoColumns = window.matchMedia('(min-width: 1024px)');
+const watchColumns = (changed: () => void) => { twoColumns.addEventListener('change', changed); return () => twoColumns.removeEventListener('change', changed); };
+export const useTwoColumns = () => useSyncExternalStore(watchColumns, () => twoColumns.matches);
+
+/** The page in grey while it loads, in the same columns as the page that follows. */
+export function PageSkeleton({ label }: { label: string }) {
+  return (
+    <main className="patient-main mx-auto w-full flex-1 px-4 pt-3 pb-10">
+      <h1 className="sr-only">ForLife Saathi</h1>
+      <div aria-hidden="true" className="patient-head"><span className="bone h-14 w-full" /></div>
+      <div className="patient-cols"><Loading label={label} shape="task" /><div aria-hidden="true" className="patient-skeleton-side"><span className="bone h-28 w-full" /><span className="bone h-60 w-full" /></div></div>
+    </main>
+  );
+}
+
 /** Label and emergency line for the top of a page. The emergency line stays on screen while scrolling, and so does "no internet". */
 export function PatientTop({ lang }: { lang: Lang }) {
   const connected = useOnline();
-  return <><PrototypeLabel lang={lang} fontSize="max(13px, 0.65rem)" /><div className="sticky top-0 z-10">
+  return <><PrototypeLabel lang={lang} fontSize="clamp(13px, 0.65rem, 14px)" /><div className="sticky top-0 z-10">
     <EmergencyBar lang={lang} />
     <div role="status" lang={lang}>{!connected && <p className="patient-offline"><Icon name="offline" size="1.3em" />{ui(lang, 'offline')}</p>}</div>
   </div></>;
@@ -42,9 +59,19 @@ export const NoTopLine = createContext(false);
 
 /** A sheet whose way back is always in view, however long the content or large the text. */
 export function PatientSheet({ title, lang, backLabel, onClose, disabled, wide, children }: { title: string; lang: Lang; backLabel: string; onClose: () => void; disabled?: boolean; wide?: boolean; children: ReactNode }) {
+  // The next question opens in the same sheet. The button that led to it is gone, so the reader starts at its title.
+  const content = useRef<HTMLDivElement>(null);
+  const shown = useRef(title);
+  useEffect(() => {
+    if (shown.current === title) return;
+    shown.current = title;
+    const heading = content.current?.closest('dialog')?.querySelector<HTMLElement>('h2');
+    heading?.focus();
+    heading?.scrollIntoView({ block: 'nearest' });
+  }, [title]);
   return (
     <Sheet title={title} onClose={onClose} wide={wide ?? false} top={<EmergencyBar lang={lang} />} footer={<button className="btn btn-xl w-full" disabled={disabled} onClick={onClose}>{backLabel}</button>}>
-      <NoTopLine value>{children}</NoTopLine>
+      <NoTopLine value><div ref={content}>{children}</div></NoTopLine>
     </Sheet>
   );
 }
@@ -179,12 +206,12 @@ export function ListenButton({ text, lang, t, quiet, localOnly }: { text: string
 export function PageLeaf({ strip, late, dueOn, lang, dueText, more, children }: { strip: string; late: boolean; dueOn: string | null; lang: Lang; dueText: string; more: boolean; children: ReactNode }) {
   return (
     <section className="page-leaf" data-tone={late ? 'late' : 'plain'} data-more={more} aria-labelledby="leaf-title">
-      <div className="page-leaf-strip text-[1.25rem] font-bold">{strip}</div>
+      <div className="page-leaf-strip font-bold">{strip}</div>
       <div className="px-4 pt-3 pb-5">
         {dueOn && (
-          <p className="m-0 flex flex-wrap items-center gap-x-4 border-b-2 border-line pb-2">
-            <span aria-hidden="true" className="text-[4.2rem] leading-none font-bold text-pen tabular-nums">{parts(dueOn).d}</span>
-            <span aria-hidden="true" className="text-[1.6rem] font-bold">{month(dueOn, lang)}</span>
+          <p className="page-leaf-date">
+            <span aria-hidden="true" className="page-leaf-day">{parts(dueOn).d}</span>
+            <span aria-hidden="true" className="page-leaf-month">{month(dueOn, lang)}</span>
             <span className="w-full pt-1 font-semibold">{dueText}</span>
           </p>
         )}
@@ -196,11 +223,15 @@ export function PageLeaf({ strip, late, dueOn, lang, dueText, more, children }: 
 
 export function PatientError({ error, t, onRetry }: { error: ApiFailure; t: T; onRetry?: () => void }) {
   // The line at the top of the page already says that there is no internet.
-  const saidAbove = !useOnline() && !useContext(NoTopLine) && error.offline;
+  const covered = useContext(NoTopLine);
+  const offline = !useOnline();
+  // Where a page could not be read, nothing was typed, so only a form says that the words are still there.
+  const reading = error.offline && !!onRetry;
+  const saidAbove = offline && !covered && error.offline && !reading;
   return (
     <div role="alert" className="patient-alert">
       {!saidAbove && <p className="m-0 text-[1.1rem] font-bold">{t(error.offline ? 'offline' : 'errorTitle')}</p>}
-      <p className="m-0">{t(error.offline ? 'offlineSub' : 'errorSub')}</p>
+      {!reading && <p className="m-0">{t(error.offline ? 'offlineSub' : 'errorSub')}</p>}
       {onRetry && <button className="btn btn-xl mt-3 w-full" onClick={onRetry}>{t('retry')}</button>}
     </div>
   );

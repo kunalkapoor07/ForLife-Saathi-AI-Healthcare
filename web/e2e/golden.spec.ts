@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ui } from '../../shared/i18n.ts';
 import { TEMPLATES } from '../../shared/templates.ts';
+import { DEMO } from '../src/patient/demoWords.ts';
 import { startDemo } from './helpers.ts';
 
 /** Note, approve, patient understands, asks for help, coordinator arranges, patient reports done, clinic confirms. */
@@ -40,7 +41,7 @@ test('one task goes from the doctor’s note to confirmed', async ({ page, brows
   await p.getByRole('button', { name: t('iNeedHelp') }).click();
   await p.getByRole('button', { name: t('help_transport') }).click();
   await p.getByRole('button', { name: t('confirmHelpYes') }).click();
-  await expect(p.getByText(t('sentHelp'))).toBeVisible();
+  await expect(p.getByText(DEMO.hi.sentHelp)).toBeVisible();
 
   // Coordinator: the request is on the list with its reason, and gets arranged.
   await page.goto('/clinic');

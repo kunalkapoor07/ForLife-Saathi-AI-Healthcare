@@ -19,6 +19,7 @@ export function PatientReminders({ctx}:{ctx:PatientCtx}){
  const w=words[ctx.lang],load=useLoad(()=>call<{jobs:Job[]}>('GET','/api/p/operations/reminders',ctx.token),[ctx.token]);
 
  return <><h1 className="patient-title">{ownerWords(ctx.home,ctx.lang).reminders}</h1>
+ <div className="patient-cols"><div>
  {load.error&&<PatientError error={load.error} t={ctx.t} onRetry={()=>void load.reload()}/>}
  {load.loading&&!load.data&&<Loading label={`${ctx.t('loading')}…`} rows={2}/>}
  {load.data?.jobs.length===0&&<Empty icon="bell" title={w.none}/>}
@@ -32,5 +33,5 @@ export function PatientReminders({ctx}:{ctx:PatientCtx}){
    </div>
  </li>;})}</ul>}
  <p className="text-soft">{w.simulation}</p>
- <ContactPreferences ctx={ctx} onSaved={()=>void load.reload()}/></>;
+ </div><ContactPreferences ctx={ctx} onSaved={()=>void load.reload()}/></div></>;
 }

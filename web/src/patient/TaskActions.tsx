@@ -29,6 +29,8 @@ function Choice({ icon, children, onClick, disabled }: { icon: IconName; childre
   );
 }
 
+const CHANGE = { en: 'Choose something else', hi: 'कुछ और चुनें', kn: 'ಬೇರೆ ಆಯ್ಕೆಮಾಡಿ' };
+
 /** One question at a time, and nothing is sent until the person has said yes to it. */
 export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
   flow: Flow; task: PatientTask; ctx: PatientCtx; preset?: HelpReason; onClose: () => void; onSent: (n: Notice) => void;
@@ -67,7 +69,10 @@ export function TaskFlow({ flow, task, ctx, preset, onClose, onSent }: {
     return (
       <PatientSheet title={t(title)} lang={lang} backLabel={t('goBack')} disabled={busy} onClose={onClose}>
         {name}
-        <p className="mt-0 text-[1.1rem]">{step.label}</p>
+        <div className="patient-chosen">
+          <p><Icon name="check" size="1.4em" />{step.label}</p>
+          {(flow === 'help' || flow === 'notnow') && <button className="btn" disabled={busy} onClick={() => { setStep(null); setError(null); }}>{CHANGE[lang]}</button>}
+        </div>
         {step.to === 'declined' && <p>{t('confirmDeclineBody')}</p>}
         {step.to === 'arranged' && <p>{t('careConfirmArrangedBody', { name: home.patient.name })}</p>}
         {step.to === 'needs_help' && !step.note && (

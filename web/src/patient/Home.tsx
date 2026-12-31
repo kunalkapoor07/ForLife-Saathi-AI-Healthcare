@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PatientTask } from '../../../shared/types.ts';
 import { longDate } from '../lib/dates.ts';
 import { useAction } from '../lib/useLoad.ts';
@@ -20,7 +20,7 @@ export function speakable(task: PatientTask, prepareLabel: string) {
   return [task.title, task.what, task.why, task.dueText, ...(task.prepare.length ? [prepareLabel, ...task.prepare] : [])].filter(Boolean).map(end).join(' ');
 }
 
-export function Home({ ctx, notice, setNotice, open, compact = false, title, initialTaskId }: { compact?: boolean; title?: string; initialTaskId?: string | undefined; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
+export function Home({ ctx, notice, setNotice, open, side, compact = false, title, initialTaskId }: { side?: ReactNode; compact?: boolean; title?: string; initialTaskId?: string | undefined; ctx: PatientCtx; notice: Notice | null; setNotice: (n: Notice | null) => void; open: (v: 'reports' | 'family') => void }) {
   const { home, t, lang, api, reload } = ctx;
   const [picked, setPicked] = useState<string | null>(initialTaskId ?? null);
   const [flow, setFlow] = useState<Flow | null>(null);
@@ -51,12 +51,9 @@ export function Home({ ctx, notice, setNotice, open, compact = false, title, ini
 
   return (
     <>
-      <h1 className={`patient-title ${caregiver || compact ? '' : 'mb-0'}`}>{compact && title ? title : t('hello', { name: home.viewer?.name ?? home.patient.name })}</h1>
-      {caregiver ? (
-        <div className="mb-6"><FamilyRights ctx={ctx} /></div>
-      ) : compact ? <div className="mb-5" /> : (
-        <p className="mt-0 mb-5 text-soft">{t('from', { clinic: home.clinic.name })}</p>
-      )}
+      {title && <h1 className="patient-title">{title}</h1>}
+      {/* On the first page the greeting above already says whose tasks these are. The rights follow after the task. */}
+      {caregiver && title && <div className="mb-4"><FamilyRights ctx={ctx} /></div>}
 
       {notice && (
         <div ref={noticeRef} tabIndex={-1} role="status" className="mb-6 rounded-xl border border-leaf bg-leaf-wash p-4 outline-none">
@@ -70,15 +67,17 @@ export function Home({ ctx, notice, setNotice, open, compact = false, title, ini
       )}
       {act.error && <div className="mb-5"><PatientError error={act.error} t={t} /></div>}
 
+      <div className="patient-cols">
+      <div>
       {task ? (
         <>
           <PageLeaf strip={t(task.overdue ? 'nextLate' : 'next')} late={task.overdue} dueOn={task.dueOn} lang={lang} dueText={task.dueText} more={rest.length > 0}>
-            <h2 id="leaf-title" className="mt-4 mb-2 text-[1.6rem]"><span id={`patient-record-${task.id}`} tabIndex={-1}>{task.title}</span></h2>
+            <h2 id="leaf-title" className="page-leaf-title"><span id={`patient-record-${task.id}`} tabIndex={-1}>{task.title}</span></h2>
             {task.state === 'arranged' && <p className="mt-0 mb-2"><span className="tag text-[1rem]" data-tone="done">{t('state_arranged')}</span></p>}
             {task.doctorTitle && <p className="mt-0">{t('doctorWrote')}: {task.doctorTitle}</p>}
             <TravelLine task={task} ctx={ctx} />
             {/* The two main answers sit right under the title, so they are on the first screen of a phone. */}
-            <div className="mt-3 grid gap-3">
+            <div className="patient-next-answers">
               {can('done_reported') && <button className="btn btn-xl btn-done" onClick={() => setFlow('done')}><Icon name="check" />{t('iHaveDone')}</button>}
               {caregiver && can('arranged') && <button className="btn btn-xl btn-done" onClick={() => setFlow('arranged')}><Icon name="check" />{t('careArranged')}</button>}
               {can('needs_help') && <button className="btn btn-xl btn-help" onClick={() => setFlow('help')}><Icon name="help" />{t('iNeedHelp')}</button>}
@@ -120,11 +119,13 @@ export function Home({ ctx, notice, setNotice, open, compact = false, title, ini
           <div className="page-leaf-strip text-[1.25rem] font-bold">{t('today')}</div>
           <div className="px-4 py-6">
             <h2 className="mt-0 mb-2 text-[1.5rem]">{t('nothingNow')}</h2>
-            <p className="m-0">{t('nothingNowSub')}</p>
+            <p className="m-0">{waiting[0] ? t(`state_${waiting[0].state}`) : t('nothingNowSub')}</p>
           </div>
         </section>
       )}
-
+      </div>
+      <div className="patient-side">
+      {caregiver && !title && <FamilyRights ctx={ctx} listOnly />}
       {rest.length > 0 && (
         <List title={t('alsoToDo')} joined>
           {rest.map((x) => (
@@ -149,14 +150,17 @@ export function Home({ ctx, notice, setNotice, open, compact = false, title, ini
         </List>
       )}
 
-      {!caregiver && !compact && <div className="patient-card mt-8"><PatientTools ctx={ctx} /></div>}
+      {!caregiver && !compact && <div className="patient-card"><PatientTools ctx={ctx} /></div>}
       {!caregiver && !compact && (
-        <nav aria-label={t('allTasks')} className="patient-list mt-6">
+        <nav aria-label={t('allTasks')} className="patient-list">
           <Row icon="file" onClick={() => open('reports')} count={home.reports.length}>{t('reports')}</Row>
           <Row icon="people" onClick={() => open('family')}>{t('familyTitle')}</Row>
           <a className="patient-row" href={ctx.account ? '/p/print' : `/p/print#t=${ctx.token}`}><Icon name="print" size="1.3em" /><span>{t('print')}</span><Icon name="next" /></a>
         </nav>
       )}
+      {side && <div>{side}</div>}
+      </div>
+      </div>
 
       {flow && task && <TaskFlow flow={flow} task={task} ctx={ctx} {...(preset ? { preset } : {})} onClose={() => { setFlow(null); setPreset(null); }} onSent={(n) => void sent(n)} />}
     </>
@@ -164,11 +168,11 @@ export function Home({ ctx, notice, setNotice, open, compact = false, title, ini
 }
 
 /** Whose tasks a family member is looking at, and what they may do about them. */
-export function FamilyRights({ ctx: { home, t }, short = false }: { ctx: PatientCtx; short?: boolean }) {
+export function FamilyRights({ ctx: { home, t }, short = false, listOnly = false }: { ctx: PatientCtx; short?: boolean; listOnly?: boolean }) {
   const name = home.patient.name;
   return (
     <div className="patient-rights">
-      <p className="m-0 font-bold">{t('careBanner', { name })}</p>
+      {!listOnly && <p className="m-0 font-bold">{t('careBanner', { name })}</p>}
       <ul>
         <li><Icon name={home.canAct ? 'check' : 'eye'} size="1.3em" />{home.canAct ? t('careCanAct') : t('careViewOnly', { name })}</li>
         {!short && <li><Icon name="eyeOff" size="1.3em" />{t('careOnlyShared')}</li>}
@@ -198,7 +202,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 function List({ title, joined = false, children }: { title: string; joined?: boolean; children: React.ReactNode }) {
   return (
-    <section className="mt-8">
+    <section>
       <h2 className="patient-section">{title}</h2>
       <ul className={joined ? 'patient-list' : 'm-0 grid list-none grid-cols-[minmax(0,1fr)] gap-3 p-0'}>{children}</ul>
     </section>
