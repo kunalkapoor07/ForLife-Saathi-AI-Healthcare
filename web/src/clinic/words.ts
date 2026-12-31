@@ -1,6 +1,7 @@
 import type {
-  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, MissedReason, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, TravelHelp, TravelHow, UnmatchedWhy, VaccineReason, WorklistItem,
+  AuditEntry, ContactOutcome, DraftWarning, HelpReason, Lang, LivesWith, MissedReason, ReportValue, ReportWarning, SuggestionFlag, TaskKind, TaskState, TemplateKey, TravelHelp, TravelHow, UnmatchedWhy, VaccineReason, WorklistItem,
 } from '../../../shared/types.ts';
+import { TEMPLATES } from '../../../shared/templates.ts';
 import { longDate } from '../lib/dates.ts';
 
 export const LANG_EN: Record<Lang, string> = { en: 'English', hi: 'Hindi', kn: 'Kannada' };
@@ -164,15 +165,103 @@ const ACTION: Record<string, string> = {
   'plan.add_task': 'Task added by hand', 'plan.approve': 'Plan approved', 'plan.discard': 'Draft dropped', 'plan.draft': 'Plan drafted', 'report.add': 'Report added', 'report.release': 'Report released',
   'work.step': 'Next step given to a person', 'alert.opened': 'Urgent message looked at', 'alert.accepted': 'Urgent message accepted', 'alert.offered': 'Colleague asked to take over an urgent message', 'appointment.missed_reason': 'Reason for a missed visit recorded',
   'vaccine.decide': 'Vaccine decision recorded', 'vaccine.undo': 'Vaccine decision undone',
+  'report.correct': 'Report text corrected', 'report.discard': 'Report draft discarded',
+  'question.urgent': 'Urgent message sent', 'question.handoff': 'Question sent to the clinic', 'question.resolve': 'Message closed',
+  'patient.updated': 'Patient details changed', 'patient.new_link': 'New patient link made', 'patient.invited': 'Patient invited', 'patient.access_ended': 'Portal access ended', 'patient.reset_code_issued': 'One-time sign-in code given',
+  'appointment.reply': 'Patient answered about a visit', 'reminder.consent': 'Reminder choice changed',
   'task.contact': 'Contact logged', 'task.edit': 'Task changed', 'task.phone_answer': 'Patient’s answer recorded by staff', 'task.transition': 'Task moved', 'task.travel': 'Travel help updated', 'task.teach_back': 'Patient said the task back', 'task.cancel_seen': 'Doctor saw a cancelled task',
 };
 const plain = (s: unknown) => String(s ?? '').replaceAll('_', ' ');
+const lower = (text: string) => text.replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
+const stateText = (s: unknown) => STATE[s as TaskState]?.text.toLowerCase() ?? plain(s);
+const count = (n: unknown, one: string, many = `${one}s`) => `${Number(n)} ${Number(n) === 1 ? one : many}`;
+const writtenBy = (engine: unknown) => (engine === 'manual' ? 'Written by hand' : engine === 'rules' ? 'Drafted by fixed rules' : 'Drafted by an AI model');
+const VISIT_REPLY: Record<string, string> = { coming: 'They will come.', change: 'They asked to change it.' };
+const SIMULATED: Record<string, string> = { understood: 'understood', needs_help: 'needs help', no_answer: 'no answer', wrong_number: 'wrong number', stop: 'asked to stop reminders' };
+const FIELD: Record<string, string> = { title: 'the words', dueOn: 'the date', doctorNote: 'the note to the patient', templateKey: 'the kind of task', assignee: 'whose list it is on' };
+const CHANNEL: Record<string, string> = { call: 'By phone', whatsapp: 'By WhatsApp', visit: 'In person' };
+
+/** What a family member may do, from the switches the patient set. */
+function sharing(d: AuditEntry['detail']): string {
+  return [
+    typeof d['canAct'] === 'boolean' && (d['canAct'] ? 'They may arrange tasks and ask for help.' : 'They may only look.'),
+    typeof d['scheduleAccess'] === 'boolean' && (d['scheduleAccess'] ? 'They see appointments and reminders.' : 'They do not see appointments or reminders.'),
+    typeof d['phone'] === 'boolean' && (d['phone'] ? 'The clinic may call them.' : 'The clinic may not call them.'),
+    d['linkDays'] && `Their link works for ${count(d['linkDays'], 'day')}.`,
+  ].filter(Boolean).join(' ');
+}
+
+/** One plain sentence for each action we know. Undefined when the action is unknown or its details are not the ones expected. */
+function sentence({ action, detail: d }: AuditEntry): string | undefined {
+  const has = (...keys: string[]) => keys.every((key) => d[key] !== undefined && d[key] !== null);
+  switch (action) {
+    case 'plan.draft':
+      if (!has('engine', 'suggested', 'unmatched')) return undefined;
+      return `${writtenBy(d['engine'])}: ${count(d['suggested'], 'task')} suggested.${d['unmatched'] ? ` ${count(d['unmatched'], 'part')} of the note ${d['unmatched'] === 1 ? 'was' : 'were'} not turned into tasks.` : ''}`;
+    case 'plan.approve':
+      if (!has('approved', 'removed')) return undefined;
+      return `${count(d['approved'], 'task')} approved${d['removed'] ? `, ${Number(d['removed'])} removed` : ''}.`;
+    case 'plan.add_task':
+      // The name of the task stands before this text.
+      return has('template') ? '' : undefined;
+    case 'consent.grant': case 'consent.change': case 'consent.new_link':
+      if (d['purpose'] === 'voice') return 'For voice questions.';
+      return d['purpose'] === 'caregiver_share' ? `For sharing with family. ${sharing(d)}`.trim() : undefined;
+    case 'consent.revoke':
+      if (d['purpose'] === 'voice') return 'For voice questions.';
+      return d['purpose'] === 'caregiver_share' ? `Sharing stopped${has('people') ? ` for ${count(d['people'], 'person', 'people')}` : ''}.` : undefined;
+    case 'task.contact': {
+      const channel = CHANNEL[String(d['channel'])];
+      const outcome = OUTCOME[d['outcome'] as ContactOutcome];
+      return channel && outcome ? `${channel}: ${lower(outcome)}.` : undefined;
+    }
+    case 'task.teach_back': return d['result'] === 'clear' ? 'They said it back clearly.' : d['result'] === 'not_clear' ? 'Not clear yet.' : undefined;
+    case 'task.travel': {
+      const how = TRAVEL[d['how'] as TravelHow];
+      if (d['status'] === 'arranging') return 'Travel is being arranged.';
+      return d['status'] === 'arranged' && how && has('on') ? `Travel arranged for ${longDate(String(d['on']))}: ${lower(how)}.` : undefined;
+    }
+    case 'task.edit': {
+      const fields = String(d['fields'] ?? '').split(',').map((field) => FIELD[field]);
+      return fields.length && fields.every(Boolean) ? `Changed ${fields.join(' and ')}.` : undefined;
+    }
+    case 'work.step': return has('owner', 'nextOn') ? `${plain(d['owner'])} takes it on ${longDate(String(d['nextOn']))}.` : undefined;
+    case 'alert.accepted': return has('from') ? `Taken over from ${plain(d['from'])}.` : undefined;
+    case 'alert.offered': return has('from', 'to') ? `${plain(d['from'])} asked ${plain(d['to'])}.` : undefined;
+    case 'vaccine.decide': case 'vaccine.undo': {
+      const reason = VACCINE_REASON[d['reason'] as VaccineReason];
+      const vaccine = TEMPLATES[d['vaccine'] as TemplateKey]?.title.en;
+      return reason && vaccine ? `${vaccine}: ${lower(reason)}${has('givenOn') ? `, on ${longDate(String(d['givenOn']))} ${String(d['givenOn']).slice(0, 4)}` : ''}.` : undefined;
+    }
+    case 'report.add': case 'report.correct':
+      if (!has('values')) return undefined;
+      return `${count(d['values'], 'value')} read.${d['manual'] ? ' The explanation is written by hand.' : ''}`;
+    case 'report.release': return has('edited') ? (d['edited'] ? 'The doctor changed the drafted words first.' : 'The drafted words were released unchanged.') : undefined;
+    case 'appointment.missed_reason': {
+      const reason = MISSED[d['reason'] as MissedReason];
+      return reason ? `${reason}.${d['closed'] ? ' Closed without a new visit.' : ''}` : undefined;
+    }
+    case 'appointment.reply': return VISIT_REPLY[String(d['reply'])];
+    case 'reminder.consent': return has('granted') ? (d['granted'] ? 'They agreed to reminders.' : 'They do not want reminders.') : undefined;
+    case 'reminder.simulated': {
+      const outcome = SIMULATED[String(d['outcome'])];
+      return outcome ? `Simulated answer: ${outcome}.` : undefined;
+    }
+    case 'question.resolve': return has('hasNote') ? (d['hasNote'] ? 'With a note.' : 'Without a note.') : undefined;
+    case 'patient.access_ended': return has('people') ? (d['people'] ? `${count(d['people'], 'family member')} lost access too.` : '') : undefined;
+    default: return undefined;
+  }
+}
 export function auditText(a: AuditEntry): string {
   const d = a.detail;
-  const state = (s: unknown) => STATE[s as TaskState]?.text.toLowerCase() ?? plain(s);
-  if (d['from'] && d['to']) return `from “${state(d['from'])}” to “${state(d['to'])}”`;
-  const rest = Object.entries(d).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${plain(k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())}: ${v === true ? 'yes' : v === false ? 'no' : plain(v)}`).join(', ');
-  return rest;
+  const known = sentence(a);
+  if (known !== undefined) return known;
+  if (d['from'] && d['to']) {
+    const help = HELP[d['reason'] as HelpReason];
+    const via = d['via'] === 'reported_by_phone' ? ' Staff entered it from a phone call.' : d['via'] === 'reported_in_person' ? ' Staff entered it in person.' : '';
+    return `From “${stateText(d['from'])}” to “${stateText(d['to'])}”.${help ? ` ${help}.` : ''}${via}${d['undo'] ? ' This undid the last step.' : ''}`;
+  }
+  return Object.entries(d).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${plain(k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())}: ${v === true ? 'yes' : v === false ? 'no' : plain(v)}`).join(', ');
 }
 export const auditAction = (a: AuditEntry) => ACTION[a.action] ?? plain(a.action.replace('.', ' ')).replace(/^./, (c) => c.toUpperCase());
 /** What the Notifications page lists, and what the number on its button counts. */

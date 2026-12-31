@@ -12,7 +12,7 @@ export function CancelledNotice({ tasks, onSeen }: { tasks: CancelledTask[]; onS
   const act = useAction();
   if (!tasks.length) return null;
   return (
-    <section className="sheet clinic-cancelled" aria-labelledby="cancelled-tasks">
+    <section className="clinic-cancelled" aria-labelledby="cancelled-tasks">
       <h2 id="cancelled-tasks"><Icon name="alert" size={20} />Cancelled by a coordinator ({tasks.length})</h2>
       <p className="m-0 text-soft">You approved {tasks.length === 1 ? 'this task' : 'these tasks'}. If one is still needed, add it to a new plan.</p>
       <ul>

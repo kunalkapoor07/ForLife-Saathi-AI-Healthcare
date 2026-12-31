@@ -40,6 +40,8 @@ export async function expectNoAxeViolations(page: Page, strictContrast = false) 
   // axe measures, so the size check judges the layout and not the scroll position.
   const stick = (value: string) => page.evaluate((v) => document.querySelectorAll<HTMLElement>('.sticky').forEach((el) => { el.style.position = v; }), value);
   await stick('static');
+  // A button that is still fading from grey to its colour would be measured half way.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
   const axe = new AxeBuilder({ page }).options({
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
     rules: { 'color-contrast-enhanced': { enabled: strictContrast }, 'target-size': { enabled: true } },

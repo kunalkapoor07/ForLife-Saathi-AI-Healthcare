@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { LANG_NAME, UI_LANGS, ui, type UiLang } from '../../shared/i18n.ts';
+import { TEMPLATES } from '../../shared/templates.ts';
+import { longDate, month, parts, weekday } from './lib/dates.ts';
 import { Link } from './lib/router.tsx';
 import { Wordmark } from './ui/common.tsx';
-import { Icon, type IconName } from './ui/icons.tsx';
+import { Icon } from './ui/icons.tsx';
 import { ShowcaseLauncher } from './ui/ShowcaseLauncher.tsx';
 import './saathi-marketing.css';
 
@@ -11,149 +14,154 @@ export function MarketingHeader({ demo = false }: { demo?: boolean }) {
       <div className="sm-container sm-header-inner">
         <Wordmark />
         <nav aria-label="Main">
-          {demo ? <Link to="/about" className="sm-text-link">About Saathi</Link>
-            : <Link to="/demo" className="sm-text-link">Guided demo</Link>}
-          <Link to="/login" className="sm-text-link">Sign in</Link>
-          <Link to="/signup" className="sm-button sm-header-join">Create account</Link>
+          {!demo && <Link to="/demo" className="sm-link sm-from-tablet">Guided demo</Link>}
+          <Link to="/login" className="sm-link">Sign in</Link>
+          <Link to="/signup" className="btn">Create account</Link>
         </nav>
       </div>
     </header>
   );
 }
 
-const steps: { icon: IconName; title: string; detail: string }[] = [
-  { icon: 'file', title: 'Doctor’s note', detail: 'The doctor writes the visit note as usual.' },
-  { icon: 'check', title: 'Approved plan', detail: 'Tasks are drafted from the note and approved by the doctor.' },
-  { icon: 'people', title: 'Patient follows', detail: 'One task at a time, in the patient’s language, on a link or a card.' },
-  { icon: 'calendar', title: 'Clinic confirms', detail: 'The clinic sees what is done, what is late and who needs a call.' },
-];
+export function MarketingFooter() {
+  return (
+    <footer className="sm-container sm-footer">
+      <p>Independent assignment prototype by Kunal Kapoor. Not a ForLife product. All people and data are invented. Not for medical use.</p>
+      <Link to="/about" className="sm-link">About Saathi</Link>
+    </footer>
+  );
+}
 
-const features: { icon: IconName; title: string; detail: string }[] = [
-  { icon: 'file', title: 'Doctor-approved plans', detail: 'Review tasks from consultation notes before sharing them with patients.' },
-  { icon: 'bell', title: 'Follow-up in one place', detail: 'See overdue tasks, help requests and upcoming visits in the clinic workspace.' },
-  { icon: 'mic', title: 'Ask Saathi', detail: 'Patients can ask about their care plan by voice or text and see what the answer draws on.' },
+const task = TEMPLATES.hba1c_test;
+/** The note is from 5 January, so "after 3 months" is this day. */
+const DUE = '2027-04-05';
+
+/** One line of a doctor's note, followed until the clinic has confirmed it. */
+function Thread() {
+  const [lang, setLang] = useState<UiLang>('en');
+  return (
+    <ol className="sm-thread">
+      <li className="sm-thread-note">
+        <h3>The doctor writes a note</h3>
+        <p><mark>Repeat HbA1c after 3 months.</mark> <span>Walk daily.</span></p>
+      </li>
+      <li>
+        <h3>The doctor approves the task</h3>
+        <div className="sm-big-leaf">
+          <span className="sm-big-leaf-month">{month(DUE)}</span>
+          <span className="sm-big-leaf-day">{parts(DUE).d}</span>
+          <span>{weekday(DUE)}</span>
+        </div>
+        <p className="sm-thread-task">{task.title.en}</p>
+        <p>Saathi drafts it from the note. The patient sees nothing before the doctor says yes.</p>
+      </li>
+      <li>
+        <h3>The patient answers</h3>
+        <div className="segmented" role="group" aria-label="Patient’s language">
+          {UI_LANGS.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}
+        </div>
+        <div className="sm-answer" lang={lang}>
+          <p className="sm-answer-title">{task.title[lang]}</p>
+          <p>{ui(lang, 'by', { date: longDate(DUE, lang) })}</p>
+          <span className="sm-answer-done"><Icon name="check" size={22} />{ui(lang, 'iHaveDone')}</span>
+          <span className="sm-answer-help"><Icon name="help" size={22} />{ui(lang, 'iNeedHelp')}</span>
+        </div>
+        <p>A call for help goes to the clinic with its reason, such as travel or cost.</p>
+      </li>
+      <li className="sm-thread-end">
+        <h3>The clinic confirms it</h3>
+        <p className="sm-thread-end-states"><span className="tag" data-tone="late">Patient says done, not confirmed</span></p>
+        <p>“Done” from the patient is a report, not proof. Staff get the test report and the doctor reads it. Only then does the clinic close the task.</p>
+        <div className="sm-big-leaf" data-tone="done">
+          <span className="sm-big-leaf-month">{month(DUE)}</span>
+          <span className="sm-big-leaf-day">{parts(DUE).d}</span>
+          <span><Icon name="check" />Confirmed</span>
+        </div>
+      </li>
+    </ol>
+  );
+}
+
+const reach: [title: string, detail: string][] = [
+  ['Large text', 'Three text sizes, strong contrast and one task at a time.'],
+  ['Read aloud', 'The phone reads the task out, if it has a voice for that language.'],
+  ['A printed card', 'Tasks and dates in large type, with the clinic’s number.'],
+  ['A phone call', 'Staff read the plan from a script and record the answers.'],
+  ['Family', 'If the patient agrees, one person they trust can see the tasks. The patient can stop it at any time.'],
 ];
 
 export function Landing() {
-  useEffect(() => { document.title = 'ForLife Saathi | Care made simpler'; }, []);
+  useEffect(() => { document.title = 'ForLife Saathi | Care that stays with you'; }, []);
+  // The Hindi and Kannada letters are five times the size of the photo and sit below the first screen, so they come after it.
+  const [settled, setSettled] = useState(document.readyState === 'complete');
+  useEffect(() => {
+    const done = () => setSettled(true);
+    if (document.readyState === 'complete') { done(); return; }
+    window.addEventListener('load', done);
+    return () => window.removeEventListener('load', done);
+  }, []);
   return (
-    <div className="saathi-marketing">
+    <div className="saathi-marketing" data-settled={settled || undefined}>
       <MarketingHeader />
-      <main className="sm-container sm-landing-main">
+      <main>
         <section className="sm-hero" aria-labelledby="landing-title">
           <div className="sm-hero-copy">
-            <p className="sm-kicker"><Icon name="clinic" size={18} /> Care coordination for clinics and older adults</p>
             <h1 id="landing-title">Care that stays with you.</h1>
-            <p className="sm-intro">Keep care plans, appointments and follow-ups together. Give patients clear next steps in a language they’re comfortable using.</p>
+            <p className="sm-lead">After a visit, a doctor’s advice (a test, a vaccine, a review) often goes unfinished, and the clinic cannot tell which. Saathi follows each task until the clinic confirms it.</p>
             <ShowcaseLauncher />
-            <p className="sm-hero-note">Explore with fictional records. No account needed.</p>
+            <Link to="/demo" className="sm-link">Or take the 90-second tour</Link>
           </div>
-          <figure className="sm-hero-visual">
-            <img src="/care-hero.webp" alt="An older adult and her doctor reviewing care together" width="720" height="560" fetchPriority="high" />
-            <figcaption className="sm-photo-caption">
-              <span className="sm-feature-icon"><Icon name="check" size={24} /></span>
-              <div><strong>Care plan ready</strong><span>Example of a clinic update</span></div>
-            </figcaption>
-          </figure>
+          <img src="/care-hero.webp" srcSet="/images/care-hero-800.webp 800w, /care-hero.webp 1050w" sizes="(min-width: 900px) 54vw, 100vw" alt="A doctor and an older patient look at a tablet together" width="1050" height="788" fetchPriority="high" />
         </section>
 
-        <section className="sm-steps" aria-labelledby="steps-title">
-          <div className="sm-section-heading">
-            <div>
-              <h2 id="steps-title">From the doctor’s note to a confirmed visit.</h2>
-              <p>Four steps. Nothing reaches the patient until a doctor has approved it.</p>
+        <section className="sm-band sm-band-white" aria-labelledby="thread-title">
+          <div className="sm-container">
+            <h2 id="thread-title">One line in a note, followed to the end</h2>
+            <Thread />
+            <Link to="/demo" className="btn min-h-12">Follow a task yourself <Icon name="next" /></Link>
+          </div>
+        </section>
+
+        <section className="sm-band sm-band-pen on-dark" aria-labelledby="screens-title">
+          <div className="sm-container">
+            <h2 id="screens-title">What each side sees</h2>
+            <div className="sm-screens">
+              <figure>
+                <img src="/images/clinic-overview.webp" width="1200" height="860" loading="lazy" alt="Clinic overview: patients to follow up, most urgent first, with a button for the next step" />
+                <figcaption><strong>The clinic</strong> gets one list, most urgent first. Each line says why it is there and what to do next. The real screen, with invented patients.</figcaption>
+              </figure>
+              <figure>
+                <img src="/images/patient-home.webp" width="780" height="1800" loading="lazy" alt="Patient home on a phone: the next task, with buttons for I have done this and I need help" />
+                <figcaption><strong>The patient</strong> gets the next task. The real screen, with an invented patient.</figcaption>
+              </figure>
             </div>
           </div>
-          <ol className="sm-step-list">
-            {steps.map(({ icon, title, detail }, i) => (
-              <li className="sm-step" key={title}>
-                <div className="sm-step-top">
-                  <span className="sm-step-number" aria-hidden="true">{i + 1}</span>
-                  <span className="sm-feature-icon"><Icon name={icon} size={22} /></span>
-                </div>
-                <h3>{title}</h3>
-                <p>{detail}</p>
-              </li>
-            ))}
-          </ol>
         </section>
 
-        <section className="sm-workspaces" aria-labelledby="workspace-title">
-          <div className="sm-section-heading">
-            <div>
-              <h2 id="workspace-title">One care plan, two views.</h2>
-              <p>See what each side needs for the next step in care.</p>
-            </div>
-            <Link to="/demo" className="sm-button">Take the 90-second tour <Icon name="next" /></Link>
-          </div>
-          <div className="sm-workspace-grid">
-            <article className="sm-workspace">
-              <div className="sm-workspace-title"><Icon name="overview" size={24} /><h3>Clinic workspace</h3></div>
-              <p>One card for each patient, most urgent first, with one clear next step.</p>
-              <figure className="sm-shot">
-                <img src="/images/clinic-overview.webp" width="1200" height="860" loading="lazy" alt="Saathi clinic overview: a list of patients to follow up, with a button for the next step on each card" />
-                <figcaption>The real screen, with invented patients.</figcaption>
-              </figure>
-            </article>
-            <article className="sm-workspace sm-workspace-patient">
-              <div className="sm-workspace-title"><Icon name="people" size={24} /><h3>Patient portal</h3></div>
-              <p>The next task first, with two large answers: done, or help needed.</p>
-              <figure className="sm-shot sm-shot-phone">
-                <img src="/images/patient-home.webp" width="780" height="1800" loading="lazy" alt="Saathi patient home on a phone: the next care task with buttons for I have done this and I need help" />
-                <figcaption>The real screen, with an invented patient.</figcaption>
-              </figure>
-            </article>
-          </div>
-        </section>
-
-        <section className="sm-feature-grid" aria-label="Saathi features">
-          {features.map(({ icon, title, detail }) => (
-            <article className="sm-feature" key={title}>
-              <span className="sm-feature-icon"><Icon name={icon} size={22} /></span>
-              <h2>{title}</h2>
-              <p>{detail}</p>
-            </article>
-          ))}
-        </section>
-
-        <section className="sm-access" aria-labelledby="access-title">
-          <div className="sm-access-copy">
-            <h2 id="access-title">Made to be read easily.</h2>
-            <p>Large text, plain words and one task at a time. Patients can read the plan in English, Hindi or Kannada, have it read aloud, or print it as a card.</p>
-            <ul className="sm-check-list">
-              <li><Icon name="check" size={20} /> Large text and high-contrast colours</li>
-              <li><Icon name="check" size={20} /> Keyboard and screen-reader friendly</li>
-              <li><Icon name="check" size={20} /> No smartphone? A printed card or a call from the clinic</li>
-            </ul>
-          </div>
-          <div className="sm-language-panel" aria-label="Language examples">
-            <p lang="en">Your eye check is on Monday at 10 am. Please bring your glasses.</p>
-            <p lang="hi">आपकी आँखों की जाँच सोमवार सुबह 10 बजे है। अपना चश्मा साथ लाएँ।</p>
-            <p lang="kn">ನಿಮ್ಮ ಕಣ್ಣಿನ ತಪಾಸಣೆ ಸೋಮವಾರ ಬೆಳಿಗ್ಗೆ 10 ಗಂಟೆಗೆ ಇದೆ. ನಿಮ್ಮ ಕನ್ನಡಕ ತನ್ನಿ.</p>
-          </div>
-        </section>
-
-        <section className="sm-safety" aria-labelledby="safety-title">
-          <span className="sm-feature-icon"><Icon name="file" size={24} /></span>
+        <section className="sm-container sm-reach" aria-labelledby="reach-title">
           <div>
-            <h2 id="safety-title">A doctor approves every plan.</h2>
-            <p>Saathi drafts tasks from a consultation note. The doctor checks them against the note before the patient sees anything. If a question to Saathi contains emergency words it knows, fixed rules answer before any AI and tell the patient to call 112. Saathi is not an emergency service.</p>
+            <h2 id="reach-title">It works without a smartphone</h2>
+            <p className="sm-lead">There is no app to install. A plan can travel by link, on paper or in a phone call.</p>
+            <div className="sm-voices">
+              {UI_LANGS.map((l) => <p key={l} lang={l}>{task.why[l]}</p>)}
+            </div>
           </div>
+          <dl>
+            {reach.map(([title, detail]) => <div key={title}><dt>{title}</dt><dd>{detail}</dd></div>)}
+          </dl>
         </section>
 
-        <section className="sm-final-cta" aria-labelledby="cta-title">
-          <h2 id="cta-title">See it with fictional records.</h2>
-          <p>Take the 90-second tour, or create an account for your clinic.</p>
-          <div className="sm-actions">
-            <Link to="/demo" className="sm-button sm-button-primary">Take the 90-second tour <Icon name="next" /></Link>
-            <Link to="/signup" className="sm-button">Create an account</Link>
+        <section className="sm-container sm-honest" aria-labelledby="honest-title">
+          <h2 id="honest-title">What to know before you trust it</h2>
+          <div>
+            <p><strong>A doctor approves every plan.</strong> Saathi does not diagnose, prescribe or change a medicine.</p>
+            <p><strong>It is not an emergency service.</strong> If a message has emergency words it knows, fixed rules answer before any AI and say to call 112. They can miss some.</p>
+            <p><strong>It is not clinically validated.</strong> No patient or clinic has used it. This is an independent assignment with invented data, not a ForLife product.</p>
+            <p><strong>The problem still needs testing.</strong> In one study in Punjab, 49 of the 206 “overdue” patients reached by phone had in fact visited. We found no figure for private clinics.</p>
           </div>
         </section>
       </main>
-      <footer className="sm-container sm-footer">
-        <span>Independent assignment prototype by Kunal Kapoor. Not a ForLife product. All people and data are invented. Not for medical use.</span>
-        <Link to="/about" className="sm-text-link">About Saathi</Link>
-      </footer>
+      <MarketingFooter />
     </div>
   );
 }

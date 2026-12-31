@@ -300,38 +300,44 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
 
   const micMessage = !mic.supported ? 'askNoMic' : mic.state === 'failed' ? 'askMicFailed' : mic.state === 'blocked' ? 'askMicBlocked' : null;
 
+  const voiceControls = <>
+    {(voiceOk || revokePending) && <button type="button" className={`btn btn-xl mt-2 w-full ${revokePending ? '' : 'btn-plain patient-small-action'}`} disabled={voiceBusy} onClick={() => void revokeVoice()}>{t(revokePending ? 'voiceRetryRevoke' : 'voiceRevoke')}</button>}
+    {voiceMessage && <p role="status" className="mt-3 mb-0 rounded-lg bg-wash p-3 text-ink">{t(voiceMessage)}</p>}
+  </>;
+  const question = (q: string) => <button key={q} className="patient-row" disabled={busy} onClick={() => void ask(q, 'text')}><span>{q}</span></button>;
+
   return (
     <>
-      <h1 className="mt-5 mb-1 text-[1.5rem]">{t('askTitle')} <span className="tag align-middle text-[1rem]" data-tone="late">{t('trial')}</span></h1>
+      <h1 className="patient-title">{t('askTitle')} <span className="patient-trial align-middle">{t('trial')}</span></h1>
       <p className="mt-0 mb-3">{t('askSub')}</p>
-      <p className="mt-0 mb-5 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('trialNote')}</p>
-      {(voiceOk || revokePending) && <button type="button" className="btn btn-xl mb-3 w-full" disabled={voiceBusy} onClick={() => void revokeVoice()}>{t(revokePending ? 'voiceRetryRevoke' : 'voiceRevoke')}</button>}
-      {voiceMessage && <p role="status" className="mb-3 rounded-lg bg-wash p-3 text-ink">{t(voiceMessage)}</p>}
+      <p className="mt-0 mb-5 rounded-lg bg-marigold-wash px-4 py-3 text-marigold-ink">{t('trialNote')}</p>
 
       <div aria-live="polite">
-        {busy && <p className="rounded-xl bg-wash p-4 font-semibold">{t('askThinking')}…</p>}
+        {busy && <p className="rounded-lg bg-wash p-4 font-semibold">{t('askThinking')}…</p>}
       </div>
       {error && <div className="mb-5"><PatientError error={error} t={t} {...(asked ? { onRetry: () => void send(asked) } : {})} /></div>}
 
-      {turns.length > 1 && <details className="mb-4 rounded-xl border border-line bg-white px-4 py-2">
-        <summary className="min-h-11 cursor-pointer py-2 font-semibold">{healthCopy.history}</summary>
+      {turns.length > 1 && <details className="patient-fold mb-4">
+        <summary>{healthCopy.history}</summary>
+        <div className="patient-fold-body">
         <p className="mt-0 text-soft">{recordCopy.history}</p>
         <ol className="m-0 list-none p-0">
-          {turns.slice(0, -1).map(({ question, result: reply }) => <li key={reply.messageId} className="border-t border-line py-3 break-words">
+          {turns.slice(0, -1).map(({ question, result: reply }) => <li key={reply.messageId} className="border-t border-hair py-4 break-words">
             <p className="m-0 font-semibold">“{question.q}”</p>
             <p className="mt-2 whitespace-pre-line" lang={reply.answerLang}>{reply.answer}</p>
             {citation(reply)}
             <ListenButton key={reply.messageId} text={reply.answer} lang={reply.answerLang} t={t} quiet localOnly={playLocally(reply)} />
           </li>)}
         </ol>
+        </div>
       </details>}
 
       {latest && result && (
-        <div ref={answerRef} tabIndex={-1} className="mb-6 rounded-2xl border-2 border-pen bg-white p-4 outline-none break-words">
+        <div ref={answerRef} tabIndex={-1} className="patient-card mb-6 outline-none break-words">
           <p className="mt-0 mb-3 text-soft">“{latest.question.q}”</p>
           {tapped?.failed && !tapped.open && <div className="mb-4"><PatientError error={new ApiFailure('offline', '', 0)} t={t} onRetry={() => void answerCheck(tapped.messageId, tapped.sign)} /></div>}
           {result.safetyCheck && <SafetyCheck lang={lang} onAnswer={(sign) => void answerCheck(result.messageId, sign)} />}
-          <p className="mt-0 mb-3 text-[1.2rem] font-semibold whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
+          <p className="mt-0 mb-3 text-[1.15rem] whitespace-pre-line" lang={result.answerLang}>{result.answer}</p>
           {citation(result)}
           {result.handoff && result.answerSource.type === 'ai_general' && (
             <p className="mb-4 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t('askFromAi')}</p>
@@ -361,7 +367,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
       )}
 
       {heard !== null ? (
-        <section className="rounded-2xl border-2 border-pen bg-wash p-4" aria-live="polite">
+        <section className="patient-card" aria-live="polite">
           <h2 className="mt-0 mb-2 text-[1.1rem]">{t('askHeard')}</h2>
           <p className="mt-0 mb-4 text-[1.35rem] font-bold">“{heard}”</p>
           <div className="grid gap-3">
@@ -370,6 +376,7 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
             <button className="btn btn-xl" onClick={() => { setHeard(null); if (voiceOk && !revokePending) mic.start(); }}><Icon name="mic" />{t('askHeardWrong')}</button>
             <button className="btn btn-xl btn-plain" onClick={() => setHeard(null)}>{t('cancel')}</button>
           </div>
+          {voiceControls}
         </section>
       ) : (
         <>
@@ -385,28 +392,28 @@ export function Ask({ ctx, focusTask, onSent, onOpenRecord }: {
           )}
           {micMessage && <p role="status" className="mt-3 rounded-lg bg-marigold-wash px-3 py-2 text-marigold-ink">{t(micMessage)}</p>}
 
+          {voiceControls}
+
           <form onSubmit={submit} className="mt-6">
             <label className="block font-bold" htmlFor="ask-text">{t('askType')}</label>
-            <textarea ref={composerRef} id="ask-text" className="field mt-2 rounded-xl border-2 text-[1.1rem]" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea ref={composerRef} id="ask-text" className="field mt-2 text-[1.1rem]" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
             <button className="btn btn-xl mt-3 w-full" disabled={busy || !text.trim()}>{t('askSend')}</button>
           </form>
 
-          <h2 className="mt-8 mb-3 text-[1.1rem]">{t('askReady')}</h2>
-          <div className="grid gap-3">
-            {READY.map((k) => <button key={k} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(t(k), 'text')}>{t(k)}</button>)}
-            {(home.role === 'patient' || home.viewer?.scheduleAccess) &&
-              <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.next, 'text')}>{recordCopy.next}</button>
-            }
-            {!moreQuestions && <button className="btn btn-xl btn-plain" aria-expanded={false} onClick={() => setMoreQuestions(true)}>{MORE_QUESTIONS[lang]}<Icon name="next" /></button>}
+          <h2 className="patient-section">{t('askReady')}</h2>
+          <div className="patient-list">
+            {READY.map((k) => question(t(k)))}
+            {(home.role === 'patient' || home.viewer?.scheduleAccess) && question(recordCopy.next)}
             {moreQuestions && <>
-              {READY_LATER.map((k) => <button key={k} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(t(k), 'text')}>{t(k)}</button>)}
-              {home.role === 'patient' && <button className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(recordCopy.report, 'text')}>{recordCopy.report}</button>}
-              {CLINIC_PROMPTS[lang].map((q) => <button key={q} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(q, 'text')}>{q}</button>)}
+              {READY_LATER.map((k) => question(t(k)))}
+              {home.role === 'patient' && question(recordCopy.report)}
+              {CLINIC_PROMPTS[lang].map(question)}
             </>}
           </div>
+          {!moreQuestions && <button className="btn btn-xl btn-plain mt-2 w-full" aria-expanded={false} onClick={() => setMoreQuestions(true)}>{MORE_QUESTIONS[lang]}<Icon name="next" /></button>}
           {moreQuestions && <>
-          <h2 className="mt-8 mb-3 text-[1.1rem]">{healthCopy.title}</h2>
-          <div className="grid gap-3">{healthCopy.questions.map((q) => <button key={q} className="btn btn-xl justify-start text-left" disabled={busy} onClick={() => void ask(q, 'text')}>{q}</button>)}</div>
+            <h2 className="patient-section">{healthCopy.title}</h2>
+            <div className="patient-list">{healthCopy.questions.map(question)}</div>
           </>}
         </>
       )}

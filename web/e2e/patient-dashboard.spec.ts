@@ -290,3 +290,91 @@ test('the demo link sits in a menu, and family sharing is one press away', async
   await expect(page.getByRole('heading', { level: 1, name: ui('en', 'familyTitle') })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
 });
+
+test('the home card has a third answer, and only where the clinic can take it', async ({ page }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  let allowed: string[] | null = ['done_reported'];
+  await page.route('**/api/p/home*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: response.ok() && allowed ? { ...body, tasks: body.tasks.map((task: object) => ({ ...task, allowed })) } : body });
+  });
+  await page.goto('/');
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  const card = page.locator('.patient-next-card');
+  const third = card.getByRole('button', { name: ui('en', 'notNow'), exact: true });
+  await expect(card.getByRole('button', { name: ui('en', 'iHaveDone') })).toBeVisible();
+  await expect(third).toHaveCount(0);
+
+  allowed = null;
+  await page.reload();
+  await expect(third).toBeVisible();
+  // It comes after the two main answers, and the date is on a calendar leaf.
+  const last = await page.locator('.patient-next-answers button').last().boundingBox();
+  const box = await third.boundingBox();
+  expect(box!.y).toBeGreaterThan(last!.y + last!.height);
+  expect(box!.height).toBeGreaterThanOrEqual(56);
+  await expect(card.locator('.patient-leaf')).toBeVisible();
+  const title = (await card.locator('.patient-next-title').innerText()).trim();
+  await third.click();
+  await page.getByRole('button', { name: ui('en', 'help_feel_fine') }).click();
+  await page.getByRole('button', { name: ui('en', 'confirmTellYes') }).click();
+  await expect(page.getByRole('status').filter({ hasText: ui('en', 'sentFine') })).toBeVisible();
+  // Nothing is claimed as done: the clinic has a question to answer, so there are no steps to tick.
+  const row = page.getByRole('main').locator('li').filter({ has: page.getByRole('heading', { name: title }) });
+  await expect(row).toContainText(ui('en', 'state_needs_help'));
+  await expect(row.locator('.patient-steps')).toHaveCount(0);
+});
+
+test('a task the patient reported shows what the clinic still has to do, and a confirmed one has every step', async ({ page }) => {
+  const demo = await startDemo(page);
+  // This patient has a kidney test reported as done, and a vaccine that the clinic confirmed.
+  const patient = demo.demoPatients.find((entry) => entry.language === 'kn')!;
+  await page.goto('/');
+  await rememberLang(page, patient.patientToken, 'en');
+  await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+  await page.getByRole('button', { name: 'My care plan', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My care plan' })).toBeVisible();
+  const steps = (state: 'state_done_reported' | 'state_confirmed') => page.locator('li')
+    .filter({ hasText: ui('en', state) }).first().getByRole('list', { name: ui('en', 'whereStands') }).getByRole('listitem');
+
+  const reported = steps('state_done_reported');
+  await expect(reported).toHaveText(['Doctor asked', 'You said it is done', /^Doctor saw the report.*Not yet$/, /^Clinic confirmed.*Not yet$/]);
+  await expect(reported.locator('svg')).toHaveCount(2);
+  const confirmed = steps('state_confirmed');
+  await expect(confirmed).toHaveText(['Doctor asked', 'Arranged', 'You said it is done', 'Clinic confirmed']);
+  await expect(confirmed.locator('svg')).toHaveCount(4);
+
+  // The open task says the same about itself, and leaves out a step that did not happen.
+  const open = page.locator('.page-leaf').getByRole('list', { name: ui('en', 'whereStands') });
+  await expect(open).toContainText('Doctor asked');
+  await expect(open).not.toContainText('Arranged');
+  await expectNoOverflow(page);
+  await expectNoAxeViolations(page, true);
+});
+
+test('a line at the top says when there is no internet, and goes away again', async ({ page, context }) => {
+  const demo = await startDemo(page);
+  const patient = demo.demoPatients.find((entry) => entry.language === 'en')!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const lang of ['en', 'hi', 'kn'] as const) {
+    await page.goto('about:blank');
+    await page.goto('/');
+    await rememberLang(page, patient.patientToken, lang);
+    await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
+    await expect(page.locator('.patient-tiles')).toBeVisible();
+    const line = page.getByRole('status').filter({ hasText: ui(lang, 'offline') });
+    await expect(line).toHaveCount(0);
+    await context.setOffline(true);
+    await expect(line).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(line).toBeInViewport();
+    await expect(page.locator('nav a[href="tel:112"]')).toBeInViewport();
+    await expectNoOverflow(page);
+    await expectNoAxeViolations(page, true);
+    await context.setOffline(false);
+    await expect(line).toHaveCount(0);
+  }
+});

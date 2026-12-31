@@ -9,6 +9,7 @@ import { useAction, useLoad } from '../lib/useLoad.ts';
 import { SAMPLE_NOTES } from '../samples.ts';
 import { ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { LinkMaker } from './PatientPage.tsx';
 import { EditTaskSheet } from './TaskSheets.tsx';
@@ -17,12 +18,22 @@ import { DRAFT_WARNING, FLAG, KIND, MUST_DECIDE, WHY_LEFT } from './words.ts';
 type Item = Suggestion & { doctorNote: string | null };
 type Choice = 'keep' | 'remove' | null;
 type Choices = Record<string, Choice>;
+/** A choice made and not sent yet. `seen` is the task as it read then: if someone changed it since, the usual choice applies again. */
+type KeptChoices = Record<string, { choice: Choice; seen: string }>;
 
 const fromTask = (t: ClinicTask): Item => ({
   taskId: t.id, templateKey: t.templateKey, kind: t.kind, title: t.title, dueInDays: null, dueOn: t.dueOn,
   sourceQuote: t.sourceQuote ?? '', sourceStart: t.sourceStart ?? 0, sourceEnd: t.sourceEnd ?? 0, confidence: t.confidence ?? 1, flags: t.flags, doctorNote: t.doctorNote,
 });
 const mustDecide = (s: Item) => s.flags.some((f) => MUST_DECIDE.includes(f));
+const usual = (s: Item): Choice => (mustDecide(s) ? null : 'keep');
+const seen = (s: Item) => JSON.stringify([s.title, s.dueOn, s.doctorNote]);
+/** One for each role: what the coordinator tapped is never taken for the doctor's own yes. */
+const choicesKey = (role: string, planId: string) => staffKey('choices', role, planId);
+/** On a phone the note starts open only if it leaves the first task on the screen. */
+const SHORT_NOTE = 120;
+const APPROVING = 'You are approving the words and dates the patient will see.';
+const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
 
 export function NewPlan({ id }: { id: string }) {
   const { api, me, role } = useClinic();
@@ -42,9 +53,18 @@ export function NewPlan({ id }: { id: string }) {
   function openDraft(d: DraftResult, list: Item[]) {
     setDraft(d);
     setItems(list);
-    setChoice(Object.fromEntries(list.map((s) => [s.taskId, mustDecide(s) ? null : 'keep'])));
+    const before = unsent<KeptChoices>(choicesKey(role, d.planId)) ?? {};
+    setChoice(Object.fromEntries(list.map((s) => { const mine = before[s.taskId]; return [s.taskId, mine?.seen === seen(s) ? mine.choice : usual(s)]; })));
     window.scrollTo(0, 0);
   }
+  // Choices wait while the doctor looks at another page, like the note does. Approval clears them.
+  useEffect(() => {
+    if (!draft) return;
+    const changed = items.some((s) => (choice[s.taskId] ?? null) !== usual(s));
+    keepUnsent(choicesKey(role, draft.planId), changed && !result
+      ? Object.fromEntries(items.map((s) => [s.taskId, { choice: choice[s.taskId] ?? null, seen: seen(s) }])) satisfies KeptChoices
+      : null);
+  }, [role, draft, items, choice, result]);
   // A plan drafted earlier: rebuild it from the stored tasks.
   const resumed = useRef(false);
   useEffect(() => {
@@ -65,14 +85,17 @@ export function NewPlan({ id }: { id: string }) {
     setText('');
     openDraft(d, d.suggestions.map((s) => ({ ...s, doctorNote: null })));
   });
-  const head = (title: string) => (
+  const head = (title: string, lead?: string) => (
     <>
       <Link to={`/clinic/patients/${id}`} className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />{name}</Link>
-      <h1 className="mt-1 mb-2 text-3xl">{title}</h1>
+      <div className="clinic-page-heading"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div></div>
     </>
   );
 
   if (detail.error && !detail.data) return <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" />;
+
+  // A link to a draft waits for that draft. Without this, the form for a new plan would show first.
+  if (draftId && !detail.data) return <Loading label="Loading the plan…" />;
 
   if (result) {
     return (
@@ -94,7 +117,7 @@ export function NewPlan({ id }: { id: string }) {
     return (
       <>
         {head(`New plan for ${name}`)}
-        {!aiOn && <p className="rounded-lg bg-wash px-4 py-3"><strong>Plan drafting is switched off.</strong> You can add tasks by hand below. {role === 'doctor' ? <Link to="/clinic/switches">Change AI switches</Link> : 'Only the doctor can switch it on.'}</p>}
+        {!aiOn && <div className="banner mb-4"><div><p><strong>Plan drafting is switched off.</strong> You can add tasks by hand below. {role === 'doctor' ? <Link to="/clinic/switches">Change AI switches</Link> : 'Only the doctor can switch it on.'}</p></div></div>}
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
           <div>
             <label className="block font-semibold" htmlFor="note">What was said in the consultation{aiOn ? '' : ' (optional)'}</label>
@@ -133,66 +156,86 @@ export function NewPlan({ id }: { id: string }) {
 
 function Review({ id, name, draft, items, openTasks, choice, setChoice, head, addItem, refresh, onApproved }: {
   id: string; name: string; draft: DraftResult; items: Item[]; openTasks: ClinicTask[]; choice: Choices; setChoice: (f: (c: Choices) => Choices) => void;
-  head: (t: string) => ReactNode; addItem: (s: Item) => void; refresh: () => Promise<void>; onApproved: (r: ApproveResult) => void;
+  head: (t: string, lead?: string) => ReactNode; addItem: (s: Item) => void; refresh: () => Promise<void>; onApproved: (r: ApproveResult) => void;
 }) {
   const { api, me, role, say } = useClinic();
   const [active, setActive] = useState<string | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
   const [adding, setAdding] = useState<{ title: string } | null>(items.length === 0 ? { title: '' } : null);
+  /** Counts the "Add as a task" presses, so that the form is brought into view each time. */
+  const [place, setPlace] = useState(0);
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (place) { form.current?.scrollIntoView({ block: 'center' }); form.current?.querySelector('select')?.focus({ preventScroll: true }); } }, [place]);
+  /** The card the keyboard was on last. The pointer passes over cards on its way to the bar, so hovering does not count. */
+  const last = useRef('');
   const act = useAction();
   const kept = items.filter((s) => choice[s.taskId] === 'keep');
   const removed = items.filter((s) => choice[s.taskId] === 'remove');
-  const undecided = items.length - kept.length - removed.length;
+  const open = items.filter((s) => !choice[s.taskId]);
+  const undecided = open.length;
+  const twinOf = (s: Item) => s.templateKey === 'custom' ? undefined : openTasks.find((t) => t.templateKey === s.templateKey);
+  const doubles = items.filter((s) => choice[s.taskId] !== 'remove' && twinOf(s));
+  const [wide] = useState(isWide);
+  const mightBeTasks = draft.unmatched.filter((u) => u.why === 'not_recognised' || u.why === 'conditional').length;
   const number = useMemo(() => new Map(items.map((s, i) => [s.taskId, i + 1])), [items]);
   const engine = draft.engine === 'manual' ? 'Written by hand.' : draft.engine === 'rules' ? 'Drafted by fixed rules.' : `Drafted by an AI model (${draft.engine.replace('llm:', '')}).`;
 
   function focusCard(taskId: string) {
     setActive(taskId);
-    document.getElementById(`s-${taskId}`)?.scrollIntoView({ block: 'center' });
+    const card = document.getElementById(`s-${taskId}`);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'center' });
+  }
+  /** The next one after the card in hand, and round to the top again. */
+  function focusNext(among: Item[]) {
+    const at = items.findIndex((s) => s.taskId === last.current);
+    const next = among.find((s) => items.indexOf(s) > at) ?? among[0];
+    if (next) focusCard(next.taskId);
   }
   const approve = () => void act.run(async () => { onApproved(await api.approve(draft.planId, kept.map((s) => s.taskId), removed.map((s) => s.taskId))); });
 
   return (
     <>
-      {head(`Check the plan for ${name}`)}
-      <p className="mt-0">{engine} The patient sees nothing until the doctor approves.</p>
-      {draft.warnings.filter((w) => w !== 'duplicate_of_open_task').map((w) => <p key={w} className="my-2 flex items-center gap-2 rounded-lg bg-marigold-wash px-4 py-2 text-marigold-ink"><Icon name="alert" />{DRAFT_WARNING[w]}</p>)}
+      {head(`Check the plan for ${name}`, `${engine} The patient sees nothing until the doctor approves.`)}
+      {draft.warnings.filter((w) => w !== 'duplicate_of_open_task').map((w) => <div key={w} className="banner mb-3" data-tone="late"><Icon name="alert" /><div><p>{DRAFT_WARNING[w]}</p></div></div>)}
 
-      <div className={`mt-4 grid items-start gap-6 ${draft.noteText ? 'lg:grid-cols-[5fr_7fr]' : ''}`}>
+      <div className={`grid items-start gap-x-6 gap-y-3 ${draft.noteText ? 'lg:grid-cols-[5fr_7fr]' : ''}`}>
         {draft.noteText && (
-          <section>
-            <h2 className="mt-0 mb-2 text-xl">Your note</h2>
-            <NoteText text={draft.noteText} items={items} unmatched={draft.unmatched} active={active} number={number} onPick={focusCard} />
+          <section className="clinic-note min-w-0" aria-label="Your note" tabIndex={wide ? 0 : undefined}>
+            <details className="clinic-fold" open={wide || draft.noteText.length <= SHORT_NOTE}>
+              <summary><h2 className="text-xl">Your note</h2></summary>
+              <NoteText text={draft.noteText} items={items} unmatched={draft.unmatched} active={active} number={number} onPick={focusCard} />
+            </details>
             {draft.unmatched.length > 0 && (
-              <>
-                <h3 className="mt-4 mb-1 text-base">Not turned into tasks ({draft.unmatched.length})</h3>
+              <details className="clinic-fold mt-1 lg:mt-3" open={wide}>
+                <summary><h3 className="text-base">Not turned into tasks ({draft.unmatched.length}){mightBeTasks > 0 && <span className="font-normal">, {mightBeTasks} to check</span>}</h3></summary>
                 <ul className="m-0 list-none p-0">
                   {draft.unmatched.map((u) => (
-                    <li key={u.start} className="border-b border-line py-2">
+                    <li key={u.start} className="border-b border-hair py-2">
                       <span className="note-left">{u.text}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-2">{WHY_LEFT[u.why]}
-                        {(u.why === 'not_recognised' || u.why === 'conditional') && <button className="btn btn-plain min-h-8 px-1 underline" onClick={() => setAdding({ title: u.text.replace(/[.\s]+$/, '').slice(0, 120) })}>Add as a task</button>}
+                        {(u.why === 'not_recognised' || u.why === 'conditional') && <button className="btn btn-plain min-h-8 px-1 underline" onClick={() => { setAdding({ title: u.text.replace(/[.\s]+$/, '').slice(0, 120) }); setPlace((n) => n + 1); }}>Add as a task</button>}
                       </span>
                     </li>
                   ))}
                 </ul>
-              </>
+              </details>
             )}
           </section>
         )}
 
         <section className="min-w-0">
-          <h2 className="mt-0 mb-2 text-xl">Tasks for the patient ({items.length})</h2>
+          <h2 className="mt-0 mb-2 flex min-h-11 items-center text-xl">Tasks for the patient ({items.length})</h2>
           <ul className="m-0 grid list-none gap-3 p-0">
             {items.map((s) => {
               const c = choice[s.taskId];
-              const ask = mustDecide(s) && !c;
-              const twin = s.templateKey === 'custom' ? undefined : openTasks.find((t) => t.templateKey === s.templateKey);
+              const twin = twinOf(s);
               return (
                 <li
-                  key={s.taskId} id={`s-${s.taskId}`} data-testid="suggestion"
-                  onMouseEnter={() => setActive(s.taskId)} onFocus={() => setActive(s.taskId)}
-                  className={`sheet p-4 ${ask ? 'border-2 border-dashed border-marigold-ink' : active === s.taskId ? 'border-pen' : ''} ${c === 'remove' ? 'bg-paper' : ''}`}
+                  key={s.taskId} id={`s-${s.taskId}`} data-testid="suggestion" tabIndex={-1}
+                  onMouseEnter={() => setActive(s.taskId)} onFocus={() => { last.current = s.taskId; setActive(s.taskId); }}
+                  data-ask={!c} data-active={active === s.taskId} data-choice={c ?? undefined}
+                  className="sheet clinic-suggestion p-4"
                 >
                   <div className="flex gap-4">
                     <Leaf date={s.dueOn} />
@@ -205,33 +248,43 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
                       {s.flags.map((f) => <p key={f} className="mt-1 mb-0 flex items-start gap-2 text-marigold-ink"><Icon name="alert" size={18} />{FLAG[f]}</p>)}
                     </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button aria-pressed={c === 'keep'} className={`btn ${c === 'keep' ? 'border-leaf bg-leaf-wash' : ''}`} onClick={() => setChoice((x) => ({ ...x, [s.taskId]: 'keep' }))}>{c === 'keep' && <Icon name="check" size={16} />}{c === 'keep' ? 'Included' : 'Include'}</button>
-                    <button aria-pressed={c === 'remove'} className={`btn ${c === 'remove' ? 'border-ink' : ''}`} onClick={() => setChoice((x) => ({ ...x, [s.taskId]: 'remove' }))}>{c === 'remove' ? 'Removed' : 'Remove'}</button>
-                    {role === 'doctor' && <button className="btn" onClick={() => setEditing(s)}>Edit</button>}
-                    {ask && <strong className="text-marigold-ink">Include or remove?</strong>}
+                  <div className="clinic-choice" role="group" aria-label={`Your choice: ${s.title}`}>
+                    {!c && <p className="clinic-question">Should {name} get this task?</p>}
+                    <button data-yes aria-pressed={c === 'keep'} className="btn" onClick={() => setChoice((x) => ({ ...x, [s.taskId]: 'keep' }))}>{c !== 'remove' && <Icon name="check" size={16} />}{c === 'keep' ? 'Included' : c ? 'Include' : 'Yes, include'}</button>
+                    <button aria-pressed={c === 'remove'} className="btn" onClick={() => setChoice((x) => ({ ...x, [s.taskId]: 'remove' }))}>{!c && <Icon name="close" size={16} />}{c === 'remove' ? 'Removed' : c ? 'Remove' : 'No, remove'}</button>
+                    {role === 'doctor' && <button className="btn btn-plain" onClick={() => setEditing(s)}>Edit</button>}
                   </div>
                 </li>
               );
             })}
           </ul>
-          {adding
+          <div ref={form}>{adding
             ? <AddTask key={adding.title} planId={draft.planId} today={me.today} initialTitle={adding.title} onAdded={(s) => { addItem(s); setAdding(null); say('Task added.'); }} onCancel={items.length ? () => setAdding(null) : undefined} />
-            : <button className="btn mt-3" onClick={() => setAdding({ title: '' })}>Add another task</button>}
+            : <button className="btn mt-3" onClick={() => setAdding({ title: '' })}>Add another task</button>}</div>
         </section>
       </div>
 
+      {/* On a phone the bar has no room for this sentence. */}
+      {role === 'doctor' && <p className="mb-0 text-soft sm:hidden">{APPROVING}</p>}
       {act.error && <ErrorNote error={act.error} title="The plan was not approved" />}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t-2 border-pen bg-white px-4 py-3">
-        {role === 'doctor' ? (
-          <>
-            <button className="btn btn-done min-h-12 px-6 text-lg" disabled={act.busy || kept.length === 0 || undecided > 0} onClick={approve}>
-              {act.busy ? 'Approving…' : `Approve ${kept.length} ${kept.length === 1 ? 'task' : 'tasks'}${removed.length ? `, remove ${removed.length}` : ''}`}
-            </button>
-            <span>{undecided > 0 ? <strong>{undecided} {undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.</strong> : 'You are approving the words and dates the patient will see.'}</span>
-          </>
-        ) : <span><strong>Saved as a draft.</strong> Only the doctor can approve. It is on the doctor’s list now.</span>}
-        <Link to={`/clinic/patients/${id}`} className="btn ml-auto hidden md:inline-flex">Leave as draft</Link>
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t-2 border-pen bg-white px-4 py-2.5 lg:py-3">
+        {(undecided > 0 || doubles.length > 0) && (
+          <div className="mb-1 flex flex-wrap items-center gap-x-4">
+            {undecided > 0 && <button className="btn" onClick={() => focusNext(open)}>Next undecided<Icon name="next" size={16} /></button>}
+            {doubles.length > 0 && <button className="btn btn-plain min-w-0 flex-1 justify-start px-0 text-left underline" onClick={() => focusNext(doubles)}>{doubles.length} {doubles.length === 1 ? 'is' : 'are'} already open for this patient</button>}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {role === 'doctor' ? (
+            <>
+              <button className="btn btn-done min-h-12 px-5 text-lg sm:px-6" disabled={act.busy || kept.length === 0 || undecided > 0} onClick={approve}>
+                {act.busy ? 'Approving…' : `Approve ${kept.length} ${kept.length === 1 ? 'task' : 'tasks'}${removed.length ? `, remove ${removed.length}` : ''}`}
+              </button>
+              <p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{items.length - undecided} of {items.length} decided</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
+            </>
+          ) : <p className="m-0 flex-1"><strong>Saved as a draft.</strong> Only the doctor can approve. It is on the doctor’s list now.</p>}
+          <Link to={`/clinic/patients/${id}`} className="btn ml-auto hidden md:inline-flex">Leave as draft</Link>
+        </div>
       </div>
       {editing && <EditTaskSheet task={{ id: editing.taskId, title: editing.title, dueOn: editing.dueOn, doctorNote: editing.doctorNote }} onClose={() => setEditing(null)} onDone={(m) => { setEditing(null); say(m); void act.run(refresh); }} />}
     </>

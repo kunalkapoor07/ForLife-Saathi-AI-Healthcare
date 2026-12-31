@@ -95,7 +95,8 @@ for (const [lang, size] of [['en', 320], ['hi', 390], ['kn', 1280]] as const) {
     await rememberLang(page, patient.patientToken, lang);
     await page.goto(`/p?showcase=1#t=${patient.patientToken}`);
     await page.locator('.patient-link').first().click();
-    const item = page.getByRole('listitem').filter({ hasText: slot });
+    // Hindi and Kannada say the part of the day and use the twelve hour clock.
+    const item = page.getByRole('listitem').filter({ hasText: { en: '12:10', hi: 'दोपहर 1:10', kn: 'ಮಧ್ಯಾಹ್ನ 2:10' }[lang] });
     await expect(item).toContainText({ en: 'Visit: Booked', hi: 'अपॉइंटमेंट: बुक की गई', kn: 'ಭೇಟಿ: ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ' }[lang]);
     await expect(item).toContainText({ en: 'Reminder cancelled', hi: 'रिमाइंडर रद्द', kn: 'ಜ್ಞಾಪನೆ ರದ್ದಾಗಿದೆ' }[lang]);
     await expectNoOverflow(page);
@@ -148,4 +149,45 @@ test('a patient asks to change a visit on the phone and staff see it', async ({ 
   await expect(page.getByText('Mon', { exact: true })).toBeVisible();
   await expectNoOverflow(page);
   await expectNoAxeViolations(page);
+});
+
+test('the summary row filters the list to exactly the items it counts', async ({ page }) => {
+  const demo = await startDemo(page);
+  const headers = auth(demo.sessions.doctor);
+  await page.request.post('/api/clinic/demo/advance', { headers, data: { days: 1 } });
+  // A number that has not arrived is a dash, never a zero.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/clinic/worklist', async (route) => { await held; await route.continue(); });
+  await page.goto('/clinic');
+  const summary = page.getByRole('group', { name: 'Today in numbers' });
+  await expect(summary).toContainText('– overdue · – callbacks');
+  await expect(page.getByRole('status').filter({ hasText: 'Loading today’s list…' })).toBeVisible();
+  release();
+
+  const { counts, items } = await (await page.request.get('/api/clinic/worklist', { headers })).json();
+  expect(counts.overdue).toBeGreaterThan(0);
+  const status = page.getByText(/^\d+ of \d+ follow-ups$/);
+  for (const [words, filter] of [['overdue', 'overdue'], ['need help', 'assistance'], ['for the doctor', 'doctor']] as const) {
+    const figure = summary.getByRole('button', { name: words });
+    await expect(figure).not.toContainText('–');
+    const n = parseInt(await figure.innerText(), 10);
+    if (words === 'overdue') expect(n).toBe(counts.overdue);
+    await figure.click();
+    await expect(figure).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('combobox', { name: 'Filter' })).toHaveValue(filter);
+    await expect(status).toHaveText(`${n} of ${items.length} follow-ups`);
+    await expect(page.locator('.clinic-work-item')).toHaveCount(n);
+    await figure.click();
+    await expect(status).toHaveText(`${items.length} of ${items.length} follow-ups`);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/clinic');
+  await expect(page.getByTestId('work-row').first()).toBeInViewport();
+  for (const width of [320, 390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNoOverflow(page);
+    await expectNoAxeViolations(page);
+  }
 });

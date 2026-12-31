@@ -15,7 +15,7 @@ export function AlertBar({ alerts, offers }: { alerts: OpenAlert[]; offers: Open
   const first = alerts[0];
   return <>
     {first && (
-      <section role="alert" className="clinic-banner clinic-urgent">
+      <section role="alert" className="banner mb-3" data-tone="urgent">
         <Icon name="alert" size={23} />
         <div>
           <h2>{alerts.length === 1 ? 'Nobody is handling an urgent message' : `Nobody is handling ${alerts.length} urgent messages`}</h2>
@@ -25,7 +25,7 @@ export function AlertBar({ alerts, offers }: { alerts: OpenAlert[]; offers: Open
       </section>
     )}
     {offers.map((offer) => (
-      <section key={offer.messageId} role="status" className="clinic-banner clinic-urgent">
+      <section key={offer.messageId} role="status" className="banner mb-3" data-tone="urgent">
         <Icon name="people" size={23} />
         <div><h2>{offer.from} asks you to take over an urgent message</h2><p>{offer.from} stays responsible until you accept.</p></div>
         <Link className="btn btn-urgent" to={`/clinic?item=message:${offer.messageId}`}>Open it</Link>
@@ -39,7 +39,7 @@ export function NoReceivers() {
   const { receivers } = useClinic();
   if (receivers !== 0) return null;
   return (
-    <section className="clinic-banner clinic-no-receivers" aria-labelledby="no-receivers">
+    <section className="banner mb-3" data-tone="late" aria-labelledby="no-receivers">
       <Icon name="bell" size={23} />
       <div><h2 id="no-receivers">Urgent messages ring nobody</h2><p>Alerts are off in every browser.</p></div>
       <Link className="btn" to="/clinic/settings#alerts">Set up alerts</Link>
@@ -203,7 +203,7 @@ function People({ settings, onSaved }: { settings: AlertSettings; onSaved: (s: A
       <p className="text-soft">During clinic hours, everyone with alerts on is rung first.</p>
       {same && <p role="alert" className="text-alarm">Choose two different people.</p>}
       {act.error && <ErrorNote error={act.error} />}
-      <button className="btn btn-pen min-h-11" disabled={act.busy || same}>Save</button>
+      <button className="btn min-h-11" disabled={act.busy || same}>Save</button>
     </form>
   );
 }

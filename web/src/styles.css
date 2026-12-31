@@ -44,44 +44,34 @@
   --color-alarm: #a31515;
   --color-alarm-wash: #fde7e4;
 
-  /* Unified design tokens for consistent UI */
-  --color-primary: var(--color-pen);
-  --color-primary-light: var(--color-wash);
-  --color-primary-dark: var(--color-pen-deep);
-  --color-success: var(--color-leaf);
-  --color-success-bg: var(--color-leaf-wash);
-  --color-warning: #853e10;
-  --color-warning-bg: #fff0dc;
-  --color-danger: var(--color-alarm);
-  --color-danger-bg: var(--color-alarm-wash);
-  --color-canvas: var(--color-paper);
-  --color-border: var(--color-line);
-  --color-text-primary: var(--color-ink);
-  --color-text-secondary: var(--color-soft);
+  /* Page grounds. The paper is a shade cooler than the sheets that lie on it. */
+  --color-canvas: #f3f6fb;
+  --color-hair: #dbe3ef; /* dividers inside a sheet; `line` is for the edge of a sheet */
+  --color-rust: #853e10; /* late: text */
+  --color-rust-line: #c97824;
+  --color-rust-wash: #fff2de;
+  --color-alarm-ink: #9a211c;
+  --color-alarm-line: #e9adab;
 
-  /* Spacing scale */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2rem;
+  /* Chart marks. Always beside a written number, never the only carrier of a value. */
+  --color-data-done: #1f8a55;
+  --color-data-known: #eda100;
+  --color-data-unknown: #8b95ab;
+  --color-data-plain: #3f63b5;
 
-  /* Border radius scale */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  /* Corners: controls 8, panels 12 to 16, dialogs and patient cards 20. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(19, 33, 63, 0.05);
-  --shadow-md: 0 4px 12px rgba(19, 33, 63, 0.08);
-  --shadow-lg: 0 8px 24px rgba(19, 33, 63, 0.12);
-  --shadow-focus: 0 0 0 3px rgba(29, 59, 130, 0.2);
+  /* Two heights only: a sheet at rest has none, a raised thing (menu, bar, card to act on) has one. */
+  --shadow-raised: 0 1px 2px rgb(19 33 63 / 0.06), 0 6px 20px rgb(19 33 63 / 0.08);
+  --shadow-float: 0 2px 6px rgb(19 33 63 / 0.1), 0 16px 40px rgb(19 33 63 / 0.18);
 
-  /* Transitions */
-  --transition-fast: 150ms ease-in-out;
-  --transition-normal: 250ms ease-in-out;
-  --transition-slow: 350ms ease-in-out;
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @layer base {
@@ -95,6 +85,7 @@
   :lang(hi) :is(h1, h2, h3), :lang(kn) :is(h1, h2, h3), :is(h1, h2, h3):lang(hi), :is(h1, h2, h3):lang(kn) { line-height: 1.4; }
   h1, h2, h3 { margin-block: 20px 8px; }
   p { margin-block: 12px; text-wrap: pretty; }
+  ::selection { background: #ffe19a; color: var(--color-ink); }
   button, input, select, textarea { font: inherit; color: inherit; }
   button, a, summary, label { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:disabled { cursor: not-allowed; }
@@ -114,7 +105,9 @@
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px; padding: 6px 14px; border-radius: 8px; border: 1.5px solid var(--color-edge);
     background: #fff; color: var(--color-ink); font-weight: 580; line-height: 1.2; text-decoration: none; text-align: center;
+    transition: background-color 140ms, border-color 140ms, transform 140ms var(--ease-settle);
   }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
   .btn:hover:not(:disabled) { border-color: var(--color-pen); background: var(--color-wash); }
   .btn-pen { background: var(--color-pen); border-color: var(--color-pen); color: #fff; }
   .btn-pen:hover:not(:disabled) { background: var(--color-pen-deep); }
@@ -126,13 +119,34 @@
   .btn-urgent:hover:not(:disabled) { background: #7f0f0f; border-color: #7f0f0f; }
   .btn-plain { border-color: transparent; background: transparent; color: var(--color-pen); }
   .btn:disabled { background: #e1e6ef; border-color: #b4bdcf; color: #55607a; }
-  .btn-xl { min-width: 0; min-height: 64px; padding: 10px 18px; border-radius: 14px; border-width: 2px; font-size: 1.1rem; font-weight: 620; gap: 12px; }
+  .btn-xl { min-width: 0; min-height: 64px; padding: 10px 18px; border-radius: 16px; border-width: 2px; font-size: 1.1rem; font-weight: 620; gap: 12px; }
   .btn-xl:lang(hi), .btn-xl:lang(kn) { line-height: 1.35; }
   .btn-xl svg { flex: none; width: 1.4em; height: 1.4em; }
 
   .field { width: 100%; min-height: 44px; padding: 7px 10px; border: 1.5px solid var(--color-edge); border-radius: 8px; background: #fff; }
   .field:focus-visible { outline-offset: 0; }
-  .sheet { background: #fff; border: 1px solid var(--color-line); border-radius: 10px; }
+  .sheet { background: #fff; border: 1px solid var(--color-line); border-radius: 12px; }
+
+  /* A choice of a few, side by side: role, calendar view, language. Buttons inside carry aria-pressed. */
+  .segmented { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-paper); }
+  .segmented > button { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--color-soft); font-weight: 580; }
+  .segmented > button:hover { color: var(--color-pen); }
+  .segmented > button[aria-pressed='true'] { background: var(--color-pen); color: #fff; }
+
+  /* Something the reader should know before going on. One icon, words, at most one action. */
+  .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-wash); }
+  .banner > div { flex: 1 1 200px; min-width: 0; }
+  .banner :is(h2, h3, p) { margin: 0; }
+  .banner[data-tone='late'] { border-color: var(--color-marigold-ink); background: var(--color-marigold-wash); color: var(--color-marigold-ink); }
+  .banner[data-tone='urgent'] { border-color: var(--color-alarm-line); background: #fff3f2; color: var(--color-alarm-ink); }
+  .banner[data-tone='done'] { border-color: var(--color-leaf); background: var(--color-leaf-wash); color: #0e4a2c; }
+
+  .empty { display: grid; justify-items: start; gap: 4px; padding: 24px 20px; border: 1.5px dashed var(--color-line); border-radius: 12px; background: #fff; }
+  .empty > svg { color: var(--color-pen); margin-bottom: 4px; }
+  .empty :is(h2, h3, p) { margin: 0; }
+  .empty > p { max-width: 56ch; color: var(--color-soft); }
+
+  .bone { display: block; border-radius: 6px; background: #dfe6f1; animation: bone 1.6s ease-in-out infinite; }
 
   /* The calendar leaf: the date is the biggest thing on it, as on the tear-off calendar on the wall at home. */
   .leaf { position: relative; display: inline-flex; flex-direction: column; flex: none; align-self: start; width: 58px; border: 1.5px solid var(--color-pen); border-radius: 7px; background: #fff; text-align: center; overflow: hidden; }
@@ -166,6 +180,7 @@
 
   .listening { animation: listening 1.4s ease-in-out infinite; }
 }
+@keyframes bone { 50% { opacity: 0.45; } }
 @keyframes listening { 50% { box-shadow: 0 0 0 14px rgb(255 197 61 / 0.45); } }
 
 @media print {
@@ -175,14 +190,11 @@
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
-/* Primary application surfaces — calm, bright, and spacious. */
-.hero-clean { background: #edf5fc; }
-.hero-visual { aspect-ratio: 4/3; min-height: 220px; }
-.clinic-shell { background: #f5f7fb; }
+/* Surfaces shared by the clinic and the patient side. */
 .clinic-nav a { display:flex; align-items:center; gap:12px; padding:13px 14px; min-height:44px; border-radius:10px; text-decoration:none; color:var(--color-soft); font-weight:550; }
 .clinic-nav a:hover { background:var(--color-paper); color:var(--color-pen); }
 .clinic-nav a[aria-current='page'] { background:var(--color-wash); color:var(--color-pen-deep); font-weight:700; }
-.clinic-stat { border:1px solid var(--color-line); border-radius:14px; background:white; padding:17px; min-width:0; }
+.clinic-stat { border:1px solid var(--color-line); border-radius:12px; background:white; padding:16px; min-width:0; }
 .patient-action {
   display: flex;
   min-width: 0;

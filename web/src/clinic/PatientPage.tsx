@@ -4,8 +4,9 @@ import { longDate, relDays, stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { rememberPatientLink } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { copyText, ErrorNote, Leaf } from '../ui/common.tsx';
+import { copyText, Empty, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
@@ -21,7 +22,7 @@ export function PatientPage({ id }: { id: string }) {
   const [open, setOpen] = useState<Open | null>(null);
   const act = useAction();
 
-  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <p role="status">Loading patient…</p>;
+  if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <Loading label="Loading patient…" />;
   const { patient } = data;
   const done = (m: string) => { setOpen(null); say(m); void reload(); };
   const demoToken = demo.demoPatients.find((p) => p.id === id)?.patientToken;
@@ -35,14 +36,14 @@ export function PatientPage({ id }: { id: string }) {
   return (
     <>
       <Link to="/clinic/patients" className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />All patients</Link>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-4 border-b-2 border-pen pb-4">
+      <div className="clinic-page-heading border-b-2 border-pen pb-4">
         <div>
-          <h1 className="m-0 text-3xl">{patient.name}</h1>
-          <p className="mt-1 mb-0">{patient.age} years. Reads {LANG_EN[patient.language]}. {patient.about || `${LIVES[patient.livesWith]}.`}</p>
-          <p className="m-0"><a href={`tel:${patient.phone}`}>{patient.phone}</a> <span className="text-soft">({patient.phoneVerified?'verified':'unverified'})</span></p>
+          <h1>{patient.name}</h1>
+          <p>{patient.age} years. Reads {LANG_EN[patient.language]}. {patient.about || `${LIVES[patient.livesWith]}.`}</p>
+          <p><a className="inline-flex min-h-6 items-center" href={`tel:${patient.phone}`}>{patient.phone}</a> <span className="text-soft">({patient.phoneVerified?'verified':'unverified'})</span></p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen min-h-11">New plan</Link>
+          <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen">New plan</Link>
           <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>{!demo.persistent&&demoToken&&<Link to={`/p?showcase=1#t=${demoToken}`} className="btn min-h-11">Patient dashboard</Link>}
         </div>
       </div>
@@ -52,39 +53,39 @@ export function PatientPage({ id }: { id: string }) {
       <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
           {drafts.map((p) => (
-            <p key={p.id} className="mt-0 flex flex-wrap items-center gap-3 rounded-lg bg-marigold-wash px-4 py-3">
-              <span className="flex-1">A draft plan from {stamp(p.createdAt)} is waiting. The patient cannot see it.</span>
+            <div key={p.id} className="banner mb-5" data-tone="late">
+              <Icon name="list" />
+              <div><p><strong>A draft plan from {stamp(p.createdAt)} is waiting.</strong> The patient cannot see it.</p></div>
               <Link to={`/clinic/patients/${id}/plan?draft=${p.id}`} className="btn">{role === 'doctor' ? 'Check and approve' : 'Open draft'}</Link>
-            </p>
+            </div>
           ))}
 
           <h2 className="mt-0 mb-2 text-xl">Open tasks ({openTasks.length})</h2>
-          {openTasks.length === 0 && <p>No open tasks. Start a new plan after the next visit.</p>}
-          <ul className="sheet m-0 list-none p-0">
-            {openTasks.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}
-          </ul>
+          {openTasks.length === 0
+            ? <Empty icon="check" title="No open tasks" level={3}>{drafts.length ? 'The draft plan above is waiting for the doctor.' : 'Start a new plan after the next visit.'}</Empty>
+            : <ul className="clinic-rows">{openTasks.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}</ul>}
 
           <div className="mt-8"><VaccinePanel id={id} name={patient.name} version={data} /></div>
 
           {closed.length > 0 && (
             <>
               <h2 className="mt-8 mb-2 text-xl">Finished or stopped ({closed.length})</h2>
-              <ul className="sheet m-0 list-none p-0">{closed.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}</ul>
+              <ul className="clinic-rows">{closed.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}</ul>
             </>
           )}
 
           <h2 className="mt-8 mb-2 text-xl">Reports ({data.reports.length})</h2>
-          {data.reports.length === 0 && <p>No reports yet.</p>}
-          <ul className="m-0 grid list-none gap-3 p-0">
+          {data.reports.length === 0 && <p className="m-0 text-soft">No reports yet. A report you add stays a draft until the doctor releases it.</p>}
+          {data.reports.length > 0 && <ul className="clinic-rows">
             {data.reports.map((r) => (
-              <li key={r.id} className="sheet p-4">
+              <li key={r.id}>
                 <p className="m-0 flex flex-wrap items-center gap-2"><strong>{r.kind === 'other' ? 'Report' : r.kind.replaceAll('_', ' ').toUpperCase()}</strong><span className="tag" data-tone={r.status === 'released' ? 'done' : 'late'}>{r.status === 'released' ? 'Released to patient' : 'Draft, patient cannot see it'}</span><span className="text-soft">{stamp(r.releasedAt ?? r.createdAt)}</span></p>
                 {r.values.length > 0 && <p className="mt-1 mb-0">{r.values.map((v) => `${v.name} ${v.value}${v.unit ? ` ${v.unit}` : ''}`).join(', ')}</p>}
                 {r.status === 'released' && r.explanation && <p className="mt-1 mb-0 whitespace-pre-line">{r.explanation.en}</p>}
                 {r.status === 'draft' && <Link to={`/clinic/patients/${id}/report?report=${r.id}`} className="btn mt-3">Open draft</Link>}
               </li>
             ))}
-          </ul>
+          </ul>}
           <Timeline data={data} />
         </div>
         <aside className="grid gap-5">
@@ -92,8 +93,15 @@ export function PatientPage({ id }: { id: string }) {
           <section className="sheet p-4">
             <h2 className="mt-0 mb-2 text-lg">Consent</h2>
             {active.length === 0 && <p className="mt-0">Not shared with family. Only the patient can share, from their own link.</p>}
-            {active.map((c) => <p key={c.id} className="mt-0">Shared with <strong>{c.name}</strong> ({c.relation}) since {stamp(c.since)}. {c.canAct ? 'Can arrange and ask for help.' : 'Can only look.'}{c.scheduleAccess ? ' Sees appointments and reminders.' : ''}{c.phone && <> The clinic may call <a className="inline-flex min-h-11 items-center" href={`tel:${c.phone}`}>{c.phone}</a>.</>}</p>)}
-            {data.caregivers.filter((c) => c.revokedAt).map((c) => <p key={c.id} className="mt-0 text-soft">{c.name}: stopped {stamp(c.revokedAt!)}</p>)}
+            {active.map((c) => (
+              <dl key={c.id} className="clinic-share border-b border-hair pb-3 mb-3">
+                <dt>Shared with</dt><dd><strong>{c.name}</strong> ({c.relation})</dd>
+                <dt>They may</dt><dd>{c.canAct ? 'See the plan, arrange tasks and ask for help' : 'See the plan only'}{c.scheduleAccess ? ', and see appointments and reminders' : ''}</dd>
+                <dt>Since</dt><dd>{stamp(c.since)}</dd>
+                {c.phone && <><dt>Clinic may call</dt><dd><a className="inline-flex min-h-6 items-center" href={`tel:${c.phone}`}>{c.phone}</a></dd></>}
+              </dl>
+            ))}
+            {data.caregivers.filter((c) => c.revokedAt).map((c) => <p key={c.id} className="mt-0 text-soft">{c.name}: sharing stopped {stamp(c.revokedAt!)}</p>)}
             <p className="mb-0">Voice questions: {data.consents.some((c) => c.purpose === 'voice' && c.granted && !c.revokedAt) ? 'agreed' : 'not agreed yet'}.</p>
           </section>
         </aside>
@@ -116,7 +124,7 @@ function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: st
   const primary = t.allowed.find((o) => ['confirmed', 'reviewed'].includes(o.to)) ?? t.allowed.find((o) => o.to === 'arranged');
   const others = t.allowed.filter((o) => o !== primary);
   return (
-    <li className="grid grid-cols-[58px_1fr] gap-4 border-b border-line p-4 last:border-b-0">
+    <li className="clinic-task">
       <Leaf date={t.dueOn} tone={t.state === 'confirmed' ? 'done' : late ? 'late' : 'plain'} />
       <div className="min-w-0">
         <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -131,14 +139,15 @@ function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: st
         {t.travel && !closed && <p className="mt-1 mb-0"><strong>{travelText(t.travel)}</strong></p>}
         {t.teachBack && !closed && <p className="mt-1 mb-0">{t.teachBack.result === 'clear' ? 'Said the task back clearly' : 'Could not say the task back clearly yet'}, {stamp(t.teachBack.at)}.</p>}
         {t.contacts[0] && <p className="mt-1 mb-0 text-soft">Last contact {stamp(t.contacts[0].at)}: {OUTCOME[t.contacts[0].outcome].toLowerCase()}{t.contacts[0].note ? ` (${t.contacts[0].note})` : ''}</p>}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+      </div>
+      <div className="clinic-task-actions">
           {primary && <button className={`btn ${primary.to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} onClick={() => onOpen({ kind: 'move', task: t, option: primary })}>{MOVE[primary.to]}</button>}
           {t.phoneAnswers.length > 0 && <Link className="btn" to={`/clinic/patients/${t.patientId}/call?task=${t.id}`}><Icon name="phone" size={16} />Phone call mode</Link>}
           {!closed && <button className="btn" onClick={() => onOpen({ kind: 'message', task: t })}>WhatsApp text</button>}
           {(others.length > 0 || !closed) && (
-            <details className="w-full">
-              <summary className="inline-flex min-h-10 items-center font-semibold text-pen">More</summary>
-              <div className="flex flex-wrap gap-2 pt-1">
+            <details className="clinic-more">
+              <summary className="btn btn-plain" aria-label={`More for ${t.title}`}>More</summary>
+              <div>
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'call', task: t })}>Log a contact</button>}
                 {t.helpReason === 'transport' && ['needs_help', 'arranged'].includes(t.state) && <button className="btn" onClick={() => onOpen({ kind: 'travel', task: t })}>Travel help</button>}
                 {others.map((o) => <button key={o.to} className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: o })}>{MOVE[o.to]}</button>)}
@@ -147,7 +156,6 @@ function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: st
               </div>
             </details>
           )}
-        </div>
       </div>
     </li>
   );
@@ -201,7 +209,7 @@ function Timeline({ data }: { data: PatientDetail }) {
   const [all, setAll] = useState(false);
   const taskName = (id: string | null) => data.tasks.find((t) => t.id === id)?.title;
   const rows = [
-    ...data.audit.map((a) => ({ key: `a${a.id}`, at: a.at, who: a.actorName || a.actorRole, what: auditAction(a), detail: [taskName(a.taskId), auditText(a)].filter(Boolean).join(': ') })),
+    ...data.audit.map((a) => ({ key: `a${a.id}`, at: a.at, who: a.actorName || a.actorRole, what: auditAction(a), detail: [taskName(a.taskId), auditText(a)].filter(Boolean).join('. ') })),
     ...data.messages.map((m) => ({ key: `m${m.id}`, at: m.at, who: m.from === 'patient' ? data.patient.name : 'Family', what: m.urgent ? 'Urgent message' : m.handoff ? 'Question for the clinic' : 'Question answered from the plan', detail: m.text ? `“${m.text}”` : `Topic: ${m.intent.replaceAll('_', ' ')}` })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const shown = all ? rows : rows.slice(0, 8);

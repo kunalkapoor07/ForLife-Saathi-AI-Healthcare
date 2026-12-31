@@ -1,0 +1,119 @@
+/* Analytics. One sheet for the lead answer, then open sections divided by rules. */
+.num-period { margin-top: 16px; }
+.num-period-line, .num-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.num-period-now { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 650; }
+.num-period-now svg { color: var(--color-pen); }
+.num-period .segmented { background: #fff; }
+.num-dates { align-items: end; margin-top: 12px; }
+.num-dates label { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
+.num-more { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-pen); font-size: .95rem; text-decoration: underline; text-underline-offset: 3px; }
+
+.num-nav { display: none; }
+
+.num-lead { margin-top: 8px; padding: 20px 16px; scroll-margin-top: 64px; }
+.num-lead > h2 { margin: 0 0 4px; font-size: 1.5rem; }
+.num-lead-pair { display: grid; gap: 12px 48px; margin-top: 20px; }
+.num-hero { margin: 0; font-size: clamp(2.5rem, 11vw, 3.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+.num-hero small, .num-figure small { color: var(--color-soft); font-size: .6em; font-weight: 600; letter-spacing: 0; }
+.num-whole { display: flex; gap: 2px; height: 40px; margin-top: 16px; font-size: 1.25rem; font-weight: 700; }
+.num-whole > span { display: flex; align-items: center; min-width: 4px; padding-left: 12px; border-radius: 4px; }
+.num-whole > span:empty { padding: 0; }
+.num-whole > [data-tone='done'] { color: #fff; }
+.num-key { display: grid; gap: 12px 24px; margin: 14px 0 0; padding: 0; list-style: none; }
+.num-key li { display: flex; gap: 8px; }
+.num-swatch { flex: none; width: 14px; height: 14px; margin-top: 5px; border-radius: 4px; }
+
+.num-whole > span, .num-swatch, .num-fill, .num-stack > span, .num-days i, .num-track { forced-color-adjust: none; }
+.num-whole > [data-tone='done'], .num-swatch[data-tone='done'], .num-fill[data-tone='done'], .num-stack > [data-tone='done'] { background: var(--color-data-done); }
+[data-tone='known']:is(.num-whole > span, .num-swatch, .num-fill) { background: var(--color-data-known); }
+[data-tone='unknown']:is(.num-whole > span, .num-swatch, .num-fill) { background: var(--color-data-unknown); }
+.num-fill[data-tone='plain'], .num-days i { background: var(--color-data-plain); }
+/* Hollow, so what is left over reads as "not yet" without needing the colour. */
+[data-tone='rest']:is(.num-swatch, .num-stack > span) { border: 1.5px solid var(--color-edge); background: #fff; }
+
+.num-section { display: grid; gap: 4px 40px; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--color-line); scroll-margin-top: 48px; }
+.num-section h2 { margin: 0 0 6px; font-size: 1.5rem; }
+.num-section h3 { margin-bottom: 10px; font-size: 1.05rem; }
+.num-section h3:first-child { margin-top: 0; }
+
+.num-bars { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.num-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.num-bar { grid-column: 1 / -1; height: 16px; }
+.num-bar-value { font-variant-numeric: tabular-nums; }
+.num-track { display: block; height: 100%; min-width: 4px; border-radius: 0 4px 4px 0; background: #fff; box-shadow: inset 0 0 0 1px var(--color-edge); }
+.num-fill { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; }
+
+.num-split { display: grid; gap: 28px 32px; }
+* + .num-split { margin-top: 28px; }
+.num-fact, .num-fact > div { min-width: 0; }
+.num-fact h3 { margin: 0; }
+.num-fact p { margin-block: 4px; }
+.num-notes { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 4px; }
+.num-notes > details[open] { flex-basis: 100%; }
+.num-figure { font-size: 1.6rem; font-weight: 700; line-height: 1.25; }
+.num-counts { max-width: 340px; margin: 10px 0 4px; }
+.num-counts > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 5px; border-top: 1px solid var(--color-line); }
+.num-counts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.num-legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 12px; font-size: .95rem; }
+.num-legend > span { display: flex; gap: 8px; }
+.num-weeks { container-type: inline-size; }
+.num-weeks ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.num-weeks li { padding-block: 9px; border-top: 1px solid var(--color-line); }
+.num-week-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.num-week-now { color: var(--color-soft); font-size: .95rem; }
+.num-week-plot { display: flex; align-items: center; gap: 10px; }
+.num-week-value { flex: none; order: 2; font-variant-numeric: tabular-nums; }
+.num-stack { display: flex; gap: 2px; width: calc((100% - 96px) * var(--size)); height: 18px; min-width: 6px; }
+.num-stack > span { min-width: 3px; }
+.num-stack > :last-child { border-radius: 0 4px 4px 0; }
+@container (min-width: 620px) {
+  /* Shared rows, so every bar stands on one baseline however long the dates below it are. */
+  .num-weeks ol { grid-auto-flow: column; grid-auto-columns: minmax(0, 150px); grid-template-rows: 210px auto; }
+  .num-weeks li { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; padding: 0; border: 0; text-align: center; }
+  .num-week-name { flex-direction: column; justify-content: flex-start; align-items: center; grid-row: 2; padding: 8px 3px 0; font-size: .95rem; line-height: 1.3; }
+  .num-week-plot { flex-direction: column; justify-content: flex-end; grid-row: 1; gap: 6px; padding-inline: 2px; border-bottom: 1.5px solid var(--color-edge); }
+  .num-week-value { order: 0; line-height: 1.25; }
+  .num-stack { flex-direction: column-reverse; width: 32px; max-width: 70%; height: calc(170px * var(--size)); min-width: 0; min-height: 6px; }
+  .num-stack > span { min-height: 3px; }
+  .num-stack > :last-child { border-radius: 4px 4px 0 0; }
+}
+
+.num-days { display: flex; align-items: flex-end; gap: 3px; max-width: 576px; height: 88px; border-bottom: 1.5px solid var(--color-edge); }
+.num-days > span { display: flex; flex: 1; align-items: flex-end; justify-content: center; height: 100%; }
+.num-days i { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; }
+.num-table { width: 100%; max-width: 480px; margin-bottom: 8px; text-align: left; border-collapse: collapse; }
+.num-table :is(th, td) { padding: 7px 8px 7px 0; }
+.num-table tbody th { font-weight: 500; }
+.num-table tbody tr { border-top: 1px solid var(--color-line); }
+.num-table td { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 479px) {
+  .num-period .segmented { width: 100%; }
+  .num-period .segmented > button { flex: 1 1 auto; min-height: 44px; padding-inline: 6px; }
+  .num-period-now { width: 100%; }
+  .num-period-line > .btn { flex: 1 1 auto; padding-inline: 10px; }
+  .num-dates label { flex: 1 1 130px; }
+}
+@media (min-width: 640px) {
+  .num-lead { padding: 28px; }
+  .num-lead-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .num-key { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .num-export { margin-left: auto; }
+  .num-bars li { grid-template-columns: 200px minmax(0, 1fr) 118px; gap: 16px; }
+  .num-bar { grid-column: 2; grid-row: 1; }
+  .num-bar-value { grid-column: 3; }
+  .num-split { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  /* A figure on its own lines up with the bars above it. */
+  .num-fact:only-child { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+}
+@media (min-width: 1024px) {
+  .num-nav { display: flex; z-index: 5; top: 0; gap: 4px; margin: 0 -12px; padding: 4px 0; background: var(--color-canvas); }
+  .num-nav a { display: flex; align-items: center; min-height: 40px; padding-inline: 12px; border-radius: 8px; font-weight: 580; text-decoration: none; }
+  .num-nav a:hover { background: var(--color-wash); }
+  .num-section { margin-top: 44px; padding-top: 32px; }
+}
+@media (min-width: 1200px) {
+  .num-section { grid-template-columns: 240px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) { html:has(.num-nav) { scroll-behavior: smooth; } }

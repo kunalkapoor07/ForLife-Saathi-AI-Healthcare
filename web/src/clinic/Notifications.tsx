@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { useLoad } from '../lib/useLoad.ts';
-import { ErrorNote } from '../ui/common.tsx';
+import { Empty, ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
 import { GROUPS, groupOf, needsAttention } from './words.ts';
@@ -19,26 +20,25 @@ export function Notifications() {
   return <>
     <div className="clinic-page-heading"><div><h1>Notifications</h1><p>Open an alert to handle it in the follow-up list.</p></div><Link to="/clinic" className="btn">See all follow-ups</Link></div>
     {queue.error && <ErrorNote error={queue.error} onRetry={() => void queue.reload()} />}
-    <div className="mt-6"><JoinRequestNotice pending={joining} /></div>
-    <section aria-labelledby="care-alerts" className="my-6">
-      <h2 id="care-alerts" className="text-xl">Needs attention{queue.data && ` (${alerts.length})`}</h2>
-      {queue.loading && !queue.data && <p role="status">Loading alerts…</p>}
-      {queue.data && alerts.length === 0 && <p className="sheet p-4 text-soft">{joining ? 'No other alerts.' : 'No current alerts.'}</p>}
-      <ul className="grid list-none gap-2 p-0">
+    <JoinRequestNotice pending={joining} />
+    <section aria-labelledby="care-alerts">
+      <h2 id="care-alerts" className="mt-0 mb-2 text-xl">Needs attention{queue.data && ` (${alerts.length})`}</h2>
+      {queue.loading && !queue.data && <Loading label="Loading alerts…" rows={5} />}
+      {queue.data && alerts.length === 0 && <Empty icon="check" title={joining ? 'No other alerts' : 'No current alerts'} level={3}>Urgent messages, late tasks, questions and callbacks appear here.</Empty>}
+      {alerts.length > 0 && <ul className="clinic-rows">
         {GROUPS.flatMap((group) => alerts.filter((alert) => groupOf(alert) === group.id).map((alert) => (
-          <li key={alert.key} data-testid="alert" className={`sheet clinic-banner !m-0 ${group.id === 'urgent' ? 'clinic-urgent' : ''}`}>
-            <Icon name={group.id === 'urgent' ? 'alert' : alert.callback ? 'phone' : 'bell'} />
+          <li key={alert.key} data-testid="alert" className="clinic-alert" data-tone={group.id === 'urgent' ? 'urgent' : undefined}>
+            <Icon name={group.id === 'urgent' ? 'alert' : alert.callback ? 'phone' : 'bell'} size={22} />
             <div>
-              <p className="text-sm font-semibold">{group.title}</p>
-              <Link to={`/clinic/patients/${alert.patientId}`} className="font-bold">{alert.patientName}</Link>
-              <p>{alert.title} · {alert.reasonText}</p>
+              <p className="flex flex-wrap items-baseline gap-x-3"><Link to={`/clinic/patients/${alert.patientId}`} className="text-lg font-bold">{alert.patientName}</Link><span className="tag" data-tone={group.id === 'urgent' ? 'urgent' : group.id === 'help' || group.id === 'late' ? 'late' : undefined}>{group.title}</span></p>
+              <p><strong>{alert.title}.</strong> {alert.reasonText}</p>
               {group.id === 'urgent' && <p className="font-semibold">{alert.accepted ? `${alert.accepted.by.name} is handling this.` : 'Nobody is handling this yet.'}</p>}
               {alert.callback && <p>{alert.type !== 'callback' && `Call back wanted. ${alert.callback.reasonText} `}{stamp(alert.callback.at)}</p>}
             </div>
             <Link className={`btn ${group.id === 'urgent' ? 'btn-urgent' : ''}`} aria-label={`Open follow-up for ${alert.patientName}: ${alert.title}`} to={`/clinic?item=${encodeURIComponent(alert.key)}`}>Open follow-up</Link>
           </li>
         )))}
-      </ul>
+      </ul>}
     </section>
   </>;
 }

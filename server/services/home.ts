@@ -35,7 +35,8 @@ function progress(kind: TaskKind, state: TaskState, reached: Set<TaskState>, lan
     understood: reached.has('understood'),
     arranged: reached.has('arranged'),
     done_reported: ['done_reported', 'done_elsewhere', 'report_received', 'reviewed', 'confirmed'].includes(state),
-    reviewed: ['reviewed', 'confirmed'].includes(state),
+    // A test done elsewhere can be confirmed without a report, so "the doctor saw it" is only said when it happened.
+    reviewed: state === 'reviewed' || (state === 'confirmed' && reached.has('reviewed')),
     confirmed: state === 'confirmed',
   };
   return Object.keys(done)
