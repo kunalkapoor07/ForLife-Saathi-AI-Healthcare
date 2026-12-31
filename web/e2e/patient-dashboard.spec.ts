@@ -24,6 +24,8 @@ async function expectTwoColumns(page: Page) {
 }
 
 async function expectOneColumn(page: Page) {
+  // A new language shows a loading page until all of it can change together.
+  await expect(page.locator('.patient-action')).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
   const cards = await page.locator('.patient-action').evaluateAll(elements => elements.map(element => {
     const { left, top, bottom } = element.getBoundingClientRect();
