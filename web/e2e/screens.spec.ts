@@ -111,6 +111,7 @@ test('open panels, drafts and the family view: axe clean, nothing sticks out', a
   await page.getByRole('button', { name: t('familyTitle') }).click();
   await check(true);
   await page.getByLabel(t('familyName')).fill('Test Relative');
+  await page.getByRole('radio', { name: t('rel_daughter') }).check();
   await page.getByRole('button', { name: t('familyShare') }).click();
   const href = await page.getByRole('link', { name: t('familyOpen') }).getAttribute('href');
   await check(true);

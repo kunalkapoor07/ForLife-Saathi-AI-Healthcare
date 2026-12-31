@@ -140,6 +140,7 @@ test('sharing with family takes one form, stopping takes two taps and kills the 
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   await page.getByLabel(en('familyName')).fill('Test Relative');
+  await page.getByRole('radio', { name: en('rel_daughter') }).check();
   await page.getByRole('button', { name: en('familyShare') }).click();
   const href = await page.getByRole('link', { name: en('familyOpen') }).getAttribute('href');
   const family = await context.newPage();

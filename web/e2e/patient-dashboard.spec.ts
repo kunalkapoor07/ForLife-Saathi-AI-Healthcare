@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LANG_NAME, ui } from '../../shared/i18n.ts';
+import { DEMO } from '../src/patient/demoWords.ts';
 import { expectNoAxeViolations, expectNoOverflow, rememberLang, startDemo } from './helpers.ts';
 
 async function expectTwoColumns(page: Page) {
@@ -101,7 +102,8 @@ test('the patient dashboard keeps the desktop card grid on phones', async ({ pag
 });
 
 const CALLBACK = { en: 'Ask the clinic to call me', hi: 'क्लिनिक से मुझे फ़ोन करने को कहें', kn: 'ನನಗೆ ಕರೆ ಮಾಡಲು ಕ್ಲಿನಿಕ್‌ಗೆ ಕೇಳಿ' };
-const SENT = { en: 'Your request was sent to the clinic.', hi: 'आपका अनुरोध क्लिनिक को भेज दिया गया है।', kn: 'ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.' };
+// The demo clinic gets the request, and nobody can call back.
+const SENT = { en: DEMO.en.callbackSent, hi: DEMO.hi.callbackSent, kn: DEMO.kn.callbackSent };
 
 test('with questions switched off, the patient gets a callback button and one way to call', async ({ page }) => {
   const demo = await startDemo(page);
@@ -321,10 +323,10 @@ test('the home card has a third answer, and only where the clinic can take it', 
   await third.click();
   await page.getByRole('button', { name: ui('en', 'help_feel_fine') }).click();
   await page.getByRole('button', { name: ui('en', 'confirmTellYes') }).click();
-  await expect(page.getByRole('status').filter({ hasText: ui('en', 'sentFine') })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: DEMO.en.sentFine })).toBeVisible();
   // Nothing is claimed as done: the clinic has a question to answer, so there are no steps to tick.
   const row = page.getByRole('main').locator('li').filter({ has: page.getByRole('heading', { name: title }) });
-  await expect(row).toContainText(ui('en', 'state_needs_help'));
+  await expect(row).toContainText(DEMO.en.state_needs_help);
   await expect(row.locator('.patient-steps')).toHaveCount(0);
 });
 
