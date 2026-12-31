@@ -78,7 +78,7 @@ export function Sheet({ title, onClose, children, wide, top, footer }: { title: 
       aria-labelledby={id}
       onCancel={(e) => { e.preventDefault(); close.current(); }}
       onClick={(e) => { if (e.target === ref.current) close.current(); }}
-      className={`m-auto open:flex max-h-[calc(100dvh-16px)] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl border-0 bg-white p-0 shadow-float ${wide ? 'max-w-[720px]' : 'max-w-[520px]'}`}
+      className={`m-auto open:flex max-h-[calc(100dvh/var(--scale)-16px)] w-[calc(100vw/var(--scale)-24px)] flex-col overflow-hidden rounded-3xl border-0 bg-white p-0 shadow-float ${wide ? 'max-w-[720px]' : 'max-w-[520px]'}`}
     >
       {top}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">

@@ -21,6 +21,10 @@ Colour never carries a meaning alone. A word or an icon says the same thing.
 
 One family, "Saathi": Anek Latin, Noto Sans Devanagari and Noto Sans Kannada, served by the app. Clinic pages use 16 px. Patient pages use 20, 23 or 27 px (A, A+ and A++). Hindi and Kannada get taller lines. Spacing is in px, so it does not grow with the text.
 
+## Wide windows
+
+Up to 1599 px wide nothing changes. From 1600 px the public pages use a wider column and the homepage photo stays inside it. From 2200 px `--scale` in `web/src/styles.css` makes every page larger in steps, so a large monitor, or a window zoomed out to 50%, is not mostly empty. Print is not scaled. `zoom` also multiplies `dvh` and `vw`: use `min-h-window` and `full-screen`, or divide by `--scale`. `web/e2e/wide-screens.spec.ts` checks this.
+
 ## Shape and depth
 
 - Corners: 8 px for controls, 12 to 16 px for panels, 20 px for dialogs and patient cards.

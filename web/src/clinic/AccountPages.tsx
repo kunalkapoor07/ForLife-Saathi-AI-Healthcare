@@ -125,7 +125,7 @@ export function AccountPages(){
  // The server answers in English. The other languages get their own line for the answers people meet here.
  const failure=action.error&&!usernameTaken?action.error:null;
  const rememberChoice=(!signup||kind==='patient')&&!recover&&!staffSignIn&&<label className="flex items-start gap-2"><input className="mt-1.5" type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{w.remember}<span className="block text-sm text-soft">{w.rememberHelp}</span></span></label>;
- return <div className="min-h-dvh bg-canvas" lang={lang}><div className="no-print"><PrototypeLabel lang={lang}/></div><main className="mx-auto max-w-[560px] px-5 py-6 md:py-10"><div className="no-print flex flex-wrap items-center justify-between gap-3"><Wordmark/><Link to="/" className="inline-flex min-h-11 items-center">{w.home}</Link></div>
+ return <div className="min-h-window bg-canvas" lang={lang}><div className="no-print"><PrototypeLabel lang={lang}/></div><main className="mx-auto max-w-[560px] px-5 py-6 md:py-10"><div className="no-print flex flex-wrap items-center justify-between gap-3"><Wordmark/><Link to="/" className="inline-flex min-h-11 items-center">{w.home}</Link></div>
  <div role="group" aria-label={w.language} className="no-print segmented mt-3">{UI_LANGS.map(l=><button key={l} type="button" lang={l} aria-pressed={l===lang} className="min-h-11" onClick={()=>{pickedLang=l;rememberAccountLang(l);setLang(l);}}>{LANG_NAME[l]}</button>)}</div>
  <section className="mt-4 rounded-xl border border-line bg-white p-5 sm:p-8">
  <h1 className="mt-0 mb-4 text-3xl">{signup?(linkInvite?w.createPatientTitle:w.createTitle):recover?w.recoverTitle:linkInvite?w.requestTitle:w.welcome}</h1>
