@@ -3,6 +3,27 @@
 /* The shell: one bar on a phone, a sidebar with the demo tools at its foot on a desktop. */
 .clinic-topbar { min-height: 60px; }
 .clinic-nav a { margin-bottom: 2px; }
+.clinic-key { padding: 1px 6px; border: 1px solid var(--color-line); border-radius: 6px; color: var(--color-soft); font-family: inherit; font-size: .8rem; line-height: 1.4; }
+.clinic-toast { bottom: 16px; }
+.clinic-found { list-style: none; margin: 0; padding: 0; }
+.clinic-found li + li { border-top: 1px solid var(--color-hair); }
+.clinic-found a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; color: var(--color-ink); text-decoration: none; }
+.clinic-found a:hover { background: var(--color-wash); }
+
+/* On a phone the daily pages and the menu stay in reach of the thumb. The menu opens above them. */
+@media (max-width: 1023px) {
+  .clinic-shell { --bar: 0px; }
+  .clinic-shell[data-bar] { --bar: calc(60px + env(safe-area-inset-bottom)); }
+  .clinic-shell[data-bar] .clinic-main { padding-bottom: calc(var(--bar) + 32px); }
+  .clinic-toast { bottom: calc(var(--bar) + 12px); }
+  .clinic-bar { position: fixed; inset: auto 0 0; z-index: 30; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: var(--bar); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--color-line); background: #fff; }
+  .clinic-bar > * { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; border: 0; background: transparent; color: var(--color-soft); font-size: .82rem; font-weight: 600; text-decoration: none; }
+  .clinic-bar > :is([aria-current='page'], [aria-expanded='true']) { color: var(--color-pen); box-shadow: inset 0 3px var(--color-pen); }
+  .clinic-nav { position: fixed; inset: auto 0 var(--bar); z-index: 29; max-height: calc(100dvh - var(--bar) - 56px); overflow-y: auto; padding-top: 12px; border-top: 1px solid var(--color-line); border-radius: 16px 16px 0 0; background: #fff; box-shadow: var(--shadow-float); }
+  .clinic-shell[data-bar] .clinic-nav > .clinic-nav-daily { display: none; }
+  /* What the keyboard reaches never hides behind the bar. */
+  html:has(.clinic-shell[data-bar]) { scroll-padding-bottom: 76px; }
+}
 .clinic-nav-group { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--color-hair); }
 .clinic-nav-foot { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-hair); }
 .clinic-demo { display: grid; justify-items: start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--color-canvas); color: var(--color-soft); }
@@ -58,7 +79,10 @@
 .clinic-work-item + .clinic-work-item { border-top: 1px solid var(--color-hair); }
 .clinic-work-owner { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; font-size: .95rem; }
 .clinic-work-owner svg { flex: none; margin-top: 3px; color: var(--color-soft); }
-.clinic-work-owner[data-none] { color: var(--color-soft); }
+.clinic-work-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--color-paper); color: var(--color-ink); text-align: start; }
+.clinic-work-rest:hover { background: var(--color-wash); }
+.clinic-work-rest svg { color: var(--color-pen); transform: rotate(90deg); }
+.clinic-narrow { margin-inline-start: auto; }
 .clinic-work-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 4px 8px; }
 .clinic-work-actions > :first-child:not(.clinic-more) { flex: 1 1 150px; width: auto; }
 .clinic-work-wait { display: grid; place-items: center; min-height: 44px; margin: 0; color: var(--color-soft); font-weight: 600; }
@@ -116,6 +140,18 @@
 /* The patient page. */
 .clinic-task { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 16px; }
 .clinic-task-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.clinic-results { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+.clinic-results table { width: 100%; border-collapse: collapse; }
+.clinic-results :is(th, td) { padding: 8px 14px; text-align: end; white-space: nowrap; }
+.clinic-results tr > th:first-child { position: sticky; left: 0; background: #fff; text-align: start; white-space: normal; }
+.clinic-results thead th { color: var(--color-soft); font-size: .91rem; font-weight: 600; }
+.clinic-results tbody tr { border-top: 1px solid var(--color-hair); }
+.clinic-results th span { display: block; color: var(--color-soft); font-size: .91rem; font-weight: 450; }
+.clinic-results td { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.clinic-results td:last-child { font-weight: 700; }
+.clinic-import { max-height: 340px; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-line); border-radius: 12px; }
+.clinic-import li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; }
+.clinic-import li + li { border-top: 1px solid var(--color-hair); }
 .clinic-share { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; }
 .clinic-share dt { color: var(--color-soft); }
 .clinic-share dd { margin: 0; }
@@ -148,6 +184,8 @@
 
 @media (max-width: 649px) {
   .clinic-figures > span { display: none; }
+  .clinic-queue-group:not([data-priority='urgent']) [data-hint] { display: none; }
+  .clinic-tools-form:not([data-narrowing], .clinic-tools-short) label:not(.clinic-search) { display: none; }
 }
 
 /* Where the only button is "More", it stands beside the words. */
@@ -157,6 +195,7 @@
 }
 
 @media (min-width: 650px) {
+  .clinic-narrow { display: none; }
   .clinic-also a:not(:first-child) { margin-inline-start: 18px; }
   .clinic-work-row { padding-inline: 16px; }
   .clinic-work-item { grid-template-columns: 58px minmax(0, 1fr) minmax(270px, 30%); }

@@ -18,6 +18,9 @@ const OPTIONS: Array<{ reason: VaccineReason; hint: string }> = [
   { reason: 'later', hint: 'Comes back in 3 months.' },
 ];
 
+/** The panel shows this many until someone opens it. Due ones come first. */
+const FOLD = 3;
+
 function lastDose(item: VaccineItem) {
   if (!item.last) return 'No earlier dose recorded.';
   return item.last.from === 'task' ? `Last dose confirmed here on ${day(item.last.on)}.` : `Last dose on ${day(item.last.on)}, recorded by the doctor.`;
@@ -33,11 +36,14 @@ function When({ item }: { item: VaccineItem }) {
 /** On the patient page. `version` changes when the page reloads, so a vaccine confirmed there moves on here too. */
 export function VaccinePanel({ id, name, version }: { id: string; name: string; version: unknown }) {
   const { api, role, say } = useClinic();
-  const { data, error, reload } = useLoad(() => api.patientVaccines(id), [api, id, version]);
+  const { data, error, reload } = useLoad(() => api.patientVaccines(id), [api, id, version], [api, `vaccines:${id}`]);
   const [deciding, setDeciding] = useState<VaccineItem | null>(null);
+  const [all, setAll] = useState(false);
   const act = useAction();
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The vaccine list could not load" /> : null;
-  const { items, onPlan, decisions } = data;
+  const { onPlan, decisions } = data;
+  const isDue = (item: VaccineItem) => Number(item.status === 'due' && !!item.dueOn);
+  const items = [...data.items].sort((a, b) => isDue(b) - isDue(a));
   if (!items.length && !decisions.length) return null;
   const doctor = role === 'doctor';
 
@@ -47,7 +53,7 @@ export function VaccinePanel({ id, name, version }: { id: string; name: string; 
       <p className="mt-0 text-soft">From age and past doses only. Check conditions, allergies and medicines yourself. {name} does not see this list.</p>
       {act.error && <ErrorNote error={act.error} />}
       <ul className="m-0 list-none p-0">
-        {items.map((item) => (
+        {(all ? items : items.slice(0, FOLD)).map((item) => (
           <li key={item.vaccine} data-testid="vaccine" className="border-t border-line py-3">
             <p className="m-0 flex flex-wrap items-center gap-2"><strong className="text-lg">{item.title}</strong><When item={item} /></p>
             <p className="mt-1 mb-0">{item.reason}</p>
@@ -64,6 +70,7 @@ export function VaccinePanel({ id, name, version }: { id: string; name: string; 
           </li>
         ))}
       </ul>
+      {items.length > FOLD && <button className="btn btn-plain w-full border-t border-line" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer vaccines' : `Show all ${items.length} vaccines`}</button>}
       {items.length > 0 && !doctor && <p className="mb-0 border-t border-line pt-3">The doctor decides on these.</p>}
       {onPlan.length > 0 && <p className="mb-0 border-t border-line pt-3">Already on a plan: {onPlan.map((p) => `${p.title}${p.draft ? ' (draft)' : ''}`).join(', ')}.</p>}
       {decisions.length > 0 && (
@@ -126,7 +133,7 @@ function DecideSheet({ id, item, onClose, onDone }: { id: string; item: VaccineI
 /** Everyone with a vaccine to discuss. Started courses and the next visits come first. */
 export function VaccineList() {
   const { api, tick, me } = useClinic();
-  const { data, error, reload } = useLoad(() => api.vaccines(), [api, tick]);
+  const { data, error, reload } = useLoad(() => api.vaccines(), [api, tick], [api, 'vaccines']);
   const [show, setShow] = useState<'all' | 'repeat' | 'visit'>('all');
   const rows = (data?.patients ?? []).filter((p) => show === 'all' || (show === 'visit' ? p.nextVisitOn !== null : p.items.some((i) => i.last)));
   return (

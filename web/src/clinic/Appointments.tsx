@@ -39,12 +39,12 @@ const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i /
 
 export function Appointments() {
   const { api, tick, me, say } = useClinic();
-  const load = useLoad(() => api.appointments(), [api, tick]);
-  const patients = useLoad(() => api.patients(), [api, tick]);
-  const doctors = useLoad(() => api.doctors(), [api, tick]);
-  const blocks = useLoad(() => api.appointmentBlocks(), [api, tick]);
-  const schedule = useLoad(() => api.schedule(), [api, tick]);
-  const vaccines = useLoad(() => api.vaccines(), [api, tick]);
+  const load = useLoad(() => api.appointments(), [api, tick], [api, 'appointments']);
+  const patients = useLoad(() => api.patients(), [api, tick], [api, 'patients']);
+  const doctors = useLoad(() => api.doctors(), [api, tick], [api, 'doctors']);
+  const blocks = useLoad(() => api.appointmentBlocks(), [api, tick], [api, 'blocks']);
+  const schedule = useLoad(() => api.schedule(), [api, tick], [api, 'schedule']);
+  const vaccines = useLoad(() => api.vaccines(), [api, tick], [api, 'vaccines']);
   /** Shown on the patient's next visit only, so the doctor sees it before that visit. */
   const toDiscuss = (appointment: Appointment) => (appointment.status !== 'booked' ? 0
     : vaccines.data?.patients.find((row) => row.patientId === appointment.patientId && row.nextVisitOn === appointment.day)?.items.length ?? 0);

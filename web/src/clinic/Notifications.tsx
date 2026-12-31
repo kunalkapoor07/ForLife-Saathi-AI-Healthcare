@@ -12,7 +12,7 @@ import { GROUPS, groupOf, needsAttention } from './words.ts';
 /** A short view of the worklist. Nothing is handled here: each alert opens its own work item. */
 export function Notifications() {
   const { api, tick, countWork } = useClinic();
-  const queue = useLoad(() => api.worklist(), [api, tick]);
+  const queue = useLoad(() => api.worklist(), [api, tick], [api, 'worklist']);
   const joining = useJoinRequests();
   const alerts = needsAttention(queue.data?.items ?? []);
   useEffect(() => { if (queue.data) countWork(queue.data.items); }, [queue.data, countWork]);
@@ -35,7 +35,7 @@ export function Notifications() {
               {group.id === 'urgent' && <p className="font-semibold">{alert.accepted ? `${alert.accepted.by.name} is handling this.` : 'Nobody is handling this yet.'}</p>}
               {alert.callback && <p>{alert.type !== 'callback' && `Call back wanted. ${alert.callback.reasonText} `}{stamp(alert.callback.at)}</p>}
             </div>
-            <Link className={`btn ${group.id === 'urgent' ? 'btn-urgent' : ''}`} aria-label={`Open follow-up for ${alert.patientName}: ${alert.title}`} to={`/clinic?item=${encodeURIComponent(alert.key)}`}>Open follow-up</Link>
+            <Link className={`btn ${group.id === 'urgent' ? 'btn-urgent' : 'btn-plain'}`} aria-label={`Open follow-up for ${alert.patientName}: ${alert.title}`} to={`/clinic?item=${encodeURIComponent(alert.key)}`}>Open<span className="max-sm:hidden"> follow-up</span></Link>
           </li>
         )))}
       </ul>}

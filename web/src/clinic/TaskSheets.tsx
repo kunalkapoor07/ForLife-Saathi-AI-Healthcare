@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ClinicTask, ContactChannel, ContactOutcome, FamilyContact, Lang, TaskState } from '../../../shared/types.ts';
+import { addMonths } from '../lib/dates.ts';
+import { go } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { copyText, ErrorNote, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -96,6 +98,40 @@ export function MoveSheet({ taskId, title, to, noteExpected, noteRequired, headi
         <button className={`btn min-h-11 px-5 ${to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} disabled={act.busy || (noteRequired && !note.trim())} onClick={() => void act.run(async () => { const after = await api.move(taskId, to, note.trim() || undefined); onDone(`${title}: ${MOVE[to].toLowerCase()}.`, after); })}>{MOVE[to]}</button>
         <button className="btn min-h-11" onClick={onClose}>Cancel</button>
       </div>
+    </Sheet>
+  );
+}
+
+const MONTHS_AHEAD = [3, 6, 12];
+/** Drafts the same check again for a later day. The clinic chooses the day: nothing is suggested, and the doctor approves the draft like any other. */
+export function NextCheckSheet({ task, onClose }: { task: Pick<ClinicTask, 'patientId' | 'title' | 'templateKey'>; onClose: () => void }) {
+  const { api, me } = useClinic();
+  const [dueOn, setDueOn] = useState('');
+  const act = useAction();
+  return (
+    <Sheet title={`Plan the next one: ${task.title}`} onClose={onClose}>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        void act.run(async () => {
+          const { planId } = await api.manualPlan(task.patientId, '');
+          try {
+            await api.addTask(planId, { templateKey: task.templateKey, ...(task.templateKey === 'custom' ? { title: task.title } : {}), dueOn });
+          } catch (error) {
+            // Never leave an empty draft on the doctor's list.
+            await api.discard(planId).catch(() => undefined);
+            throw error;
+          }
+          go(`/clinic/patients/${task.patientId}/plan?draft=${planId}`);
+        });
+      }}>
+        <div role="group" aria-label="When" className="flex flex-wrap gap-2">
+          {MONTHS_AHEAD.map((n) => { const day = addMonths(me.today, n); return <button key={n} type="button" className="btn min-h-11 flex-1" aria-pressed={dueOn === day} onClick={() => setDueOn(day)}>In {n} months</button>; })}
+        </div>
+        <label className="mt-3 block font-semibold">Due by<input type="date" className="field mt-1 font-normal" required min={me.today} value={dueOn} onChange={(event) => setDueOn(event.target.value)} /></label>
+        <p className="mb-0 text-soft">This makes a draft plan. The patient sees nothing until the doctor approves it.</p>
+        {act.error && <ErrorNote error={act.error} title="The draft was not made" />}
+        <div className="mt-4 flex gap-3"><button className="btn btn-pen min-h-11 px-5" disabled={!dueOn || act.busy}>Make the draft</button><button type="button" className="btn min-h-11" onClick={onClose}>Cancel</button></div>
+      </form>
     </Sheet>
   );
 }

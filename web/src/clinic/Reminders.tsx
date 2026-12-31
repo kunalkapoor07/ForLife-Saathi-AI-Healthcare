@@ -33,8 +33,8 @@ const readAloud=(text:string,language:Job['language'])=>{
  speechSynthesis.speak(utterance);
 };
 export function Reminders(){
- const {demo,role,tick,say}=useClinic(),token=demo.sessions[role],base='/api/clinic/operations';
- const load=useLoad(()=>call<Data>('GET',base+'/reminders',token),[token,tick]),action=useAction();
+ const {api,demo,role,tick,say}=useClinic(),token=demo.sessions[role],base='/api/clinic/operations';
+ const load=useLoad(()=>call<Data>('GET',base+'/reminders',token),[token,tick],[api,'reminders']),action=useAction();
  const [filter,setFilter]=useState('all'),[search,setSearch]=useState(''),[active,setActive]=useState(''),[outcome,setOutcome]=useState('understood'),[utterance,setUtterance]=useState(''),[classification,setClassification]=useState('');
  const [source,setSource]=useState('all');
  const jobs=load.data?.jobs??[],history=load.data?.history??[];

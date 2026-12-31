@@ -329,6 +329,7 @@
   }
 
   /* Something that opens in place */
+  .patient-steps-fold > summary { padding-block: 12px; color: var(--color-pen); font-weight: 600; cursor: pointer; }
   .patient-fold {
     border: 1px solid var(--color-line);
     border-radius: var(--radius-xl);

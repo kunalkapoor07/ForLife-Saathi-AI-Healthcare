@@ -20,6 +20,9 @@ test('the weekly review names an owner for a stuck item, and the overview shows 
   await expect(page.getByRole('heading', { name: 'Who has what' })).toBeVisible();
 
   await page.goto('/clinic');
+  // On a phone the two lists wait behind one button.
+  await expect(page.getByLabel('Show')).toBeHidden();
+  await page.getByRole('button', { name: 'Filters' }).click();
   await page.getByLabel('Show').selectOption({ label: 'Ravi Kumar' });
   await expect(page.getByTestId('work-row')).toHaveCount(1);
   await expect(page.getByTestId('work-row')).toContainText('Next step: Ravi Kumar');

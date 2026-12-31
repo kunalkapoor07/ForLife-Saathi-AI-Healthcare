@@ -42,6 +42,14 @@ One family, "Saathi": Anek Latin, Noto Sans Devanagari and Noto Sans Kannada, se
 | `ErrorNote`, `PatientError` | What failed, and a way to try again |
 | `Sheet` | A dialog. On phones it rises from the bottom |
 
+## Less on a screen
+
+- One main button for each task, the same on the Overview and on the patient page. Everything else is under "More".
+- The Overview shows one follow-up per patient in full. The others are named in one line. Urgent items, requests for help and items for the doctor are never folded, and a search or filter shows everything.
+- Say what is there, not what is missing: no "No owner yet" on every row.
+- On phones and tablets the clinic has a bar at the bottom. Pages where people write (plan, call, report) do not, because they need the space. Anything fixed to the bottom has to stand above `--bar`.
+- A list that opens again shows what it had a moment ago and refreshes at once (`useLoad` with `keepAs`). Pages where someone writes or approves never do this.
+
 ## Words
 
 Short, plain sentences in sentence case. A button says what it does. "Done" from a patient is never written as "confirmed". A patient page says who acts next.
