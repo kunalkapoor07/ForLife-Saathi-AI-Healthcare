@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { DayLeaf, ListenButton, PageLeaf, PatientError, StepList } from './parts.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import type { PatientCtx } from './usePatient.ts';
+import { saveToCalendar } from './saveToCalendar.ts';
 
 const isOpen = (x: PatientTask) => x.step === 'to_do' || x.step === 'arranged';
 const byDate = (a: PatientTask, b: PatientTask) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
@@ -217,7 +218,9 @@ function StatusRow({ task, ctx: { t, lang }, busy, onUndo, travel }: { travel?: 
       <h3 className="m-0 text-[1.1rem]">{task.title}</h3>
       <p className={`mt-1 mb-0 flex items-start gap-2 ${done ? 'font-semibold text-leaf' : ''}`}>{done && <Icon name="check" size="1.4em" />}{t(`state_${task.state}`)}</p>
       {travel}
-      {(done || task.step === 'waiting_for_clinic') && <StepList task={task} lang={lang} label={t('whereStands')} />}
+      {task.step === 'waiting_for_clinic' && <StepList task={task} lang={lang} label={t('whereStands')} />}
+      {/* Nothing is left to do here, so the steps wait until someone wants to look back. */}
+      {done && <details className="patient-steps-fold"><summary>{t('whereStands')}</summary><StepList task={task} lang={lang} label={t('whereStands')} /></details>}
       {task.allowed.includes('undo') && <button className="btn mt-4 min-h-14 px-5" disabled={busy} onClick={onUndo}>{t('undo')}</button>}
     </li>
   );
@@ -260,31 +263,6 @@ const COPY = {
 } as const;
 type JournalItem = { id: string; symptom: number; severity: number; date: string };
 
-// Calendar uses the date and time entered by the user, not an inferred clinical recommendation.
-function calendarReminder(title: string, description: string, day: string, time: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) return;
-  const local = new Date(day + 'T' + time);
-  if (!Number.isFinite(local.getTime())) return;
-  const escape = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d+/g, '');
-  const alarm = ['BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + escape(title), 'END:VALARM'];
-  const fold = (line: string) => {
-    const encoder = new TextEncoder();
-    let output = '', bytes = 0;
-    for (const ch of line) {
-      const size = encoder.encode(ch).length;
-      if (bytes + size > 75) { output += '\r\n '; bytes = 1; }
-      output += ch; bytes += size;
-    }
-    return output;
-  };
-  const payload = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Saathi//Care Tools Demo//EN','BEGIN:VEVENT', 'UID:' + crypto.randomUUID() + '@saathi.demo', 'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(local), 'DTEND:' + stamp(new Date(local.getTime() + 15 * 60000)), 'SUMMARY:' + escape(title), 'DESCRIPTION:' + escape(description), ...alarm, 'END:VEVENT','END:VCALENDAR',''].map(fold).join('\r\n');
-  const url = URL.createObjectURL(new Blob([payload], { type: 'text/calendar;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = 'saathi-reminder.ics'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function PatientTools({ ctx }: { ctx: PatientCtx }) {
   const { lang, home } = ctx;
   const c = COPY[lang];
@@ -305,7 +283,7 @@ export function PatientTools({ ctx }: { ctx: PatientCtx }) {
       {tasks.length === 0 && <p>{c.noTasks}</p>}
       {tasks.length > 0 && <form className="grid gap-3" onSubmit={(event) => {
         event.preventDefault();
-        if (task) calendarReminder(c.task, c.description, day, time);
+        if (task) saveToCalendar({ title: c.task, description: c.description, start: new Date(`${day}T${time}`), minutes: 15, alarms: ['-PT30M'], file: 'saathi-reminder.ics' });
       }}>
         <label className="block font-semibold">{c.choose}
           <select className="field mt-2 w-full" required value={taskId} onChange={(event) => setTaskId(event.target.value)}>

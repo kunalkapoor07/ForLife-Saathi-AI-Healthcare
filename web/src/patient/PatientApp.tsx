@@ -22,6 +22,7 @@ import { DayLeaf, LanguageFirst, ListenButton, PageControls, PatientError, Patie
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import { isDeadLink, usePatient, useToken, type PatientCtx } from './usePatient.ts';
 import './patient-portal.css';
+import { saveToCalendar } from './saveToCalendar.ts';
 
 type View = 'home' | 'ask' | 'family' | 'reports' | 'care' | 'appointments' | 'settings' | 'reminders' | 'timeline';
 
@@ -232,9 +233,9 @@ const WORDS = {
  kn:{hello:'ನಮಸ್ಕಾರ',care:'ನನ್ನ ಆರೈಕೆ ಯೋಜನೆ',settings:'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',next:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್',none:'ಮುಂದಿನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇಲ್ಲ',pending:'ಬಾಕಿ ಆರೈಕೆ ಕೆಲಸಗಳು',more:'ಇತರ ಸಾಧನಗಳು ಮತ್ತು ಫೋನ್ ಪರಿಶೀಲನೆ',signout:'ಸೈನ್ ಔಟ್',askDisabled:'ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ನಲ್ಲಿ ಸಾಥಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ.',help:'ಬದಲಾವಣೆಗಾಗಿ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.',loading:'ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',purposes:{consultation:'ಸಮಾಲೋಚನೆ',follow_up:'ಮುಂದಿನ ಭೇಟಿ',report_review:'ವರದಿ ಪರಿಶೀಲನೆ',other:'ಕ್ಲಿನಿಕ್ ಭೇಟಿ'},statuses:{booked:'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',completed:'ಪೂರ್ಣಗೊಂಡಿದೆ',cancelled:'ರದ್ದಾಗಿದೆ'}}
 };
 const DETAILS = {
-  en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed', details: 'See details', also: 'Also here', demoMenu: 'Demo' },
-  hi: { skip: 'मुख्य सामग्री पर जाएँ', upcoming: 'आगामी', history: 'पिछली और रद्द अपॉइंटमेंट', noContact: 'क्लिनिक का फ़ोन नंबर उपलब्ध नहीं है', demo: 'क्लिनिक डेमो', noShow: 'छूट गई', details: 'पूरी जानकारी', also: 'यहाँ और भी', demoMenu: 'डेमो' },
-  kn: { skip: 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ', upcoming: 'ಮುಂಬರುವ ಭೇಟಿಗಳು', history: 'ಹಿಂದಿನ ಮತ್ತು ರದ್ದಾದ ಭೇಟಿಗಳು', noContact: 'ಕ್ಲಿನಿಕ್‌ನ ಫೋನ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ', demo: 'ಕ್ಲಿನಿಕ್ ಡೆಮೊ', noShow: 'ತಪ್ಪಿದ ಭೇಟಿ', details: 'ವಿವರ ನೋಡಿ', also: 'ಇಲ್ಲಿ ಇನ್ನೂ ಇದೆ', demoMenu: 'ಡೆಮೊ' },
+  en: { skip: 'Skip to main content', upcoming: 'Upcoming', history: 'Past and cancelled appointments', noContact: 'Clinic phone number unavailable', demo: 'Clinic demo', noShow: 'Missed', details: 'See details', also: 'Also here', demoMenu: 'Demo', toCalendar: 'Add to my calendar', calendarNote: 'Open the downloaded file to save the visit. If the clinic changes the time, add it again.', calendarText: 'Saved from Saathi. To change the visit, call your clinic.' },
+  hi: { skip: 'मुख्य सामग्री पर जाएँ', upcoming: 'आगामी', history: 'पिछली और रद्द अपॉइंटमेंट', noContact: 'क्लिनिक का फ़ोन नंबर उपलब्ध नहीं है', demo: 'क्लिनिक डेमो', noShow: 'छूट गई', details: 'पूरी जानकारी', also: 'यहाँ और भी', demoMenu: 'डेमो', toCalendar: 'मेरे कैलेंडर में जोड़ें', calendarNote: 'सेव करने के लिए डाउनलोड हुई फ़ाइल खोलें। क्लिनिक समय बदले तो इसे फिर से जोड़ें।', calendarText: 'साथी से सेव किया गया। बदलाव के लिए अपने क्लिनिक को फ़ोन करें।' },
+  kn: { skip: 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ', upcoming: 'ಮುಂಬರುವ ಭೇಟಿಗಳು', history: 'ಹಿಂದಿನ ಮತ್ತು ರದ್ದಾದ ಭೇಟಿಗಳು', noContact: 'ಕ್ಲಿನಿಕ್‌ನ ಫೋನ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ', demo: 'ಕ್ಲಿನಿಕ್ ಡೆಮೊ', noShow: 'ತಪ್ಪಿದ ಭೇಟಿ', details: 'ವಿವರ ನೋಡಿ', also: 'ಇಲ್ಲಿ ಇನ್ನೂ ಇದೆ', demoMenu: 'ಡೆಮೊ', toCalendar: 'ನನ್ನ ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಿ', calendarNote: 'ಉಳಿಸಲು ಡೌನ್‌ಲೋಡ್ ಆದ ಫೈಲ್ ತೆರೆಯಿರಿ. ಕ್ಲಿನಿಕ್ ಸಮಯ ಬದಲಿಸಿದರೆ ಮತ್ತೆ ಸೇರಿಸಿ.', calendarText: 'ಸಾಥಿಯಿಂದ ಉಳಿಸಲಾಗಿದೆ. ಬದಲಾವಣೆಗೆ ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ.' },
 };
 const patientWords=(lang:PatientCtx['lang'])=>({...WORDS[lang], ...DETAILS[lang], statuses: {...WORDS[lang].statuses, no_show: DETAILS[lang].noShow}});
 
@@ -343,6 +344,7 @@ function PatientOverview({ ctx, open, onSent, menu }: { ctx: PatientCtx; open: (
 function PatientAppointments({ ctx, recordId }: { ctx: PatientCtx; recordId: string | undefined }) {
   const { lang, t, home } = ctx, w = patientWords(lang), own = ownerWords(home, lang), load = useLoad(() => ctx.api.appointments(), [ctx.api]);
   const act = useAction();
+  const [added, setAdded] = useState<string | null>(null);
   const answer = (id: string, reply: VisitReply) => void act.run(async () => { await ctx.api.replyToVisit(id, reply); await load.reload(); });
   const started = (a: { day: string; slot: string }) => a.day === home.today && a.slot <= timeNow();
   type Visit = NonNullable<typeof load.data>['appointments'][number];
@@ -363,6 +365,12 @@ function PatientAppointments({ ctx, recordId }: { ctx: PatientCtx; recordId: str
           {a.patientReply !== 'coming' && <button className="btn btn-xl btn-pen w-full" disabled={act.busy} aria-label={`${own.coming}: ${visitDate(a.day, a.slot, lang)}`} onClick={() => answer(a.id, 'coming')}>{own.coming}</button>}
           {a.patientReply !== 'change' && <button className="btn btn-xl w-full" disabled={act.busy} aria-label={`${own.change}: ${visitDate(a.day, a.slot, lang)}`} onClick={() => answer(a.id, 'change')}>{own.change}</button>}
         </div>}
+        <button className="btn btn-xl btn-plain mt-3 w-full" aria-label={`${w.toCalendar}: ${visitDate(a.day, a.slot, lang)}`} onClick={() => {
+          // Clinic times are Indian times, wherever the phone is. The entry never says what the visit is for.
+          saveToCalendar({ id: `visit-${a.id}`, title: w.purposes.other, description: w.calendarText, start: new Date(`${a.day}T${a.slot}:00+05:30`), minutes: a.minutes, alarms: ['-P1D', '-PT2H'], file: 'saathi-visit.ics' });
+          setAdded(a.id);
+        }}><Icon name="calendar" />{w.toCalendar}</button>
+        {added === a.id && <p role="status" className="mt-1 mb-0 text-soft">{w.calendarNote}</p>}
       </>}
     </li>))}</ul>;
   const canRequest = home.role === 'patient' || home.canAct;
