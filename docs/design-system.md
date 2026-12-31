@@ -19,7 +19,7 @@ Colour never carries a meaning alone. A word or an icon says the same thing.
 
 ## Type
 
-One family, "Saathi": Anek Latin, Noto Sans Devanagari and Noto Sans Kannada, served by the app. Clinic pages use 16 px. Patient pages use 20, 23 or 27 px (A, A+ and A++). Hindi and Kannada get taller lines. Spacing is in px, so it does not grow with the text.
+One family, "Saathi": Anek Latin, Noto Sans Devanagari and Noto Sans Kannada, served by the app. The language buttons use two small fonts with only their own words, so an English page does not download the Hindi and Kannada fonts (`scripts/language-names-font.sh`). Clinic pages use 16 px. Patient pages use 20, 23 or 27 px (A, A+ and A++). Hindi and Kannada get taller lines. Spacing is in px, so it does not grow with the text.
 
 ## Wide windows
 

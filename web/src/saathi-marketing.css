@@ -114,9 +114,13 @@
 .sm-part p { margin: 0 0 12px; }
 
 /* Guided demo */
-.sm-demo { padding-block: clamp(28px, 4vw, 56px) 48px; }
-.sm-demo h1 { font-size: clamp(2.1rem, 4.2vw, 3.6rem); }
-.sm-tour { margin-top: 28px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+.sm-demo { padding-block: clamp(16px, 1.4vw, 32px) 48px; }
+.sm-demo > .sm-lead { max-width: 100ch; margin-top: 10px; }
+.sm-demo h1 { font-size: clamp(1.9rem, 3.2vw, 3rem); }
+.sm-tour .sm-phone { padding-top: 24px; }
+.sm-tour .sm-phone-tools { margin: 14px 0 0; }
+.sm-tour .sm-phone .page-leaf-strip { padding-block: 12px 6px; }
+.sm-tour { margin-top: 20px; scroll-margin-top: 8px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
 .sm-tour-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; border-bottom: 1px solid var(--color-line); list-style: none; }
 .sm-tour-steps button { position: relative; display: flex; width: 100%; min-height: 64px; align-items: center; justify-content: center; gap: 10px; padding: 8px 4px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--color-soft); font-weight: 600; line-height: 1.2; text-align: left; }
 .sm-tour-steps li:first-child button { border-top-left-radius: 11px; }
@@ -139,7 +143,7 @@
 .sm-handover { display: flex; max-width: 68ch; gap: 8px; margin: 10px 0 0; color: var(--color-leaf); font-size: 1.1rem; font-weight: 600; }
 .sm-preview > svg { align-self: start; margin-top: 2px; }
 .sm-preview { margin-top: 14px; border-color: var(--color-pen); }
-.sm-step-text { max-width: 68ch; margin: 8px 0 24px; font-size: 1.1rem; }
+.sm-step-text { max-width: 84ch; margin: 8px 0 20px; font-size: 1.1rem; }
 .sm-tour-foot { display: grid; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--color-hair); }
 .sm-tour-foot > p { min-height: 1.45em; margin: 0; font-weight: 600; }
 .sm-tour-foot > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
@@ -149,12 +153,12 @@
 .sm-note mark { padding: 1px 0; border-bottom: 2px solid var(--color-pen); background: var(--color-wash); color: inherit; }
 .sm-note sup { font-weight: 700; line-height: 0; }
 .sm-drafts { display: grid; margin: 0; padding: 0; border-bottom: 1px solid var(--color-line); list-style: none; }
-.sm-drafts > li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px 16px; padding-block: 16px; border-top: 1px solid var(--color-line); }
+.sm-drafts > li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px 16px; padding-block: 12px; border-top: 1px solid var(--color-line); }
 .sm-drafts p { margin: 0; }
 .sm-drafts [role='group'] { display: flex; flex-wrap: wrap; grid-column: 2; gap: 8px; }
 .sm-drafts [data-removed] h4 { text-decoration: line-through; }
 .sm-drafts .btn[aria-pressed='true']:first-child:not(:disabled) { border-color: var(--color-leaf); background: var(--color-leaf-wash); }
-.sm-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; margin-top: 20px; }
+.sm-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; margin-top: 14px; }
 .sm-settled { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-leaf); font-weight: 650; }
 
 .sm-phone { width: 100%; max-width: 380px; margin-inline: auto; padding: 12px; border: 8px solid var(--color-ink); border-radius: 32px; background: var(--color-canvas); font-size: 18px; }
@@ -232,6 +236,15 @@
 .sm-doors p { margin: 0; color: var(--color-soft); }
 
 @media (min-width: 480px) { .sm-launchers { display: flex; flex-wrap: wrap; } }
+@media (max-width: 767px) {
+  /* The decision comes first on a phone; the note it came from is quoted in each task and stands in full below. */
+  .sm-draft-note { order: 1; }
+  .sm-tour-panel { padding-top: 14px; }
+  .sm-step-total { display: none; }
+  .sm-step-text, .sm-handover { font-size: 1rem; }
+  .sm-step-text { margin-bottom: 14px; }
+  .sm-tour .sm-phone-body p { margin-block: 4px 10px; }
+}
 @media (max-width: 639px) {
   .sm-from-tablet { display: none; }
   .sm-tour-foot > div > * { flex: 1 1 auto; }
@@ -265,6 +278,8 @@
 }
 @media (min-width: 800px) { .sm-tour-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }
 @media (min-width: 1024px) {
+  .sm-drafts > li { grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; }
+  .sm-drafts [role='group'] { grid-column: 3; }
   .sm-draft { grid-template-columns: 5fr 7fr; gap: 40px; }
   .sm-honest { grid-template-columns: 5fr 7fr; gap: 72px; }
 
@@ -287,5 +302,3 @@
 /* Wide windows, also from zooming out. The page column grows (and --scale in styles.css grows everything with it), so the page never becomes a thin strip. */
 @media (min-width: 1600px) { .saathi-marketing { --page: 1360px; } }
 @media (min-width: 2200px) { .saathi-marketing { --page: 1560px; } }
-
-.saathi-marketing:has(.sm-hero):not([data-settled]) :is(:lang(hi), :lang(kn)) { font-family: system-ui, sans-serif; }
