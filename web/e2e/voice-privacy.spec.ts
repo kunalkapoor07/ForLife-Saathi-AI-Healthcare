@@ -54,7 +54,7 @@ test('withdrawal immediately stops recognition even if saving fails, and can be 
   const headers = await openAsk(page);
   await page.getByRole('button', { name: en('askTapMic') }).click();
   await page.getByRole('button', { name: en('voiceNoticeYes') }).click();
-  await expect(page.getByRole('button', { name: en('askListening') })).toBeVisible();
+  await expect(page.getByText(en('askListening'))).toBeVisible();
   expect((await counters(page)).starts).toBe(1);
   await page.route('**/api/p/consent', (route) => route.abort());
   await page.getByRole('button', { name: en('voiceRevoke') }).click();

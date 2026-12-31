@@ -72,6 +72,11 @@ export function LanguageFirst({ current, onPick }: { current: Lang; onPick: (l: 
   );
 }
 
+/** When the plan could not be loaded in the new language, the one before it is still here. */
+export function LanguageBack({ lang, label, onPick }: { lang: Lang; label: string; onPick: (l: Lang) => void }) {
+  return <button className="btn btn-xl mt-3 w-full" onClick={() => onPick(lang)}><Icon name="globe" /><span className="sr-only">{label}: </span><span lang={lang}>{LANG_NAME[lang]}</span></button>;
+}
+
 const SIZES: Array<{ v: TextSize; label: string; key: 'textSizeNormal' | 'textSizeLarge' | 'textSizeLargest'; px: number }> = [
   { v: 'normal', label: 'A', key: 'textSizeNormal', px: 18 },
   { v: 'large', label: 'A+', key: 'textSizeLarge', px: 21 },

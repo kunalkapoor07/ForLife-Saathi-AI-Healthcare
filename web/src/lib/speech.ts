@@ -56,7 +56,9 @@ export function useSpeaker(lang: UiLang, localOnly = false) {
         u.lang = voice.lang;
         u.rate = 0.85;
         u.onerror = (e) => {
-          if (mine === run.current && e.error !== 'interrupted' && e.error !== 'canceled') setState('no-voice');
+          if (mine !== run.current) return;
+          // Another answer, or the microphone, took over. This button must not go on saying "Stop".
+          setState(e.error === 'interrupted' || e.error === 'canceled' ? 'idle' : 'no-voice');
         };
         if (i === pieces.length - 1) u.onend = () => mine === run.current && setState('idle');
         window.speechSynthesis.speak(u);
@@ -65,7 +67,11 @@ export function useSpeaker(lang: UiLang, localOnly = false) {
     [lang, localOnly],
   );
 
-  useEffect(() => stop, [stop, lang, localOnly]);
+  useEffect(() => {
+    // Some browsers go on speaking after the page is gone.
+    window.addEventListener('pagehide', stop);
+    return () => { window.removeEventListener('pagehide', stop); stop(); };
+  }, [stop, lang, localOnly]);
   return { state, speak, stop, dismiss: () => setState('idle') };
 }
 
@@ -77,6 +83,7 @@ interface Recognition {
   onresult: ((e: RecognitionResultEvent) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onspeechend: (() => void) | null;
   start(): void; stop(): void; abort(): void;
 }
 type RecognitionCtor = new () => Recognition;
@@ -88,7 +95,7 @@ function recognitionCtor(): RecognitionCtor | undefined {
 
 export function useMic(lang: UiLang, onHeard: (text: string) => void, scope: string, enabled: boolean) {
   const supported = !!recognitionCtor();
-  const [state, setState] = useState<'idle' | 'listening' | 'failed' | 'blocked'>('idle');
+  const [state, setState] = useState<'idle' | 'listening' | 'working' | 'failed' | 'blocked' | 'unavailable'>('idle');
   const ref = useRef<Recognition | null>(null);
   // A delayed consent reply must never start recording after the viewer left.
   const activeScope = useRef<string | null>(null);
@@ -102,6 +109,7 @@ export function useMic(lang: UiLang, onHeard: (text: string) => void, scope: str
     active.onresult = null;
     active.onend = null;
     active.onerror = null;
+    active.onspeechend = null;
     try { active.abort(); } catch { /* some browsers already ended recognition */ }
   }, []);
 
@@ -125,18 +133,28 @@ export function useMic(lang: UiLang, onHeard: (text: string) => void, scope: str
     r.onerror = (e) => {
       if (ref.current !== r) return;
       bad = true;
-      setState(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'blocked' : 'failed');
+      setState(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'blocked'
+        // No microphone, or no recognition for this language. Speaking again would not help.
+        : e.error === 'audio-capture' || e.error === 'language-not-supported' ? 'unavailable' : 'failed');
     };
+    // The person has stopped speaking and the browser is turning it into words.
+    r.onspeechend = () => { if (ref.current === r && !bad) setState('working'); };
     r.onend = () => {
       if (ref.current !== r) return;
       ref.current = null;
       if (!bad) setState(got ? 'idle' : 'failed');
     };
     ref.current = r;
+    window.speechSynthesis?.cancel(); // or it would hear itself
     try { r.start(); setState('listening'); } catch { abort(); setState('failed'); }
   }, [abort, enabled, lang, scope]);
 
-  const stop = useCallback(() => { try { ref.current?.stop(); } catch { cancel(); } }, [cancel]);
+  /** Finish early and keep what was said. `cancel` throws it away. */
+  const stop = useCallback(() => {
+    if (!ref.current) return;
+    setState('working');
+    try { ref.current.stop(); } catch { cancel(); }
+  }, [cancel]);
   useLayoutEffect(() => {
     activeScope.current = enabled ? scope : null;
     setState('idle');
