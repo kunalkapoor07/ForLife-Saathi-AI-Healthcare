@@ -163,7 +163,7 @@ test('the summary row filters the list to exactly the items it counts', async ({
   await page.route('**/api/clinic/worklist', async (route) => { await held; await route.continue(); });
   await page.goto('/clinic');
   const summary = page.getByRole('group', { name: 'Today in numbers' });
-  await expect(summary.getByRole('button', { name: 'overdue' })).toHaveText('– overdue');
+  await expect(summary.getByRole('button', { name: 'overdue' })).toHaveText('– overdue, not done');
   await expect(summary.getByRole('button', { name: 'callbacks' })).toHaveText('– callbacks');
   await expect(page.getByRole('status').filter({ hasText: 'Loading today’s list…' })).toBeVisible();
   release();

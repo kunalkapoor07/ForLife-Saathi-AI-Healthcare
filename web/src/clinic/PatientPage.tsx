@@ -96,7 +96,7 @@ export function PatientPage({ id }: { id: string }) {
           </Folded>}
           <Timeline data={data} />
         </div>
-        <aside className="grid gap-5">
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <ReachBox id={id} name={patient.name} hasTasks={openTasks.length > 0} {...(demoToken ? { token: demoToken } : {})} />
           <section className="sheet p-4">
             <h2 className="mt-0 mb-2 text-lg">Consent</h2>
@@ -121,7 +121,7 @@ export function PatientPage({ id }: { id: string }) {
       {open?.kind === 'step' && <StepSheet item={{ key: `task:${open.task.id}`, title: open.task.title, patientName: patient.name, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'travel' && <TravelSheet item={{ taskId: open.task.id, title: open.task.title, patientName: patient.name, travel: open.task.travel, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'edit' && <EditTaskSheet task={open.task} onClose={() => setOpen(null)} onDone={done} />}
-      {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.kind === 'move' && <MoveSheet taskId={open.task.id} title={open.task.title} to={open.option.to} noteExpected={open.option.noteExpected} noteRequired={open.option.to === 'confirmed' && open.task.kind === 'test' && open.task.state === 'done_elsewhere'} onStale={reload} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );
 }

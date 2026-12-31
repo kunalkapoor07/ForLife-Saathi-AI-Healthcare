@@ -3,6 +3,7 @@ import type { Metrics, Ratio } from '../../../shared/types.ts';
 import { metricsCsv, SMALL_DAY } from '../../../shared/metricsCsv.ts';
 import { addDays, dayDiff, longDate, parts as dateParts, weekStart } from '../lib/dates.ts';
 import { useLoad } from '../lib/useLoad.ts';
+import { Empty } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useClinic } from './ctx.tsx';
 import { LoadError } from './LoadError.tsx';
@@ -24,7 +25,16 @@ const SECTIONS = [
   { id: 'ask', nav: 'Ask Saathi', title: 'What did Ask Saathi do?' },
 ] as const;
 type SectionId = typeof SECTIONS[number]['id'];
+/** Read now and then, not every week. They open from their heading or from the links on top. */
+const FOLDED: SectionId[] = ['clinic', 'ask'];
 const titleOf = (id: SectionId) => SECTIONS.find((s) => s.id === id)!.title;
+
+/** Nothing at all was recorded in these dates. One sentence says it, instead of the same one under every heading. */
+const nothingIn = (m: Metrics) => {
+  const { appointments: a, reminders } = m.operations;
+  return m.knownOutcome.den + (m.funnel[0]?.count ?? 0) + m.helpResolved.den + m.questions.total + m.draft.suggested + reminders.attempts
+    + a.booked + a.completed + a.cancelled + a.noShow + m.operations.engagement.actions + m.activeDays.filter((d) => d.actions > 0).length === 0;
+};
 
 export function Numbers() {
   const { api, demo, me, tick } = useClinic();
@@ -42,10 +52,13 @@ export function Numbers() {
   return (
     <>
       {heading}
-      <PeriodBar range={m.window} today={me.today} loading={loading} onApply={setRange} onExport={() => downloadCsv(m, demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv')} />
+      <PeriodBar range={m.window} today={me.today} loading={loading} onApply={setRange} definitions={definitionsOf(m)} onExport={() => downloadCsv(m, demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv')} />
       {error && <LoadError error={error} onRetry={reload} what="count the numbers for the dates you chose" old={spanText(m.window)} />}
+      {nothingIn(m) ? (
+        <div className="mt-6"><Empty icon="chart" title="Nothing to count in these dates">No plan was approved, no task fell due, and there were no visits, reminders or questions. Numbers appear here as the clinic works in Saathi.</Empty></div>
+      ) : <>
       <nav aria-label="On this page" className="num-nav sticky">
-        {SECTIONS.map((s) => <a key={s.id} href={`#${s.id}`}>{s.nav}</a>)}
+        {SECTIONS.map((s) => <a key={s.id} href={`#${s.id}`} onClick={() => { if (FOLDED.includes(s.id)) document.querySelector(`#${s.id} > details`)?.setAttribute('open', ''); }}>{s.nav}</a>)}
       </nav>
       <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
         <Outcomes m={m} last={last} clock={!demo.persistent} />
@@ -55,6 +68,7 @@ export function Numbers() {
         <Activity m={m} last={last} />
         <AskSaathi m={m} />
       </div>
+      </>}
     </>
   );
 }
@@ -127,7 +141,7 @@ function Obstacles({ m, last }: Part) {
 }
 
 function Weeks({ m, last, today }: Part & { today: string }) {
-  const { completion, completionDefinition } = m.operations;
+  const { completion } = m.operations;
   return (
     <Question id="weeks" note="Tasks by the week they were due, and how many are confirmed now. Recent weeks have had less time.">
       <h3>Care completion by week</h3>
@@ -136,8 +150,8 @@ function Weeks({ m, last, today }: Part & { today: string }) {
         <div className="num-notes"><details><summary className="num-more">Show each day</summary><table className="num-table">
           <thead><tr><th scope="col">Due date</th><th scope="col">Tasks due</th><th scope="col">Confirmed</th></tr></thead>
           <tbody>{completion.map((day) => <tr key={day.date}><th scope="row"><time dateTime={day.date}>{longDate(day.date)}</time></th><td>{day.due}</td><td>{day.confirmed}</td></tr>)}</tbody>
-        </table></details><Meaning of="Care completion by week">{completionDefinition}</Meaning></div>
-      </> : <><p className="mt-0">No approved care tasks passed their due date in this period.</p><Meaning of="Care completion by week">{completionDefinition}</Meaning></>}
+        </table></details></div>
+      </> : <><p className="mt-0">No approved care tasks passed their due date in this period.</p></>}
       <div className="num-split">
         <Fact title="Confirmed on time" r={m.onTime} last={last?.onTime} none="None due" />
       </div>
@@ -155,7 +169,6 @@ function Words({ m, last, noneDue }: Part & { noneDue: string }) {
       <h3 className="mt-7">Where approved tasks stand</h3>
       {approved === 0 ? <p className="mt-0">No task was approved in this period.</p>
         : <Bars most={approved} rows={m.funnel.map((f) => ({ name: STAGE[f.stage], n: f.count, of: approved, tone: 'plain', value: f.count || 'None yet' }))} />}
-      <Meaning of="Where approved tasks stand">{m.funnelDefinition}</Meaning>
       <div className="num-split">
         <Fact title="Patient said it was clear" r={m.understood} last={last?.understood} none="None approved">
           {m.understood.num > 0 && <p>{m.understood.byPhone} of these said so on a phone call.</p>}
@@ -205,13 +218,12 @@ function DaysUsed({ m }: { m: Metrics }) {
         <thead><tr><th scope="col">Day</th><th scope="col">Actions</th></tr></thead>
         <tbody>{days.map((d) => <tr key={d.date}><th scope="row"><time dateTime={d.date}>{longDate(d.date)}</time></th><td>{d.actions || 'None'}</td></tr>)}</tbody>
       </table></details>}
-      <Meaning of="Days the clinic used Saathi">{m.activeDaysDefinition}</Meaning>
     </div>
   </>;
 }
 
 function AskSaathi({ m }: { m: Metrics }) {
-  const { total, handedOff, urgent, definition } = m.questions;
+  const { total, handedOff, urgent } = m.questions;
   const direct = Math.max(0, total - handedOff);
   const { draft } = m;
   const value = (n: number) => n === 0 ? 'None' : `${n} of ${total}${share({ num: n, den: total, rate: n / total })}`;
@@ -226,23 +238,27 @@ function AskSaathi({ m }: { m: Metrics }) {
         ]} />
         <p><strong>Urgent flags: {urgent || 'none'}.</strong> An urgent question can also be one passed to the clinic, so do not add these together.</p>
       </>}
-      <Meaning of="Patient questions">{definition}</Meaning>
 
       <h3 className="mt-7">Draft tasks</h3>
       {draft.suggested === 0 ? <p className="mt-0">No tasks were drafted from notes in this period.</p> : <>
         <p className="mt-0"><strong>{things(draft.suggested, 'task')}</strong> drafted for the doctor to check.</p>
         <Bars most={draft.suggested} rows={([['Kept as drafted', draft.approvedUnchanged], ['Edited', draft.edited], ['Removed', draft.removed], ['Waiting for the doctor', draft.pending]] as const).map(([name, n]) => ({ name, n, of: draft.suggested, tone: 'plain', value: n || 'None' }))} />
       </>}
-      <Meaning of="Draft tasks">{draft.definition}</Meaning>
 
-      <h3 className="mt-7">Staff minutes saved</h3>
-      <p className="mt-0"><strong>Not measured.</strong> The app cannot see how long staff spend.</p>
-      <Meaning of="Staff minutes saved">{m.staffMinutes.definition}</Meaning>
+      <p className="mt-7 mb-0"><strong>Staff minutes saved:</strong> Not measured. The app cannot see how long staff spend.</p>
     </Question>
   );
 }
 
 function Question({ id, note, children }: { id: SectionId; note: string; children: ReactNode }) {
+  if (FOLDED.includes(id)) return (
+    <section id={id} aria-labelledby={`${id}-title`} className="num-section">
+      <details className="clinic-fold num-fold">
+        <summary><span><h2 id={`${id}-title`}>{titleOf(id)}</h2><span className="text-soft">{note}</span></span></summary>
+        <div className="min-w-0">{children}</div>
+      </details>
+    </section>
+  );
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="num-section">
       <div><h2 id={`${id}-title`}>{titleOf(id)}</h2><p className="mt-0 text-soft">{note}</p></div>
@@ -278,10 +294,6 @@ function downloadCsv(m: Metrics, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Definitions stay one tap away, so the numbers are what people see first. */
-function Meaning({ of, children }: { of: string; children: string }) {
-  return <details className="num-meaning"><summary className="num-more">What this counts<span className="sr-only">: {of}</span></summary><p className="mt-0 mb-1 text-[0.95rem] text-soft">{children}</p></details>;
-}
 
 /** Below this many, a percentage says more than the numbers do. */
 const FEW = 20;
@@ -289,8 +301,7 @@ const share = (r: Pick<Ratio, 'num' | 'den' | 'rate'>) => r.den >= FEW ? ` (${pc
 
 /** This period next to the one before it, always with the counts, because a clinic’s numbers are small. */
 function Change({ now, last }: { now: Ratio; last: Ratio | undefined }) {
-  if (!last) return null;
-  if (last.rate === null) return <p className="my-1 text-[0.95rem] text-soft">Nothing to compare with in the period before.</p>;
+  if (!last || last.rate === null) return null;
   // With a handful of tasks one answer moves the rate by many points, so only the counts are shown.
   const few = Math.min(now.den, last.den) < FEW;
   const earlier = `${last.num} of ${last.den}${few ? '' : ` (${pct(last.rate)})`} in the period before`;
@@ -309,7 +320,6 @@ function Fact({ title, r, last, none, children }: { title: string; r: Ratio; las
       <div>
         {(r.den > 0 || !!last?.den) && <Change now={r} last={last} />}
         {children}
-        <Meaning of={title}>{r.definition}</Meaning>
       </div>
     </div>
   );
@@ -320,14 +330,33 @@ function Lead({ label, r, last }: { label: string; r: Ratio; last: Ratio | undef
     <div className="min-w-0">
       <p className="m-0 text-lg font-semibold">{label}</p>
       <p className="num-hero">{r.num} of {r.den}<small>{share(r)}</small></p>
-      <Change now={r} last={last} /><Meaning of={label}>{r.definition}</Meaning>
+      <Change now={r} last={last} />
     </div>
   );
 }
 
-function PeriodBar({ range, today, loading, onApply, onExport }: { range: Metrics['window']; today: string; loading: boolean; onApply: (range?: Metrics['window']) => void; onExport: () => void }) {
+/** Every number of this page, in the order it appears, with the words that come with the number. */
+const definitionsOf = (m: Metrics): Array<[string, string]> => [
+  ['Known outcome', m.knownOutcome.definition],
+  ['Confirmed', m.northStar.definition],
+  ['Help requests settled', m.helpResolved.definition],
+  ['Care completion by week', m.operations.completionDefinition],
+  ['Confirmed on time', m.onTime.definition],
+  ['Where approved tasks stand', m.funnelDefinition],
+  ['Patient said it was clear', m.understood.definition],
+  ['Visits attended', m.operations.appointments.attendance.definition],
+  ['Reminder responses', m.operations.reminders.response.definition],
+  ['Patient engagement', m.operations.engagement.engaged.definition],
+  ['Days the clinic used Saathi', m.activeDaysDefinition],
+  ['Patient questions', m.questions.definition],
+  ['Draft tasks', m.draft.definition],
+  ['Staff minutes saved', m.staffMinutes.definition],
+];
+
+function PeriodBar({ range, today, loading, definitions, onApply, onExport }: { definitions: Array<[string, string]>;  range: Metrics['window']; today: string; loading: boolean; onApply: (range?: Metrics['window']) => void; onExport: () => void }) {
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const [how, setHow] = useState(false);
   const quick = [
     { name: 'Last 7 days', from: addDays(today, -6) },
     { name: 'Last 30 days', from: addDays(today, -29) },
@@ -356,9 +385,11 @@ function PeriodBar({ range, today, loading, onApply, onExport }: { range: Metric
       <button className="btn" type="button" disabled={loading} onClick={() => { setError(false); onApply(); }}>Reset dates</button>
       {error && <p role="alert" className="m-0 w-full text-alarm">Choose up to 90 days ending no later than today.</p>}
     </form>}
-    <details><summary className="num-more">How this period is counted</summary>
+    <details onToggle={(event) => setHow(event.currentTarget.open)}><summary className="num-more">How these are counted</summary>
       <p className="mt-0 max-w-[75ch] text-soft">Both dates are included, midnight to midnight in India. A task counts from the day after its due date. Results are shown as they stand now, so a period can change when staff confirm something later. The period before it has had more time to be confirmed, so read small changes with care.</p>
       <p className="max-w-[75ch] text-soft">The CSV file holds counts and their definitions, with no names, notes or questions. Days with fewer than {SMALL_DAY} tasks due are added together.</p>
+      {/* Written out only when open, so each name stands on the page once. */}
+      {how && <dl className="num-meanings">{definitions.map(([name, words]) => <div key={name}><dt>{name}</dt><dd>{words}</dd></div>)}</dl>}
     </details>
   </div>;
 }

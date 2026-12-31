@@ -50,12 +50,15 @@ export function AccountPages(){
  const path=usePath(), signup=path==='/signup';
  const [lang,setLang]=useState<Lang>(()=>pickedLang??(signup?'en':accountLang())), w=ACCOUNT_WORDS[lang];
  const recover=path==='/recover';
+ useEffect(()=>{document.title=(signup?w.createTitle:recover?w.recoverTitle:w.signIn)+' | ForLife Saathi (prototype)';},[signup,recover,w]);
+ // Screen readers choose the voice from the page itself. It goes back to English when someone leaves.
+ useEffect(()=>{const root=document.documentElement,before=root.lang;root.lang=lang;return()=>{root.lang=before;};},[lang]);
  const query=new URLSearchParams(location.search);
  const initial=query.get('role');
  const [kind,setKind]=useState<'clinic'|'patient'>(initial==='patient'?'patient':'clinic');
  const sessionEnded=path==='/login'&&query.get('ended')==='1';
  // Both sign in with the same form. The choice only leaves out what does not concern the person.
- const [who,setWho]=useState<'patient'|'staff'|null>(initial==='patient'?'patient':sessionEnded?'staff':null);
+ const [who,setWho]=useState<'patient'|'staff'>(sessionEnded?'staff':'patient');
  const staffSignIn=!signup&&!recover&&who==='staff';
  const [staffInvite,setStaffInvite]=useState(query.get('invite')==='1');
  const joiningStaff=signup&&kind==='clinic'&&staffInvite;
@@ -124,7 +127,7 @@ export function AccountPages(){
 
  // The server answers in English. The other languages get their own line for the answers people meet here.
  const failure=action.error&&!usernameTaken?action.error:null;
- const rememberChoice=(!signup||kind==='patient')&&!recover&&!staffSignIn&&<label className="flex items-start gap-2"><input className="mt-1.5" type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{w.remember}<span className="block text-sm text-soft">{w.rememberHelp}</span></span></label>;
+ const rememberChoice=(!signup||kind==='patient')&&!recover&&!staffSignIn&&<label className="flex min-h-11 items-start gap-3"><input className="mt-1 size-5 flex-none accent-pen" type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{w.remember}<span className="block text-sm text-soft">{w.rememberHelp}</span></span></label>;
  return <div className="min-h-window bg-canvas" lang={lang}><div className="no-print"><PrototypeLabel lang={lang}/></div><main className="mx-auto max-w-[560px] px-5 py-6 md:py-10"><div className="no-print flex flex-wrap items-center justify-between gap-3"><Wordmark/><Link to="/" className="inline-flex min-h-11 items-center">{w.home}</Link></div>
  <div role="group" aria-label={w.language} className="no-print segmented mt-3">{UI_LANGS.map(l=><button key={l} type="button" lang={l} aria-pressed={l===lang} className="min-h-11" onClick={()=>{pickedLang=l;rememberAccountLang(l);setLang(l);}}>{LANG_NAME[l]}</button>)}</div>
  <section className="mt-4 rounded-xl border border-line bg-white p-5 sm:p-8">
@@ -153,7 +156,7 @@ export function AccountPages(){
  </Group>}
  {!signup&&!recover&&<>
  {!linkInvite&&<div role="group" aria-label={w.whoAreYou} className="grid gap-3 sm:grid-cols-2">{(['patient','staff'] as const).map(k=><button key={k} type="button" className={`btn min-h-16 justify-start px-4 text-left text-[1.1rem] ${who===k?'btn-pen':''}`} aria-pressed={who===k} onClick={()=>{setWho(k);if(k==='staff'){setRemember(false);setInvited(false);setPatientCode('');}}}><Icon name={k==='staff'?'clinic':'people'}/>{k==='staff'?w.iAmStaff:w.iAmPatient}</button>)}</div>}
- {!sessionEnded&&<p className="text-soft">{who==='patient'?w.introPatient:who==='staff'?w.introStaff:w.intro}</p>}</>}
+ {!sessionEnded&&<p className="text-soft">{who==='patient'?w.introPatient:w.introStaff}</p>}</>}
  <Group title={signup?GROUPS[lang].signIn:null}><div><label>{w.username}<input ref={usernameBox} className="field min-h-12" required autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={!!usernameError||undefined} aria-describedby={signup?'signup-username-hint':undefined} value={username} onChange={e=>{setUsername(e.target.value);action.clear();}}/></label>
  {signup&&<p id="signup-username-hint" className={usernameError?'text-sm font-semibold':'text-sm text-soft'} role={usernameError?'alert':undefined}>{usernameError||w.usernameHint}</p>}
  {usernameTaken&&<Link to={'/login'+inviteSuffix} className="inline-flex min-h-11 items-center">{w.signInInstead}</Link>}</div>
@@ -165,11 +168,11 @@ export function AccountPages(){
  {!recover&&!staffSignIn&&(!signup||kind==='patient')&&(invited?<label className="block mt-3">{linkInvite?w.invite:w.inviteOptional}
    <input className="field" autoComplete="off" spellCheck={false} pattern={inviteInputPattern} maxLength={43} readOnly={!!linkInvite} value={patientCode} onChange={e=>setPatientCode(e.target.value.trim())}/>
  </label>:<button type="button" className="btn btn-plain mt-2 min-h-11 px-0" onClick={()=>setInvited(true)}>{w.haveInvite}</button>)}
- {askDetails&&<label className="flex items-start gap-3 my-4 text-sm"><input className="mt-1" type="checkbox" required checked={permission} onChange={e=>setPermission(e.target.checked)}/> {w.permission}</label>}
+ {askDetails&&<label className="flex min-h-11 items-center gap-3 my-4 text-sm"><input className="size-5 flex-none accent-pen" type="checkbox" required checked={permission} onChange={e=>setPermission(e.target.checked)}/> {w.permission}</label>}
  {localError&&<p role="alert">{localError}</p>}
  {failure&&(lang==='en'?<ErrorNote error={failure}/>:<div role="alert" className="my-3 rounded-lg border-2 border-marigold-ink bg-marigold-wash px-4 py-3"><p className="m-0 font-semibold">{failure.offline?w.offline:w.errorTitle}</p>{!failure.offline&&<p className="m-0">{w.errors[failure.status]??failure.message}</p>}</div>)}
  <button className="btn btn-pen min-h-14 mt-4 w-full" disabled={action.busy}>{action.busy?w.wait:signup?w.create:recover?w.reset:w.signIn}</button>
  </form>}
- {!newCode&&<nav className="mt-5 flex flex-wrap gap-x-4 border-t border-line pt-3 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">{path!=='/login'&&!patientInvite&&<Link to="/login">{w.signIn}</Link>}{!signup&&<Link to={'/signup'+(inviteSuffix||(who==='patient'?'?role=patient':''))}>{w.create}</Link>}{!recover&&!signup&&<Link to={'/recover'+inviteSuffix}>{w.forgot}</Link>}<Link to="/demo">{w.demo}</Link></nav>}
+ {!newCode&&<nav aria-label={w.otherPages} className="mt-5 flex flex-wrap gap-x-4 border-t border-line pt-3 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">{path!=='/login'&&!patientInvite&&<Link to="/login">{w.signIn}</Link>}{!signup&&<Link to={'/signup'+(inviteSuffix||(who==='patient'?'?role=patient':''))}>{w.create}</Link>}{!recover&&!signup&&<Link to={'/recover'+inviteSuffix}>{w.forgot}</Link>}<Link to="/demo">{w.demo}</Link></nav>}
  </section></main></div>;
 }

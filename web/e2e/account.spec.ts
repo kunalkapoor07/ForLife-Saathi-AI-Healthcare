@@ -19,7 +19,7 @@ test('sign-up, staying signed in and signing out work in Kannada on a phone', as
   await page.getByLabel(/ಸಂಪರ್ಕ ವಿವರಗಳನ್ನು ಉಳಿಸಲು/).check();
   await page.getByLabel('ಬಳಕೆದಾರ ಹೆಸರು', { exact: true }).fill(username);
   await page.getByLabel('ಪಾಸ್‌ವರ್ಡ್', { exact: true }).fill(password);
-  await page.getByLabel('ಈ ಫೋನ್‌ನಲ್ಲಿ ನನ್ನನ್ನು ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇಡಿ').check();
+  await page.getByLabel('ಈ ಸಾಧನದಲ್ಲಿ ನನ್ನನ್ನು ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇಡಿ').check();
   await page.getByRole('button', { name: 'ಖಾತೆ ತೆರೆಯಿರಿ', exact: true }).click();
   await expect(page.getByRole('button', { name: 'ಕೋಡ್ ನಕಲಿಸಿ' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ಕೋಡ್ ಮುದ್ರಿಸಿ' })).toBeVisible();

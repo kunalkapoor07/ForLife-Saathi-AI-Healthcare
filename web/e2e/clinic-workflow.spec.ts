@@ -150,7 +150,8 @@ test('More closes with Escape and when another one opens, and gives the focus ba
   const opened = page.locator('.clinic-more[open]');
   const more = page.locator('.clinic-more > summary');
   await more.nth(0).click();
-  await more.nth(1).click();
+  // The open menu floats over the row below it, so the other one is further down.
+  await more.last().click();
   await expect(opened).toHaveCount(1);
   const owner = opened.getByRole('button', { name: /^Name an owner/ });
   await owner.click();
@@ -158,7 +159,7 @@ test('More closes with Escape and when another one opens, and gives the focus ba
   await expect(owner).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(opened).toHaveCount(0);
-  await expect(more.nth(1)).toBeFocused();
+  await expect(more.last()).toBeFocused();
 });
 
 test('when the answer to a new patient is lost, trying again does not add the patient twice', async ({ page }) => {
@@ -188,4 +189,152 @@ test('the plan bar does not call untouched tasks decided, and names a task witho
   await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
   await expect(page.getByText(/^\d+ of \d+ decided$/)).toBeVisible();
   await expectNoOverflow(page);
+});
+
+test('a pressed number stays readable under the pointer, More moves nothing, and by due date the dates go up', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await startDemo(page);
+  await page.goto('/clinic');
+  const overdue = page.getByRole('button', { name: 'overdue, not done' });
+  await overdue.click();
+  await overdue.hover();
+  const colours = await overdue.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
+  expect(colours[0]).toBe('rgb(255, 255, 255)');
+  expect(colours[1]).toBe(await page.locator('.clinic-count').evaluateAll((all) => { const probe = document.createElement('i'); probe.style.background = 'var(--color-pen)'; document.body.append(probe); const c = getComputedStyle(probe).backgroundColor; probe.remove(); return all.length ? c : ''; }));
+  await overdue.click();
+
+  const rows = page.getByTestId('work-row');
+  const tops = () => rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+  const before = await tops();
+  const more = page.locator('.clinic-more').last();
+  await more.locator('summary').scrollIntoViewIfNeeded();
+  const scrolled = await tops();
+  await more.locator('summary').click();
+  expect(await tops()).toEqual(scrolled);
+  expect(before).toHaveLength(scrolled.length);
+  await more.getByRole('button', { name: 'WhatsApp' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('combobox', { name: 'Sort' }).selectOption('due');
+  const days = await page.locator('.clinic-queue-group[data-priority=sorted] .clinic-work-row').evaluateAll((all) => all.map((row) => row.querySelector('.clinic-work-due span')?.textContent ?? ''));
+  const dated = days.filter((d) => /^\d+ [A-Z]/.test(d)).map((d) => new Date(`${d} 2000 UTC`).getTime());
+  expect(dated.length).toBeGreaterThan(2);
+  // The seeded dates lie within weeks, so a drop of more than half a year is only the turn of the year.
+  for (let i = 1; i < dated.length; i++) expect(dated[i]! >= dated[i - 1]! || dated[i - 1]! - dated[i]! > 180 * 86_400_000).toBe(true);
+});
+
+test('leaving the demo asks first, and an ended demo says so', async ({ page }) => {
+  await startDemo(page);
+  await page.goto('/clinic');
+  await page.getByRole('button', { name: 'Leave demo' }).click();
+  await page.getByRole('button', { name: 'Stay here' }).click();
+  await expect(page.getByTestId('work-row').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Make the menu smaller' }).click();
+  await expect(page.getByRole('button', { name: 'Leave demo' })).toBeHidden();
+
+  // The server deleted it while this tab was open.
+  await page.route('**/api/me', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":{"code":"unauthorized","message":"Expired"}}' }));
+  await page.goto('/clinic/patients');
+  await expect(page.getByRole('heading', { name: 'Your demo has ended' })).toBeVisible();
+  await expect(page.getByText('Demo copies are deleted after 24 hours.')).toBeVisible();
+  await page.unroute('**/api/me');
+  await page.getByRole('button', { name: 'Start a new demo' }).click();
+  await expect(page.getByTestId('work-row').first()).toBeVisible();
+
+  // Or it was over before the page opened.
+  await page.addInitScript(() => { const d = JSON.parse(localStorage.getItem('saathi.demo')!); localStorage.setItem('saathi.demo', JSON.stringify({ ...d, expiresAt: '2020-01-01T00:00:00Z' })); });
+  await page.goto('/clinic/patients');
+  await expect(page.getByRole('heading', { name: 'Your demo has ended' })).toBeVisible();
+  await expectNoAxeViolations(page);
+});
+
+test('a lost answer makes no second draft and no second approval, and a second plan names the stopped link', async ({ page }) => {
+  const demo = await startDemo(page);
+  const id = demo.demoPatients.find((p) => p.name.startsWith('Farida'))!.id;
+  const headers = auth(demo.sessions.doctor);
+  const plans = async () => (await (await page.request.get(`/api/clinic/patients/${id}`, { headers })).json()).plans as { status: string }[];
+  const before = (await plans()).length;
+  let lose = true;
+  /** The server does the work, and the answer never arrives. */
+  const lost = async (route: import('@playwright/test').Route) => { if (!lose || route.request().method() !== 'POST') return route.fallback(); lose = false; await route.fetch(); await route.abort(); };
+  await page.route(`**/api/clinic/patients/${id}/plan/draft`, lost);
+  await page.route('**/api/clinic/plans/*/approve', lost);
+  await page.goto(`/clinic/patients/${id}/plan`);
+  await page.getByLabel('What was said in the consultation').fill('Foot check in 2 weeks.');
+  await page.getByRole('button', { name: 'Draft tasks from this note' }).click();
+  await expect(page.getByText('Your draft is already saved.')).toBeVisible();
+  expect(await plans()).toHaveLength(before + 1);
+  await page.getByRole('button', { name: 'Open the draft' }).click();
+  await expect(page.getByTestId('suggestion')).toHaveCount(1);
+
+  lose = true;
+  const yes = page.getByRole('button', { name: 'Yes, include' });
+  if (await yes.count()) await yes.click();
+  const approve = page.getByRole('button', { name: /^Approve 1 task/ });
+  await approve.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await approve.click();
+  await expect(page.getByRole('heading', { name: 'This plan is already approved' })).toBeVisible();
+
+  await page.getByRole('link', { name: /^Open Farida/ }).click();
+  await page.getByRole('link', { name: 'New plan' }).click();
+  await page.getByLabel('What was said in the consultation').fill('Eye check in 1 month.');
+  await page.getByRole('button', { name: 'Draft tasks from this note' }).click();
+  await expect(page.getByTestId('suggestion')).toHaveCount(1);
+  if (await yes.count()) await yes.click();
+  await approve.click();
+  await expect(page.getByText(/^An earlier link for Farida .* has stopped\. Send this one\.$/)).toBeVisible();
+});
+
+test('when someone else finished the task first, the dialog says so and the list is read again', async ({ page }) => {
+  const demo = await startDemo(page);
+  await page.goto('/clinic');
+  const row = page.getByTestId('work-row').filter({ hasText: 'Joseph' });
+  await row.getByRole('button', { name: 'Close the task' }).click();
+  const { items } = await (await page.request.get('/api/clinic/worklist', { headers: auth(demo.sessions.doctor) })).json();
+  const task = items.find((i: { patientName: string; nextAction: string }) => i.patientName.startsWith('Joseph') && i.nextAction === 'close');
+  expect((await page.request.post(`/api/clinic/tasks/${task.taskId}/transition`, { headers: auth(demo.sessions.coordinator), data: { to: 'confirmed' } })).ok()).toBe(true);
+  // The button says the same as the question above it.
+  await page.getByRole('dialog').getByRole('button', { name: 'Close the task' }).click();
+  await expect(page.getByRole('heading', { name: 'Someone has already updated this task' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(row.getByRole('button', { name: 'Close the task' })).toHaveCount(0);
+});
+
+test('the workspace admin sees the clinics first and opens a form only when it is needed', async ({ page }) => {
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Create a demo workspace' }).click();
+  await expect(page.getByRole('heading', { name: 'Your clinics' })).toBeVisible();
+  await expect(page.getByLabel('Clinic name')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add clinic', exact: true }).click();
+  await page.getByLabel('Clinic name').fill('Fictional Lakeside Clinic');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add clinic' }).click();
+  await page.getByRole('button', { name: 'Invite staff to Fictional Lakeside Clinic' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Fictional Helper');
+  await page.getByRole('button', { name: 'Make the code' }).click();
+  await expect(page.getByLabel('Staff sign-in code')).toHaveValue(/^[\w-]{20,}$/);
+  const code = await page.getByLabel('Staff sign-in code').inputValue();
+  for (const width of [320, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoOverflow(page);
+    await expectNoAxeViolations(page);
+  }
+  await page.getByRole('link', { name: 'Page where they sign in' }).click();
+  await page.getByLabel('Staff access code').fill(code);
+  await page.getByRole('button', { name: 'Open the clinic' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+});
+
+test('the account pages name themselves in the tab and in the chosen language', async ({ page }) => {
+  await page.goto('/signup');
+  await expect(page).toHaveTitle(/^Create account/);
+  const box = await page.getByLabel(/I authorize/).locator('..').boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  await page.goto('/login');
+  await expect(page).toHaveTitle(/^Sign in/);
+  await page.getByRole('button', { name: 'ಕನ್ನಡ' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'kn');
+  await page.getByRole('link', { name: 'ಮುಖಪುಟ' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { stamp } from '../lib/dates.ts';
+import { longDate, stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { useLoad } from '../lib/useLoad.ts';
 import { Empty } from '../ui/common.tsx';
@@ -33,10 +33,12 @@ export function Notifications() {
             <div>
               <p className="flex flex-wrap items-baseline gap-x-3"><Link to={`/clinic/patients/${alert.patientId}`} className="text-lg font-bold">{alert.patientName}</Link><span className="tag" data-tone={group.id === 'urgent' ? 'urgent' : group.id === 'help' || group.id === 'late' ? 'late' : undefined}>{group.title}</span></p>
               <p><strong>{alert.title}.</strong> {alert.reasonText}</p>
-              {group.id === 'urgent' && <p className="font-semibold">{alert.accepted ? `${alert.accepted.by.name} is handling this.` : 'Nobody is handling this yet.'}</p>}
+              {group.id === 'urgent' && <p className="font-semibold">{alert.accepted ? `${alert.accepted.by.name} is handling this, since ${stamp(alert.accepted.at)}.` : 'Nobody is handling this yet.'}</p>}
               {alert.callback && <p>{alert.type !== 'callback' && `Call back wanted. ${alert.callback.reasonText} `}{stamp(alert.callback.at)}</p>}
+              {/* Only the times that the clinic really has. A question has none in this list. */}
+              {(alert.type === 'task' && alert.dueOn || alert.lastContactAt) && <p className="text-soft">{[alert.type === 'task' && alert.dueOn && `Due date ${longDate(alert.dueOn)}`, alert.lastContactAt && `Last contact ${stamp(alert.lastContactAt)}`].filter(Boolean).join(' · ')}</p>}
             </div>
-            <Link className={`btn ${group.id === 'urgent' ? 'btn-urgent' : 'btn-plain'}`} aria-label={`Open follow-up for ${alert.patientName}: ${alert.title}`} to={`/clinic?item=${encodeURIComponent(alert.key)}`}>Open<span className="max-sm:hidden"> follow-up</span></Link>
+            <Link className={`btn ${group.id === 'urgent' ? 'btn-urgent' : 'btn-plain'}`} aria-label={`Open follow-up for ${alert.patientName}: ${alert.title}`} to={`/clinic?item=${encodeURIComponent(alert.key)}`}><span>Open<span className="max-sm:hidden"> follow-up</span></span></Link>
           </li>
         )))}
       </ul>}

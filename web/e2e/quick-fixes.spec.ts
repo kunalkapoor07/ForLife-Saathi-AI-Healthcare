@@ -62,8 +62,9 @@ test('closing the tab warns only while something is unsent, and starting over cl
   await note.fill('');
   expect(await asks()).toBe(false);
   await note.fill('Fictional note');
-  await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(page.getByRole('heading', { name: 'Open your clinic' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave demo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave demo' }).click();
+  await expect(page.getByRole('heading', { name: 'Now try the real product' })).toBeInViewport();
   expect(await asks()).toBe(false);
 });
 

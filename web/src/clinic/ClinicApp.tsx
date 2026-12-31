@@ -4,9 +4,9 @@ import { call } from '../lib/http.ts';
 import { clinicApi } from '../lib/api.ts';
 import { longDate } from '../lib/dates.ts';
 import { go, Link, usePath, useSearch } from '../lib/router.tsx';
-import { endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
+import { demoEnded, endDemo, newDemo, setRole, useDemo } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote, PrototypeLabel, Wordmark } from '../ui/common.tsx';
+import { ErrorNote, PrototypeLabel, Sheet, Wordmark } from '../ui/common.tsx';
 import { LoadError } from './LoadError.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { ADMIN_KEY, sessionEndedPath } from '../lib/account.ts';
@@ -72,6 +72,19 @@ export function ClinicApp() {
   const demo = useDemo();
   const start = useAction();
   if (!demo) {
+    const begin = () => void start.run(async () => { await newDemo(); go('/clinic', true); });
+    if (demoEnded()) return (
+      <>
+        <PrototypeLabel />
+        <main className="mx-auto max-w-[640px] px-4 py-12">
+          <Wordmark />
+          <h1 className="mt-8 text-3xl">Your demo has ended</h1>
+          <p>Demo copies are deleted after 24 hours.</p>
+          {start.error && <ErrorNote error={start.error} title="The demo could not start" />}
+          <div className="flex flex-wrap gap-3"><button className="btn btn-pen min-h-12 px-6" disabled={start.busy} onClick={begin}>{start.busy ? 'Starting…' : 'Start a new demo'}</button><Link to="/login" className="btn min-h-12 px-6">Sign in</Link></div>
+        </main>
+      </>
+    );
     return (
       <>
         <PrototypeLabel />
@@ -80,7 +93,7 @@ export function ClinicApp() {
           <h1 className="mt-8 text-3xl">Open your clinic</h1><Link to="/login" className="btn btn-pen min-h-12 px-6">Sign in</Link><details className="mt-5"><summary>Try a fictional demo</summary>
           <p>You get your own copy with eight made-up patients. It is deleted after 24 hours. Do not enter real patient information.</p>
           {start.error && <ErrorNote error={start.error} title="The demo could not start" />}
-          <button className="btn btn-pen min-h-12 px-6" disabled={start.busy} onClick={() => void start.run(async () => { await newDemo(); })}>{start.busy ? 'Starting…' : 'Open the clinic view'}</button></details>
+          <button className="btn btn-pen min-h-12 px-6" disabled={start.busy} onClick={begin}>{start.busy ? 'Starting…' : 'Open the clinic view'}</button></details>
         </main>
       </>
     );
@@ -99,7 +112,7 @@ function Shell() {
   const [finding, setFinding] = useState(false);
   const [message, setMessage] = useState('');
   const me = useLoad(() => api.me(), [api, tick]);
-  const alerts = useLoad(() => api.alerts(), [api, tick]);
+  const alerts = useLoad(() => api.alerts(), [api]);
   const clock = useAction();
   const path = usePath();
   const say = useCallback((m: string) => setMessage(m), []);
@@ -144,7 +157,7 @@ function Shell() {
   }, [api, path, tick, countWork]);
   useEffect(() => {
     if (me.error?.status !== 401) return;
-    endDemo();
+    endDemo(true);
     if (demo.persistent) go(sessionEndedPath(location.pathname), true);
   }, [me.error, demo.persistent]);
   useEffect(() => { setMessage(''); setMenu(false); }, [path]);
@@ -179,29 +192,33 @@ function Shell() {
   // Urgent messages are watched on every page, also where nothing else refreshes.
   const reloadAlerts = alerts.reload;
   useEffect(() => {
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void reloadAlerts(); }, REFRESH_MS);
-    return () => clearInterval(timer);
+    const look = () => { if (document.visibilityState === 'visible') void reloadAlerts(); };
+    const timer = setInterval(look, REFRESH_MS);
+    document.addEventListener('visibilitychange', look);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look); };
   }, [reloadAlerts]);
   const openAlert = useCallback((messageId: string) => { void api.openAlert(messageId).then(reloadAlerts, () => undefined); }, [api, reloadAlerts]);
   const linkedMessage = /^message:(.+)$/.exec(new URLSearchParams(useSearch()).get('item') ?? '')?.[1];
   useEffect(() => { if (path === '/clinic' && linkedMessage) openAlert(linkedMessage); }, [path, linkedMessage, openAlert]);
   // A tap on a browser alert, when this tab was already open.
   useEffect(() => {
-    const show = (event: MessageEvent) => { if (event.data === 'show-urgent') { go('/clinic?followup=urgent'); setTick((n) => n + 1); } };
+    const show = (event: MessageEvent) => { if (event.data === 'show-urgent') { go('/clinic?followup=urgent'); setTick((n) => n + 1); void reloadAlerts(); } };
     navigator.serviceWorker?.addEventListener('message', show);
     return () => navigator.serviceWorker?.removeEventListener('message', show);
-  }, []);
+  }, [reloadAlerts]);
 
   // The answer comes so fast that the second half of a double click would move the clock again.
   const move = (days: number) => void clock.run(async () => {
     const r = await api.advance(days);
     setTick((n) => n + 1);
+    void reloadAlerts();
     setMessage(`Demo clock is now ${longDate(r.today)}.`);
     await new Promise((resolve) => setTimeout(resolve, 400));
   });
 
   const adminToken=demo.persistent?sessionStorage.getItem(ADMIN_KEY):null;
-  const logout=()=>{void (async()=>{if(demo.authenticated) await call('POST',demo.persistent?'/api/accounts/logout':'/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{});if(demo.persistent&&adminToken)await call('POST','/api/accounts/logout',adminToken,{}).catch(()=>{});sessionStorage.removeItem(ADMIN_KEY);endDemo();go(demo.authenticated?'/login':'/clinic');})();};
+  const logout=()=>{void (async()=>{if(demo.authenticated) await call('POST',demo.persistent?'/api/accounts/logout':'/api/clinic/operations/logout',demo.sessions[role],{}).catch(()=>{});if(demo.persistent&&adminToken)await call('POST','/api/accounts/logout',adminToken,{}).catch(()=>{});sessionStorage.removeItem(ADMIN_KEY);endDemo();go(demo.authenticated?'/login':'/demo#demo-sandbox');})();};
+  const [leaving, setLeaving] = useState(false);
   const parts = path.split('/').slice(2);
   const page = () => {
     if (!parts[0]) return <Today />;
@@ -268,7 +285,7 @@ function Shell() {
                 </>}
                 {patientDemo&&<Link className="clinic-demo-link" to={`/p?showcase=1#t=${patientDemo.patientToken}`}><Icon name="people"/>Patient demo</Link>}
               </section>}
-              <button className="clinic-leave btn btn-plain w-full justify-start" onClick={logout}>{demo.authenticated?'Sign out':'Start over'}</button>
+              <button className="clinic-leave btn btn-plain w-full justify-start" data-demo={!demo.authenticated||undefined} onClick={demo.authenticated?logout:()=>setLeaving(true)}>{demo.authenticated?'Sign out':'Leave demo'}</button>
             </div>
           </nav></div>
         </aside>
@@ -286,6 +303,10 @@ function Shell() {
           </main>
         </div>
       </div>
+      {leaving&&<Sheet title="Leave this demo?" onClose={()=>setLeaving(false)}>
+        <p className="mt-0">You cannot open this copy again, and what you changed in it is lost. You can start a new demo at any time.</p>
+        <div className="mt-4 flex flex-wrap gap-3"><button className="btn btn-pen min-h-11 px-5" onClick={logout}>Leave demo</button><button className="btn min-h-11" onClick={()=>setLeaving(false)}>Stay here</button></div>
+      </Sheet>}
       <div aria-live="polite" className="clinic-toast pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4">
         {message && <p className="pointer-events-auto m-0 flex items-center gap-2 rounded-lg bg-ink px-4 py-3 font-medium text-white"><Icon name="check" />{message}</p>}
       </div>

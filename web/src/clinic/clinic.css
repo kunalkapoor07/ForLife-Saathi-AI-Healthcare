@@ -55,7 +55,7 @@
 .clinic-figures:not(:has(> :nth-child(5))) > * { flex-basis: 40%; }
 .clinic-figures strong { font-size: 1.375rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .clinic-figures svg { position: absolute; top: 9px; right: 9px; color: var(--color-pen); }
-.clinic-figures > :is(a, button):hover:not(:disabled) { background: var(--color-wash); }
+.clinic-figures > :is(a, button):hover:not(:disabled, [aria-pressed='true']) { background: var(--color-wash); }
 .clinic-figures > :is(a, button):focus-visible { outline-offset: -3px; border-radius: 10px; }
 .clinic-figures > button[aria-pressed='true'] { background: var(--color-pen); color: #fff; }
 .clinic-figures > button[aria-pressed='true'] svg { color: inherit; }
@@ -84,7 +84,10 @@
 .clinic-tools-short label:not(.clinic-search) { grid-column: 1 / -1; }
 
 /* The work list. */
-.clinic-queue-group { margin-top: 16px; border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; }
+/* Not clipped, because the "More" menu of the last row opens over the edge. The first and the last part are rounded instead. */
+.clinic-queue-group { margin-top: 16px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+.clinic-queue-group > :first-child { border-radius: 11px 11px 0 0; }
+.clinic-queue-group > :last-child { border-radius: 0 0 11px 11px; }
 .clinic-queue-group-heading { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; padding: 9px 16px; background: var(--color-wash); color: var(--color-pen-deep); }
 .clinic-queue-group[data-priority='help'] .clinic-queue-group-heading { background: var(--color-marigold-wash); color: var(--color-marigold-ink); }
 .clinic-queue-group[data-priority='late'] .clinic-queue-group-heading { background: var(--color-rust-wash); color: var(--color-rust); }
@@ -256,7 +259,7 @@
   .clinic-layout[data-small] { grid-template-columns: 100px minmax(0, 1fr); }
   .clinic-layout[data-small] .clinic-brand { flex-direction: column; padding-inline: 0; }
   .clinic-layout[data-small] .clinic-brand > a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .clinic-layout[data-small] .clinic-demo { display: none; }
+  .clinic-layout[data-small] :is(.clinic-demo, .clinic-leave[data-demo]) { display: none; }
   .clinic-layout[data-small] .clinic-nav { padding-inline: 6px; }
   .clinic-layout[data-small] .clinic-nav a { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: .8125rem; line-height: 1.2; text-align: center; }
   .clinic-layout[data-small] .clinic-leave { justify-content: center; padding-inline: 2px; font-size: .8125rem; }
@@ -265,6 +268,11 @@
   .clinic-nav-foot { margin-top: auto; padding-top: 12px; border-top: 0; }
   .clinic-note { position: sticky; top: 16px; max-height: calc(100dvh / var(--scale) - 130px); overflow-y: auto; }
   .clinic-fold > summary::after { margin-inline: 0; }
+  /* With room beside it, the menu floats, so nothing in the list moves. */
+  .clinic-more, .clinic-more[open] { position: relative; flex: none; }
+  .clinic-more > div { position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; flex-direction: column; flex-wrap: nowrap; gap: 4px; width: max-content; min-width: 190px; padding: 8px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; box-shadow: var(--shadow-float); }
+  .clinic-more > div .btn { flex: none; justify-content: flex-start; }
+  .clinic-task-actions .clinic-more > div { right: auto; left: 0; }
 }
 
 /* A wide list has one column for each question: who, what, by when, why, whose, and what to do. The columns line up from patient to patient. */

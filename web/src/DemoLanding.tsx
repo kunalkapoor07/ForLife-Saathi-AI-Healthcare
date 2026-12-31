@@ -82,6 +82,8 @@ export function DemoLanding() {
   const current = steps[step]!;
 
   useEffect(() => { document.title = 'Guided demo | ForLife Saathi'; }, []);
+  // The page arrives after its address, so the browser cannot go to the place in it by itself.
+  useEffect(() => { if (location.hash === '#demo-sandbox') document.getElementById('demo-sandbox')?.scrollIntoView(); }, []);
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
