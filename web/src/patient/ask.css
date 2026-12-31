@@ -1,0 +1,158 @@
+/* Ask Saathi. On a phone everything is one column: limits, conversation, question box, ready questions.
+   On a computer the conversation takes the wide column and the ready questions stand beside it. */
+@layer components {
+  .ask,
+  .ask-talk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .ask-talk {
+    align-content: start;
+  }
+
+  .ask-ready > .patient-section:first-child {
+    margin-top: 0.5rem;
+  }
+
+  @media (min-width: 1000px) {
+    .patient-main:has(.ask) {
+      max-width: 1120px;
+    }
+
+    .ask {
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      column-gap: 2rem;
+    }
+
+    .ask-head {
+      grid-column: 1 / -1;
+    }
+
+    .ask-ready > .patient-section:first-child {
+      margin-top: 0;
+    }
+
+    /* A comfortable line to read, also in the wide column. */
+    .ask-turn p {
+      max-width: 62ch;
+    }
+  }
+
+  /* One question and its answer */
+  .ask-turn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    overflow-wrap: anywhere;
+    outline: none;
+    scroll-margin-top: 1rem;
+  }
+
+  .ask-question {
+    justify-self: end;
+    max-width: 88%;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-3xl) var(--radius-3xl) var(--radius-sm) var(--radius-3xl);
+    background: var(--color-wash);
+    font-weight: 600;
+  }
+
+  .ask-origin {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 0.75rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--radius-lg);
+    background: var(--color-wash);
+    color: var(--color-pen-deep);
+    font-size: 0.95rem;
+    font-weight: 650;
+  }
+
+  .ask-origin[data-from='own'] {
+    background: var(--color-leaf-wash);
+    color: #0e4a2c;
+  }
+
+  .ask-origin[data-from='ai'] {
+    background: var(--color-marigold-wash);
+    color: var(--color-marigold-ink);
+  }
+
+  .ask-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-lg);
+    background: var(--color-wash);
+    font-weight: 600;
+  }
+
+  /* Two buttons side by side where both fit, else one under the other. */
+  .ask-actions,
+  .ask-input {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.5rem, 50% - 0.75rem)), 1fr));
+  }
+
+  .ask-wide,
+  .ask-input label,
+  .ask-input .field,
+  .ask-listening {
+    grid-column: 1 / -1;
+  }
+
+  /* The question box. Typing and speaking are the same size, next to each other. */
+  .ask-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    border: 2px solid var(--color-pen);
+    outline: none;
+  }
+
+  .ask-input > form {
+    display: contents;
+  }
+
+  .ask-input .field {
+    font-size: 1.1rem;
+    resize: vertical;
+  }
+
+  .ask-listening {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--radius-xl);
+    background: var(--color-marigold-wash);
+    outline: none;
+  }
+
+  .ask-mic {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--color-marigold);
+    color: var(--color-ink);
+  }
+
+  .ask-about {
+    margin: 0;
+    padding: 0.75rem 16px;
+    font-size: 1rem;
+  }
+}
