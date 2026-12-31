@@ -51,7 +51,7 @@ export function ShowcaseLauncher({ patientLanguage = 'en', onDemoPage = false }:
           ))}
         </ul>
       ) : (
-        <div className="flex flex-wrap gap-3">
+        <div className="sm-launchers">
           <button type="button" className="btn btn-pen sm-launch" disabled={action.busy} onClick={() => open('doctor')}><Icon name="clinic" />{label('doctor', 'Clinic demo')}</button>
           <button type="button" className="btn sm-launch" disabled={action.busy} onClick={() => open('patient')}><Icon name="people" />{label('patient', 'Patient demo')}</button>
         </div>
