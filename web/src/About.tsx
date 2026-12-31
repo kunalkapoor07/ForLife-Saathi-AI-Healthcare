@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from './lib/router.tsx';
-import { PrototypeLabel } from './ui/common.tsx';
 import { MarketingFooter, MarketingHeader } from './Landing.tsx';
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -11,7 +10,6 @@ export function About() {
   useEffect(() => { document.title = 'What it cannot do | ForLife Saathi (prototype)'; }, []);
   return (
     <div className="saathi-marketing">
-      <PrototypeLabel />
       <MarketingHeader />
       <main className="sm-container sm-about">
         <h1>What Saathi does, and what it cannot do</h1>

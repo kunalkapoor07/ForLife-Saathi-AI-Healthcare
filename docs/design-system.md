@@ -23,7 +23,7 @@ One family, "Saathi": Anek Latin, Noto Sans Devanagari and Noto Sans Kannada, se
 
 ## Wide windows
 
-Up to 1599 px wide nothing changes. From 1600 px the public pages use a wider column and the homepage photo stays inside it. From 2200 px `--scale` in `web/src/styles.css` makes every page larger in steps, so a large monitor, or a window zoomed out to 50%, is not mostly empty. Print is not scaled. `zoom` also multiplies `dvh` and `vw`: use `min-h-window` and `full-screen`, or divide by `--scale`. `web/e2e/wide-screens.spec.ts` checks this.
+The homepage has one composition at every desktop width: words and a rounded photo inside the page column. From 1600 px the public pages use a wider column. From 2200 px `--scale` in `web/src/styles.css` makes every page larger in steps, so a large monitor, or a window zoomed out to 50%, is not mostly empty. Print is not scaled. `zoom` also multiplies `dvh` and `vw`: use `min-h-window` and `full-screen`, or divide by `--scale`. `web/e2e/wide-screens.spec.ts` checks this.
 
 ## Shape and depth
 
@@ -61,3 +61,7 @@ Short, plain sentences in sentence case. A button says what it does. "Done" from
 ## Motion
 
 140 to 250 ms, only to explain a change. With reduced motion switched on, nothing moves.
+
+## Pictures of the product
+
+The homepage shows real screens. After a change to the clinic Overview or the patient home, take them again with `node scripts/screens.mjs <local address>`. The steps are at the top of that file.
