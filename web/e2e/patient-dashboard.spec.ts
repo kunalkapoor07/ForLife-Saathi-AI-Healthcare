@@ -343,6 +343,8 @@ test('a task the patient reported shows what the clinic still has to do, and a c
   const reported = steps('state_done_reported');
   await expect(reported).toHaveText(['Doctor asked', 'You said it is done', /^Doctor saw the report.*Not yet$/, /^Clinic confirmed.*Not yet$/]);
   await expect(reported.locator('svg')).toHaveCount(2);
+  // A finished task keeps its steps folded until someone looks back.
+  await page.locator('li').filter({ hasText: ui('en', 'state_confirmed') }).first().getByText(ui('en', 'whereStands'), { exact: true }).click();
   const confirmed = steps('state_confirmed');
   await expect(confirmed).toHaveText(['Doctor asked', 'Arranged', 'You said it is done', 'Clinic confirmed']);
   await expect(confirmed.locator('svg')).toHaveCount(4);
