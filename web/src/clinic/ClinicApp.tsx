@@ -14,6 +14,7 @@ import { Appointments } from './Appointments.tsx';
 import { Notifications } from './Notifications.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { ClinicProvider, type ClinicCtx } from './ctx.tsx';
+import { FindPatient } from './FindPatient.tsx';
 import { NewPlan } from './NewPlan.tsx';
 import { Numbers } from './Numbers.tsx';
 import { PatientPage } from './PatientPage.tsx';
@@ -42,6 +43,10 @@ const OTHER: typeof DAILY = [
   { to: '/clinic/settings', label: 'Settings', icon: 'settings' },
 ];
 const NAV = [...DAILY, ...OTHER];
+/** On a phone these stay in reach of the thumb. The rest is in the menu. */
+const BAR = DAILY.slice(0, 3);
+/** Pages where people write have their own bar or need the whole screen. The menu moves to the top there. */
+const WRITING = /^\/clinic\/patients\/[^/]+\/(plan|call|report)$/;
 /** Lists that change while staff watch them. Pages where people write are left alone. */
 const LIVE_PAGES = ['/clinic', '/clinic/notifications', '/clinic/patients', '/clinic/appointments', '/clinic/reminders', '/clinic/patients/vaccines', '/clinic/review'];
 const REFRESH_MS = 30_000;
@@ -84,6 +89,7 @@ function Shell() {
   const api = useMemo(() => clinicApi(demo.sessions[role]), [demo, role]);
   const [tick, setTick] = useState(0);
   const [menu,setMenu]=useState(false);
+  const [finding, setFinding] = useState(false);
   const [message, setMessage] = useState('');
   const me = useLoad(() => api.me(), [api, tick]);
   const alerts = useLoad(() => api.alerts(), [api, tick]);
@@ -136,6 +142,16 @@ function Shell() {
   }, [me.error, demo.persistent]);
   useEffect(() => { setMessage(''); setMenu(false); }, [path]);
   useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenu(false);
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!document.querySelector('dialog[open]')) setFinding(true);
+    };
+    document.addEventListener('keydown', press);
+    return () => document.removeEventListener('keydown', press);
+  }, []);
+  useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(''), 8000);
     return () => clearTimeout(timer);
@@ -186,7 +202,7 @@ function Shell() {
     if (parts[0] === 'numbers') return <Numbers />;
     if (parts[0] === 'patients' && !parts[1]) return <Patients />;
     if (parts[0] === 'patients' && parts[1] === 'vaccines') return <VaccineList />;
-    if (parts[0] === 'patients' && parts[1] && !parts[2]) return <PatientPage id={parts[1]} />;
+    if (parts[0] === 'patients' && parts[1] && !parts[2]) return <PatientPage key={parts[1]} id={parts[1]} />;
     if (parts[0] === 'patients' && parts[1] && parts[2] === 'call') return <PhoneCall key={window.location.search} id={parts[1]} />;
     if (parts[0] === 'patients' && parts[1] && parts[2] === 'plan') return <NewPlan key={window.location.search} id={parts[1]} />;
     if (parts[0] === 'patients' && parts[1] && parts[2] === 'report') return <ReportPage key={window.location.search} id={parts[1]} />;
@@ -210,17 +226,23 @@ function Shell() {
   );
   const navLink = (n: (typeof NAV)[number]) => {
     const active=n.to==='/clinic'?path==='/clinic':path.startsWith(n.to)||(n.to==='/clinic/settings'&&path==='/clinic/switches');
-    return <Link key={n.to} to={n.to} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;
+    return <Link key={n.to} to={n.to} className={BAR.includes(n)?'clinic-nav-daily':undefined} aria-current={active?'page':undefined}><Icon name={n.icon}/>{n.label}</Link>;
   };
+  const findButton = (short: boolean) => <button className="btn" disabled={!me.data} aria-keyshortcuts="Control+K" onClick={()=>setFinding(true)}><Icon name="search"/><span className={short?'sr-only':undefined}>Find a patient</span>{!short&&<kbd aria-hidden="true" className="clinic-key">Ctrl K</kbd>}</button>;
+  const bar = !WRITING.test(path);
 
   return (
-    <div className="min-h-dvh clinic-shell">
+    <div className="min-h-dvh clinic-shell" data-bar={bar||undefined}>
       <a href="#main" className="btn btn-pen sr-only focus:not-sr-only">Skip to content</a>
       {demo.persistent ? <aside aria-label="Prototype" className="border-b border-line bg-white px-4 py-1.5 text-center text-sm">Prototype workspace. Use fictional patient data.</aside> : <PrototypeLabel/>}
       <div className="clinic-layout mx-auto max-w-[1500px] lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
         <aside aria-label="Clinic navigation controls" className="clinic-sidebar border-b border-line bg-white lg:border-b-0 lg:border-r"><div className="clinic-sidebar-inner">
-          <div className="flex items-center justify-between gap-2 px-4 pt-2 lg:px-5 lg:pt-4 lg:pb-2"><Wordmark/><div className="flex flex-none gap-2 lg:hidden">{notifications(true)}<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[379px]:sr-only">Menu</span></button></div></div>
+          <div className="flex items-center justify-between gap-2 px-4 pt-2 lg:px-5 lg:pt-4 lg:pb-2"><Wordmark/><div className="flex flex-none gap-2 lg:hidden">{bar&&findButton(true)}{notifications(true)}{!bar&&<button className="btn" aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'}/><span className="max-[379px]:sr-only">Menu</span></button>}</div></div>
           <p className="m-0 truncate px-4 pb-2 text-sm text-soft lg:hidden"><strong className="text-ink">{clinicName}</strong><span className="ml-2">{roleName}</span></p>
+          {bar&&<nav aria-label="Main pages" className="clinic-bar lg:hidden">
+            {BAR.map((n)=><Link key={n.to} to={n.to} aria-current={(n.to==='/clinic'?path==='/clinic':path.startsWith(n.to))?'page':undefined}><Icon name={n.icon} size={22}/>{n.label}</Link>)}
+            <button aria-expanded={menu} aria-controls="clinic-navigation" onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'list'} size={22}/>Menu</button>
+          </nav>}
           <nav id="clinic-navigation" aria-label="Clinic" className={`clinic-nav px-3 pb-4 lg:flex lg:flex-1 lg:flex-col ${menu?'block':'hidden'}`}>
             {DAILY.map(navLink)}
             <div className="clinic-nav-group">{OTHER.map(navLink)}</div>
@@ -241,18 +263,18 @@ function Shell() {
         <div className="min-w-0">
           <header className="clinic-topbar hidden items-center justify-between gap-3 border-b border-line bg-white px-7 py-2 lg:flex">
             <p className="m-0 min-w-0 truncate"><strong>{clinicName}</strong> <span className="ml-1 text-soft">{roleName}</span></p>
-            <div className="flex flex-none items-center gap-3">{notifications(false)}{roleSwitch}</div>
+            <div className="flex flex-none items-center gap-3">{findButton(false)}{notifications(false)}{roleSwitch}</div>
           </header>
           <main id="main" ref={main} tabIndex={-1} className="clinic-main mx-auto max-w-[1180px] px-4 pt-5 pb-20 md:px-7">
             {clock.error&&<ErrorNote error={clock.error} title="The demo clock did not move"/>}
             {me.error&&!me.data&&<ErrorNote error={me.error} onRetry={()=>void me.reload()} title="The clinic could not open"/>}
             {!ctx&&!me.error&&<Loading label="Opening the clinic…"/>}
             <AlertBar alerts={alerts.data?.alerts ?? []} offers={alerts.data?.offers ?? []}/>
-            {ctx&&<ClinicProvider value={ctx}>{page()}</ClinicProvider>}
+            {ctx&&<ClinicProvider value={ctx}>{page()}{finding&&<FindPatient onClose={()=>setFinding(false)}/>}</ClinicProvider>}
           </main>
         </div>
       </div>
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">
+      <div aria-live="polite" className="clinic-toast pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4">
         {message && <p className="pointer-events-auto m-0 flex items-center gap-2 rounded-lg bg-ink px-4 py-3 font-medium text-white"><Icon name="check" />{message}</p>}
       </div>
     </div>

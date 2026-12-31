@@ -1,26 +1,28 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ClinicTask, PatientDetail, PatientLinks, StaffRole, TransitionOption } from '../../../shared/types.ts';
 import { longDate, relDays, stamp } from '../lib/dates.ts';
-import { Link } from '../lib/router.tsx';
+import { cameBack, Link, openedFrom } from '../lib/router.tsx';
 import { rememberPatientLink } from '../lib/session.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { copyText, Empty, ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
-import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
+import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, NextCheckSheet, type TaskRef } from './TaskSheets.tsx';
+import { ResultsOverTime } from './Results.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
 import { StepSheet } from './WorkSheets.tsx';
 import { VaccinePanel } from './Vaccines.tsx';
 import { auditAction, auditText, HELP, LANG_EN, LIVES, MOVE, OUTCOME, STATE, travelText } from './words.ts';
 
-type Open = { kind: 'step'; task: ClinicTask } | { kind: 'call' | 'message' | 'edit' | 'travel'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
+type Open = { kind: 'step'; task: ClinicTask } | { kind: 'call' | 'message' | 'edit' | 'travel' | 'next'; task: ClinicTask } | { kind: 'move'; task: ClinicTask; option: TransitionOption };
 
 export function PatientPage({ id }: { id: string }) {
   const { api, tick, demo, role, say } = useClinic();
-  const { data, error, reload } = useLoad(() => api.patient(id), [api, id, tick]);
+  const { data, error, reload } = useLoad(() => api.patient(id), [api, id, tick], [api, `patient:${id}`]);
   const [open, setOpen] = useState<Open | null>(null);
-  const act = useAction();
+  // Opened from the Overview, the way back leads there and finds the list as it was.
+  const [fromOverview] = useState(() => !cameBack() && openedFrom() === '/clinic');
 
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="This patient could not load" /> : <Loading label="Loading patient…" />;
   const { patient } = data;
@@ -30,12 +32,16 @@ export function PatientPage({ id }: { id: string }) {
   const tasks = data.tasks.filter((t) => t.state !== 'suggested');
   const openTasks = tasks.filter((t) => !['confirmed', 'cancelled'].includes(t.state));
   const closed = tasks.filter((t) => ['confirmed', 'cancelled'].includes(t.state));
+  /** Checks that are already on a plan or in a draft, so nobody plans them twice. */
+  const tasksInHand = new Set(data.tasks.filter((t) => t.templateKey !== 'custom' && !['confirmed', 'cancelled', 'declined'].includes(t.state)).map((t) => t.templateKey));
   const active = data.caregivers.filter((c) => !c.revokedAt);
   const asRef = (t: ClinicTask): TaskRef => ({ taskId: t.id, title: t.title, patientName: patient.name, phone: patient.phone, language: patient.language, ...(active[0] ? { familyContact: { name: active[0].name, relation: active[0].relation } } : {}) });
 
   return (
     <>
-      <Link to="/clinic/patients" className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />All patients</Link>
+      {fromOverview
+        ? <button className="btn btn-plain min-h-10 gap-1 px-0" onClick={() => window.history.back()}><Icon name="back" size={18} />Overview</button>
+        : <Link to="/clinic/patients" className="inline-flex min-h-10 items-center gap-1"><Icon name="back" size={18} />All patients</Link>}
       <div className="clinic-page-heading border-b-2 border-pen pb-4">
         <div>
           <h1>{patient.name}</h1>
@@ -44,11 +50,10 @@ export function PatientPage({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={`/clinic/patients/${id}/plan`} className="btn btn-pen">New plan</Link>
-          <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>{!demo.persistent&&demoToken&&<Link to={`/p?showcase=1#t=${demoToken}`} className="btn min-h-11">Patient dashboard</Link>}
+          <Link to={`/clinic/patients/${id}/report`} className="btn min-h-11">Add a report</Link><Link to={`/clinic/appointments?book=1&patient=${id}`} className="btn min-h-11">Book appointment</Link>
         </div>
       </div>
       {error && <ErrorNote error={error} onRetry={() => void reload()} title="This page may be out of date" />}
-      {act.error && <ErrorNote error={act.error} />}
 
       <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
@@ -63,20 +68,21 @@ export function PatientPage({ id }: { id: string }) {
           <h2 className="mt-0 mb-2 text-xl">Open tasks ({openTasks.length})</h2>
           {openTasks.length === 0
             ? <Empty icon="check" title="No open tasks" level={3}>{drafts.length ? 'The draft plan above is waiting for the doctor.' : 'Start a new plan after the next visit.'}</Empty>
-            : <ul className="clinic-rows">{openTasks.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}</ul>}
+            : <ul className="clinic-rows">{openTasks.map((t, index) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} lead={index === 0} />)}</ul>}
 
           <div className="mt-8"><VaccinePanel id={id} name={patient.name} version={data} /></div>
 
           {closed.length > 0 && (
             <>
               <h2 className="mt-8 mb-2 text-xl">Finished or stopped ({closed.length})</h2>
-              <ul className="clinic-rows">{closed.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} />)}</ul>
+              <Folded id="closed-tasks" what="finished or stopped tasks" className="clinic-rows">{closed.map((t) => <TaskRow key={t.id} task={t} today={data.today} onOpen={setOpen} role={role} planned={tasksInHand.has(t.templateKey)} />)}</Folded>
             </>
           )}
 
           <h2 className="mt-8 mb-2 text-xl">Reports ({data.reports.length})</h2>
           {data.reports.length === 0 && <p className="m-0 text-soft">No reports yet. A report you add stays a draft until the doctor releases it.</p>}
-          {data.reports.length > 0 && <ul className="clinic-rows">
+          <ResultsOverTime reports={data.reports} />
+          {data.reports.length > 0 && <Folded id="reports" what="reports" className="clinic-rows">
             {data.reports.map((r) => (
               <li key={r.id}>
                 <p className="m-0 flex flex-wrap items-center gap-2"><strong>{r.kind === 'other' ? 'Report' : r.kind.replaceAll('_', ' ').toUpperCase()}</strong><span className="tag" data-tone={r.status === 'released' ? 'done' : 'late'}>{r.status === 'released' ? 'Released to patient' : 'Draft, patient cannot see it'}</span><span className="text-soft">{stamp(r.releasedAt ?? r.createdAt)}</span></p>
@@ -85,7 +91,7 @@ export function PatientPage({ id }: { id: string }) {
                 {r.status === 'draft' && <Link to={`/clinic/patients/${id}/report?report=${r.id}`} className="btn mt-3">Open draft</Link>}
               </li>
             ))}
-          </ul>}
+          </Folded>}
           <Timeline data={data} />
         </div>
         <aside className="grid gap-5">
@@ -109,6 +115,7 @@ export function PatientPage({ id }: { id: string }) {
 
       {open?.kind === 'call' && <CallSheet task={asRef(open.task)} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'message' && <MessageSheet task={asRef(open.task)} onClose={() => setOpen(null)} />}
+      {open?.kind === 'next' && <NextCheckSheet task={open.task} onClose={() => setOpen(null)} />}
       {open?.kind === 'step' && <StepSheet item={{ key: `task:${open.task.id}`, title: open.task.title, patientName: patient.name, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'travel' && <TravelSheet item={{ taskId: open.task.id, title: open.task.title, patientName: patient.name, travel: open.task.travel, ...(open.task.owner ? { owner: open.task.owner } : {}) }} onClose={() => setOpen(null)} onDone={done} />}
       {open?.kind === 'edit' && <EditTaskSheet task={open.task} onClose={() => setOpen(null)} onDone={done} />}
@@ -117,12 +124,28 @@ export function PatientPage({ id }: { id: string }) {
   );
 }
 
-function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: string; role: StaffRole; onOpen: (o: Open) => void }) {
+/** A long list shows its first rows until someone asks for the rest. */
+function Folded({ id, what, className, children }: { id: string; what: string; className: string; children: ReactNode[] }) {
+  const [all, setAll] = useState(false);
+  return <>
+    <ul id={id} className={className}>{all ? children : children.slice(0, FOLD)}</ul>
+    {children.length > FOLD && <button className="btn btn-plain mt-1" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${children.length}`}<span className="sr-only"> {what}</span></button>}
+  </>;
+}
+const FOLD = 3;
+
+/** One main button for each task, the rest under "More". Only the first task (`lead`) has a filled one. `planned`: the same check already waits on a plan. */
+function TaskRow({ task: t, today, role, onOpen, lead, planned }: { task: ClinicTask; today: string; role: StaffRole; onOpen: (o: Open) => void; lead?: boolean; planned?: boolean }) {
   const s = STATE[t.state];
   const closed = ['confirmed', 'cancelled'].includes(t.state);
   const late = !!t.dueOn && t.dueOn < today && !closed;
   const primary = t.allowed.find((o) => ['confirmed', 'reviewed'].includes(o.to)) ?? t.allowed.find((o) => o.to === 'arranged');
   const others = t.allowed.filter((o) => o !== primary);
+  const settles = primary && primary.to !== 'arranged' ? primary : undefined;
+  const travels = !settles && t.helpReason === 'transport' && ['needs_help', 'arranged'].includes(t.state);
+  const calls = !settles && !travels && t.phoneAnswers.length > 0;
+  const arrange = primary && !settles ? primary : undefined;
+  const mainButton = `btn ${lead ? 'btn-pen' : ''}`;
   return (
     <li className="clinic-task">
       <Leaf date={t.dueOn} tone={t.state === 'confirmed' ? 'done' : late ? 'late' : 'plain'} />
@@ -141,15 +164,19 @@ function TaskRow({ task: t, today, role, onOpen }: { task: ClinicTask; today: st
         {t.contacts[0] && <p className="mt-1 mb-0 text-soft">Last contact {stamp(t.contacts[0].at)}: {OUTCOME[t.contacts[0].outcome].toLowerCase()}{t.contacts[0].note ? ` (${t.contacts[0].note})` : ''}</p>}
       </div>
       <div className="clinic-task-actions">
-          {primary && <button className={`btn ${primary.to === 'confirmed' ? 'btn-done' : 'btn-pen'}`} onClick={() => onOpen({ kind: 'move', task: t, option: primary })}>{MOVE[primary.to]}</button>}
-          {t.phoneAnswers.length > 0 && <Link className="btn" to={`/clinic/patients/${t.patientId}/call?task=${t.id}`}><Icon name="phone" size={16} />Phone call mode</Link>}
-          {!closed && <button className="btn" onClick={() => onOpen({ kind: 'message', task: t })}>WhatsApp text</button>}
+          {settles && <button className={settles.to === 'confirmed' ? `btn ${lead ? 'btn-done' : ''}` : mainButton} onClick={() => onOpen({ kind: 'move', task: t, option: settles })}>{MOVE[settles.to]}</button>}
+          {travels && <button className={mainButton} onClick={() => onOpen({ kind: 'travel', task: t })}>{t.state === 'arranged' ? 'Change travel' : 'Arrange travel'}</button>}
+          {calls && <Link className={mainButton} to={`/clinic/patients/${t.patientId}/call?task=${t.id}`}><Icon name="phone" size={16} />Call</Link>}
+          {arrange && !travels && !calls && <button className={mainButton} onClick={() => onOpen({ kind: 'move', task: t, option: arrange })}>{MOVE.arranged}</button>}
+          {t.state === 'confirmed' && t.kind !== 'vaccine' && (planned ? <p className="clinic-work-wait">Next one is planned</p> : <button className="btn" aria-label={`Plan the next one: ${t.title}`} onClick={() => onOpen({ kind: 'next', task: t })}><Icon name="calendar" size={16} />Plan the next one</button>)}
           {(others.length > 0 || !closed) && (
             <details className="clinic-more">
               <summary className="btn btn-plain" aria-label={`More for ${t.title}`}>More</summary>
               <div>
+                {t.phoneAnswers.length > 0 && !calls && <Link className="btn" to={`/clinic/patients/${t.patientId}/call?task=${t.id}`}>Call</Link>}
+                {arrange && (travels || calls) && <button className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: arrange })}>{MOVE.arranged}</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'call', task: t })}>Log a contact</button>}
-                {t.helpReason === 'transport' && ['needs_help', 'arranged'].includes(t.state) && <button className="btn" onClick={() => onOpen({ kind: 'travel', task: t })}>Travel help</button>}
+                {!closed && <button className="btn" onClick={() => onOpen({ kind: 'message', task: t })}>WhatsApp text</button>}
                 {others.map((o) => <button key={o.to} className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: o })}>{MOVE[o.to]}</button>)}
                 {role === 'doctor' && !closed && <button className="btn" onClick={() => onOpen({ kind: 'edit', task: t })}>Change task or date</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'step', task: t })}>{t.owner ? 'Change owner' : 'Name an owner'}</button>}
@@ -212,7 +239,9 @@ function Timeline({ data }: { data: PatientDetail }) {
     ...data.audit.map((a) => ({ key: `a${a.id}`, at: a.at, who: a.actorName || a.actorRole, what: auditAction(a), detail: [taskName(a.taskId), auditText(a)].filter(Boolean).join('. ') })),
     ...data.messages.map((m) => ({ key: `m${m.id}`, at: m.at, who: m.from === 'patient' ? data.patient.name : 'Family', what: m.urgent ? 'Urgent message' : m.handoff ? 'Question for the clinic' : 'Question answered from the plan', detail: m.text ? `“${m.text}”` : `Topic: ${m.intent.replaceAll('_', ' ')}` })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  const shown = all ? rows : rows.slice(0, 8);
+  // A button that brings one or two more lines is not worth its place.
+  const long = rows.length > 7;
+  const shown = all || !long ? rows : rows.slice(0, 5);
   return (
     <section className="mt-8">
       <h2 className="mb-2 text-xl">What happened, newest first</h2>
@@ -226,7 +255,7 @@ function Timeline({ data }: { data: PatientDetail }) {
         ))}
         {rows.length === 0 && <li>Nothing yet.</li>}
       </ol>
-      {rows.length > 8 && <button className="btn" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+      {long && <button className="btn" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
     </section>
   );
 }

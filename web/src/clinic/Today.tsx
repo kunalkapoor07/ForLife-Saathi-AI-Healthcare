@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {call} from '../lib/http.ts';
 import type { ContactOutcome, NextAction, TaskState, WorklistItem } from '../../../shared/types.ts';
 import { longDate, relDays, stamp, weekday } from '../lib/dates.ts';
-import { go, Link, useSearch } from '../lib/router.tsx';
+import { keep, recall } from '../lib/kept.ts';
+import { cameBack, go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { Empty, ErrorNote, Leaf, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -54,16 +55,21 @@ type FollowUpFilter = 'all' | 'assistance' | 'overdue' | 'callbacks' | Group;
 /** The same items that the server counts as overdue: an open task whose date has passed, in whatever group it stands. */
 const isOverdue = (i: WorklistItem) => i.daysOverdue > 0 && ['approved', 'understood', 'arranged', 'needs_help'].includes(i.state ?? '');
 
+/** How this person left the list. Back from a patient brings it as it was; a link to the Overview starts fresh. */
+interface Left { filter: FollowUpFilter; whose: string; search: string; unfolded: Group[]; opened: string[] }
+/** Someone waits for an answer or a decision, so these always stand open on a patient's card. */
+const ALWAYS_OPEN: Group[] = ['urgent', 'help', 'doctor'];
+
 const ref = (i: WorklistItem): TaskRef => ({ taskId: i.taskId ?? '', title: i.title, patientName: i.patientName, phone: i.phone, language: i.language, ...(i.familyContact ? { familyContact: i.familyContact } : {}) });
 
 export function Today() {
   const { api, me, tick, role, say, demo, openAlert, countWork } = useClinic();
-  const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick]);
+  const { data, error, reload, loading } = useLoad(() => api.worklist(), [api, tick], [api, 'worklist']);
   useEffect(() => { if (data) countWork(data.items); }, [data, countWork]);
   const [open, setOpen] = useState<Open | null>(null);
-  const people=useLoad(()=>api.patients(),[api,tick]);
-  const appointments=useLoad(()=>api.appointments(),[api,tick]);
-  const reminder=useLoad(()=>call<{jobs:{status:string}[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick]);
+  const people=useLoad(()=>api.patients(),[api,tick],[api,'patients']);
+  const appointments=useLoad(()=>api.appointments(),[api,tick],[api,'appointments']);
+  const reminder=useLoad(()=>call<{jobs:{status:string}[]}>('GET','/api/clinic/operations/reminders',demo.sessions[role]),[demo,role,tick],[api,'reminders']);
 
   const joining=useJoinRequests();
 
@@ -71,15 +77,21 @@ export function Today() {
   const requested = query.get('followup');
   const linkedFilter: FollowUpFilter = requested === 'urgent' || requested === 'callbacks' ? requested : 'all';
   const linkedItem = query.get('item');
-  const [filter, setFilter] = useState<FollowUpFilter>(linkedFilter);
-  const [whose, setWhose] = useState('all');
-  const [search, setSearch] = useState('');
-  useEffect(() => setFilter(linkedFilter), [linkedFilter]);
+  const [left] = useState(() => (cameBack() && !requested && !linkedItem ? recall<Left>(api, 'overview') : null));
+  const [filter, setFilter] = useState<FollowUpFilter>(left?.filter ?? linkedFilter);
+  const [whose, setWhose] = useState(left?.whose ?? 'all');
+  const [search, setSearch] = useState(left?.search ?? '');
+  const lastLinked = useRef(linkedFilter);
+  useEffect(() => { if (lastLinked.current !== linkedFilter) { lastLinked.current = linkedFilter; setFilter(linkedFilter); } }, [linkedFilter]);
   // A notification opens the one work item it is about.
   const linkedRow = useRef<HTMLLIElement>(null);
-  const loaded = data !== null;
-  useEffect(() => { linkedRow.current?.focus(); }, [linkedItem, loaded]);
-  const [unfolded, setUnfolded] = useState<Group[]>([]);
+  const linkedFound = !!data?.items.some((item) => item.key === linkedItem);
+  useEffect(() => { linkedRow.current?.focus(); }, [linkedItem, linkedFound]);
+  const [unfolded, setUnfolded] = useState<Group[]>(left?.unfolded ?? []);
+  /** Patients whose other follow-ups someone opened. */
+  const [opened, setOpened] = useState<string[]>(left?.opened ?? []);
+  useEffect(() => keep(api, 'overview', { filter, whose, search, unfolded, opened } satisfies Left), [api, filter, whose, search, unfolded, opened]);
+  const [narrowing, setNarrowing] = useState(false);
 
   // Searching or filtering means they want the list again, not the one item a link opened.
   const leaveItem = () => { if (linkedItem) go('/clinic', true); };
@@ -98,7 +110,7 @@ export function Today() {
       <div className="clinic-page-heading">
         <div>
           <p className="clinic-page-date">{weekday(today)}, {longDate(today)}</p>
-          <h1>Overview</h1><p>Review the clinic’s follow-ups and appointments.</p>
+          <h1>Overview</h1>
         </div>
         <div className="flex flex-wrap gap-2"><Link to="/clinic/appointments?book=1" className="btn"><Icon name="calendar"/> Book appointment</Link><Link to="/clinic/patients?add=1" className="btn btn-pen"><Icon name="plus"/> Add patient</Link></div>
       </div>
@@ -112,7 +124,8 @@ export function Today() {
     </>
   );
 
-  if (!data) return <>{head}{error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <Loading label="Loading today’s list…" rows={5} />}</>;
+  // The list from a moment ago may not have the item yet that a notification is about.
+  if (!data || (linkedItem && !linkedFound && loading)) return <>{head}{error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <Loading label="Loading today’s list…" rows={5} />}</>;
 
   const done = (m: string) => { setOpen(null); say(m); void reload(); };
   const searchWords = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -187,9 +200,9 @@ export function Today() {
           {i.helpNote && <p className="m-0">“{i.helpNote}”</p>}
           {i.travel && <p className="m-0"><strong>{travelText(i.travel)}</strong></p>}
           {takesAcceptance(i) && <Responsible item={i} about={about} onChanged={reload} />}
-          {!takesAcceptance(i) && (
-            <p className="clinic-work-owner" data-none={!i.owner || undefined}><Icon name="people" size={16} /><span>
-              {i.owner ? <>Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <span className="tag ml-2" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span>}</> : 'No owner yet'}
+          {!takesAcceptance(i) && i.owner && (
+            <p className="clinic-work-owner"><Icon name="people" size={16} /><span>
+              Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <span className="tag ml-2" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span>}
             </span></p>
           )}
           {i.lastContactAt && <p className="m-0 text-[0.95rem] text-soft">Last contact {stamp(i.lastContactAt)}{i.lastContactOutcome ? `: ${OUTCOME[i.lastContactOutcome].toLowerCase()}` : ''}.</p>}
@@ -226,8 +239,8 @@ export function Today() {
       <JoinRequestNotice pending={joining} />
       <CancelledNotice tasks={data.cancelled} onSeen={done} />
       <section className="clinic-tools" aria-labelledby="clinic-followups">
-        <div className="clinic-tools-title"><h2 id="clinic-followups" tabIndex={-1}>Follow-ups</h2><p role="status">{items.length} of {data.items.length} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}</div>
-        <div className="clinic-tools-form">
+        <div className="clinic-tools-title"><h2 id="clinic-followups" tabIndex={-1}>Follow-ups</h2><p role="status">{items.length} of {data.items.length} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}<button className="btn btn-plain clinic-narrow" aria-expanded={narrowing} onClick={() => setNarrowing(!narrowing)}>{narrowing ? 'Hide filters' : 'Filters'}</button></div>
+        <div className="clinic-tools-form" data-narrowing={narrowing || filter !== 'all' || whose !== 'all' || undefined}>
           <label className="clinic-search"><span className="sr-only">Search follow-ups</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient name or task" onChange={(event) => { leaveItem(); setSearch(event.target.value); }} /></span></label>
           <label><span>Filter</span><select className="field" value={filter} onChange={(event) => { leaveItem(); setFilter(event.target.value as FollowUpFilter); }}><option value="all">All priorities</option><option value="assistance">All assistance</option><option value="overdue">All overdue</option><option value="callbacks">Callbacks</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.title}</option>)}</select></label>
           <label><span>Show</span><select className="field" value={whose} onChange={(event) => { leaveItem(); setWhose(event.target.value); }}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option><option value="nobody">no owner yet</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
@@ -255,24 +268,31 @@ export function Today() {
             <section key={g.id} aria-labelledby={`g-${g.id}`} className="clinic-queue-group" data-priority={g.id}>
               <div className="clinic-queue-group-heading">
                 <h2 id={`g-${g.id}`} className="m-0 flex items-center gap-2 text-lg">{g.id === 'urgent' && <Icon name="alert" size={22} />}{g.title} ({cards.length})</h2>
-                <p className="m-0 text-[0.95rem]">{g.hint}</p>
+                <p className="m-0 text-[0.95rem]" data-hint>{g.hint}</p>
               </div>
               <ul className="m-0 list-none bg-white p-0">
                 {(folded ? cards.slice(0, FOLD) : cards).map(({ first, rows }) => {
                   // Several calls to the same person become one button.
                   const oneCall = rows.filter((i) => callPage(i, actionOf(i))).length > 1;
                   const linked = rows.some((i) => i.key === linkedItem);
+                  // One follow-up per patient in full. The others wait in one line that names them.
+                  const waits = isFiltered || opened.includes(first.patientId) ? [] : rows.slice(1).filter((i) => !ALWAYS_OPEN.includes(groupOf(i)) && !i.callback);
                   return (
                     <li key={first.patientId} data-testid="work-row" {...(linked ? { ref: linkedRow, tabIndex: -1 } : {})} className="clinic-work-row">
                       <div className="clinic-work-person">
                         <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
                           <Link to={`/clinic/patients/${first.patientId}`} className="text-lg font-bold">{first.patientName}</Link>
                           <span className="text-[0.95rem] text-soft">{first.age} years, {LANG_EN[first.language]}, {LIVES[first.livesWith].toLowerCase()}</span>
-                          {rows.length > 1 && <span className="tag">{rows.length} follow-ups</span>}
+                          {rows.length > 1 && waits.length === 0 && <span className="tag">{rows.length} follow-ups</span>}
                         </p>
                         {oneCall && <button className="btn btn-pen" onClick={() => go(`/clinic/patients/${first.patientId}/call`)}><Icon name="phone" size={18} />Call once about all tasks</button>}
                       </div>
-                      {rows.map((i, index) => workItem(i, g.id === 'urgent' && groupOf(i) === 'urgent', oneCall && callPage(i, actionOf(i)), index === 0))}
+                      {rows.map((i, index) => !waits.includes(i) && workItem(i, g.id === 'urgent' && groupOf(i) === 'urgent', oneCall && callPage(i, actionOf(i)), index === 0))}
+                      {waits.length > 0 && (
+                        <button className="clinic-work-rest" onClick={(event) => { const row = event.currentTarget.closest('li'); setOpened([...opened, first.patientId]); if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); } }}>
+                          <span><strong>{waits.length} more:</strong> {waits.map((i) => `${i.title}${i.dueOn && i.type === 'task' ? `, ${relDays(i.dueOn, data.today)}` : ''}`).join('; ')}<span className="sr-only"> for {first.patientName}. Show</span></span><Icon name="next" size={18} />
+                        </button>
+                      )}
                     </li>
                   );
                 })}
