@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { TRAVEL_HOW, type TravelHelp, type TravelHow, type WorkOwner } from '../../../shared/types.ts';
 import { addDays, longDate } from '../lib/dates.ts';
 import { useAction, useLoad } from '../lib/useLoad.ts';
-import { ErrorNote, Sheet } from '../ui/common.tsx';
+import { ErrorNote } from '../ui/common.tsx';
 import { useClinic } from './ctx.tsx';
+import { FormSheet } from './FormSheet.tsx';
 import { TRAVEL } from './words.ts';
 
 export interface TravelTarget { taskId: string; title: string; patientName: string; owner?: WorkOwner; travel?: TravelHelp | null }
@@ -17,11 +18,14 @@ export function TravelSheet({ item, onClose, onDone }: { item: TravelTarget; onC
   const [how, setHow] = useState<TravelHow>(item.travel?.how ?? 'family');
   const known = item.travel?.on ?? item.owner?.nextOn;
   const [day, setDay] = useState(known && known >= me.today ? known : addDays(me.today, 1));
+  // What the form opened with. Any other choice is something to lose.
+  const [start] = useState(JSON.stringify([ownerId, arranged, how, day]));
+  const changed = JSON.stringify([ownerId, arranged, how, day]) !== start;
   const act = useAction();
   const people = staff.data?.staff ?? [];
   const owner = people.find((p) => p.id === ownerId);
   return (
-    <Sheet title="Travel help" onClose={onClose}>
+    <FormSheet title="Travel help" dirty={changed} onClose={onClose}>
       <p className="mt-0"><strong>{item.patientName}</strong>: {item.title}</p>
       {staff.error && <ErrorNote error={staff.error} onRetry={() => void staff.reload()} title="The staff list could not load" />}
       <form onSubmit={(event) => {
@@ -56,6 +60,6 @@ export function TravelSheet({ item, onClose, onDone }: { item: TravelTarget; onC
         {act.error && <ErrorNote error={act.error} />}
         <div className="mt-4 flex gap-3"><button className="btn btn-pen min-h-11 px-5" disabled={!owner || act.busy}>Save</button><button type="button" className="btn min-h-11" onClick={onClose}>Cancel</button></div>
       </form>
-    </Sheet>
+    </FormSheet>
   );
 }

@@ -59,6 +59,7 @@ test('clinic staff can block and reopen an appointment time from the mobile cale
   await booking.getByRole('button', { name:'Confirm booking', exact:true }).click();
   await expect(booking.getByRole('alert')).toContainText('This time is blocked by the clinic.');
   await page.keyboard.press('Escape');
+  await booking.getByRole('button', { name:'Discard', exact:true }).click();
   await page.getByRole('button', { name:'Unblock 17:45', exact:true }).click();
   await expect(page.getByRole('button', { name:'Unblock 17:45', exact:true })).toHaveCount(0);
 });

@@ -3,10 +3,9 @@ import type { Metrics, Ratio } from '../../../shared/types.ts';
 import { metricsCsv, SMALL_DAY } from '../../../shared/metricsCsv.ts';
 import { addDays, dayDiff, longDate, parts as dateParts, weekStart } from '../lib/dates.ts';
 import { useLoad } from '../lib/useLoad.ts';
-import { ErrorNote } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import './numbers.css';
 import { LANG_EN } from './words.ts';
 
@@ -32,7 +31,8 @@ export function Numbers() {
   const [range, setRange] = useState<Metrics['window']>();
   const { data: m, error, loading, reload } = useLoad(() => api.metrics(range), [api, tick, range]);
   const earlier = useLoad(() => m ? api.metrics(before(m.window)) : Promise.resolve(null), [api, tick, m?.window.from, m?.window.to]);
-  if (!m) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="Numbers could not load" /> : <Loading label="Counting…" />;
+  const heading = <div className="clinic-page-heading"><div><h1>Analytics</h1><p>Care outcomes and follow-up activity for this clinic.{!demo.persistent && ' Demo data from fictional patients.'}</p></div></div>;
+  if (!m) return <>{heading}{error ? <LoadError error={error} onRetry={reload} what="count the numbers" /> : <NumbersLoading />}</>;
 
   // Never compare with numbers that belong to another period.
   const last = earlier.data && earlier.data.window.to === before(m.window).to && earlier.data.window.from === before(m.window).from ? earlier.data : null;
@@ -41,9 +41,9 @@ export function Numbers() {
 
   return (
     <>
-      <div className="clinic-page-heading"><div><h1>Analytics</h1><p>Care outcomes and follow-up activity for this clinic.{!demo.persistent && ' Demo data from fictional patients.'}</p></div></div>
+      {heading}
       <PeriodBar range={m.window} today={me.today} loading={loading} onApply={setRange} onExport={() => downloadCsv(m, demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv')} />
-      {error && <ErrorNote error={error} onRetry={() => void reload()} title="These numbers may be out of date" />}
+      {error && <LoadError error={error} onRetry={reload} what="count the numbers for the dates you chose" old={spanText(m.window)} />}
       <nav aria-label="On this page" className="num-nav sticky">
         {SECTIONS.map((s) => <a key={s.id} href={`#${s.id}`}>{s.nav}</a>)}
       </nav>
@@ -57,6 +57,17 @@ export function Numbers() {
       </div>
     </>
   );
+}
+
+/** Grey shapes where the period, the lead answer and its two numbers will stand. */
+function NumbersLoading() {
+  return <div aria-busy="true">
+    <p role="status" className="sr-only">Counting…</p>
+    <div aria-hidden="true">
+      <span className="bone mt-4 h-11 w-full max-w-[640px]" />
+      <div className="num-lead sheet mt-14"><span className="bone h-7 w-1/2" /><div className="num-lead-pair"><span className="bone h-20" /><span className="bone h-20" /></div><span className="bone mt-5 h-10 w-full" /><span className="bone mt-4 h-12 w-3/4" /></div>
+    </div>
+  </div>;
 }
 
 type Part = { m: Metrics; last: Metrics | null };

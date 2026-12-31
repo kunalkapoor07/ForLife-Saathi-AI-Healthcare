@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { hoursProblem, minuteOf, SLOT_PROBLEM, slotProblem, USUAL_MINUTES, VISIT_MINUTES, type HoursProblem } from '../../../shared/appointments.ts';
 import type { Appointment, AppointmentPurpose, AppointmentStatus, VisitReply } from '../../../shared/types.ts';
 import { addDays, dayDiff, longDate, month, parts, weekday, weekStart, timeNow } from '../lib/dates.ts';
@@ -9,6 +9,9 @@ import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { ClinicHours } from './ClinicHours.tsx';
 import { useClinic } from './ctx.tsx';
+import { FormSheet } from './FormSheet.tsx';
+import { keepPlace } from './focus.ts';
+import { LoadError } from './LoadError.tsx';
 
 const PURPOSE: Record<AppointmentPurpose, string> = { consultation: 'Consultation', follow_up: 'Follow-up visit', report_review: 'Report review', other: 'Other visit' };
 type View = 'agenda' | 'week' | 'month';
@@ -33,7 +36,6 @@ function monthStart(day: string, change = 0): string {
   return new Date(Date.UTC(y, m - 1 + change, 1)).toISOString().slice(0, 10);
 }
 
-/** The clock the server uses: the demo day, with the real time in India. */
 /** Every half hour of the day. Any other time can still be typed. */
 const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
@@ -60,7 +62,8 @@ export function Appointments() {
   const [editHours, setEditHours] = useState(false);
   const [doctor, setDoctor] = useState('');
   const [purpose, setPurpose] = useState<AppointmentPurpose>('follow_up');
-  const [filter, setFilter] = useState<AppointmentFilter>('upcoming');
+  // The number of today's visits on the Overview opens exactly those visits.
+  const [filter, setFilter] = useState<AppointmentFilter>(query.get('show') === 'today' ? 'today' : 'upcoming');
   const [search, setSearch] = useState('');
   const [week, setWeek] = useState(me.today);
   const [mode, setMode] = useState<View>(() => window.matchMedia('(max-width: 767px)').matches ? 'agenda' : 'week');
@@ -73,11 +76,16 @@ export function Appointments() {
   const blocked = blocks.data?.blocks ?? [];
   const first = mode === 'week' ? weekStart(week) : monthStart(week);
   const length = mode === 'week' ? 7 : dayDiff(monthStart(week, 1), first);
+  /** What the booking form opened with. Anything else is something to lose. */
+  const typed = JSON.stringify([id, day, slot, minutes, doctor, purpose]);
+  const [opened, setOpened] = useState(typed);
   const problemAt = (time: string) => slotProblem({ patientId: id, doctorId: doctor || null, slot: time, minutes }, {
     blocked: blocked.filter((b) => b.day === day).map((b) => b.slot),
     booked: appointments.filter((a) => a.id !== editing?.id && a.status === 'booked' && a.day === day),
     doctors: doctors.data?.doctors.length ?? 0,
   });
+  // One notice for the whole page, also when the connection takes all of them down.
+  const failed = [load, patients, doctors, blocks, schedule].filter((part) => part.error);
   const ready = load.data && blocks.data && doctors.data;
   // The server lets the time of a visit stay as it is, even when the clinic blocked it later.
   const unchanged = editing && editing.day === day && editing.slot === slot && editing.minutes === minutes && (editing.doctorId ?? '') === doctor;
@@ -89,11 +97,12 @@ export function Appointments() {
   const closedOrLate = schedule.data && slot && !unchanged ? hoursProblem(schedule.data, { day, slot, minutes }) : null;
   const sameDay = id ? appointments.find((a) => a.id !== editing?.id && a.status === 'booked' && a.patientId === id && a.day === day && problem !== 'patient_busy') : undefined;
   const unrecorded = appointments.filter((a) => a.status === 'booked' && a.day < me.today && (!patientScope || a.patientId === patientScope));
-  const lookup = search.trim().toLocaleLowerCase();
+  const lookup = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const rows = appointments.filter((appointment) => {
     if (patientScope && appointment.patientId !== patientScope) return false;
     if (selected && appointment.day !== selected) return false;
-    if (!`${appointment.patientName} ${appointment.doctorName ?? ''} ${PURPOSE[appointment.purpose]}`.toLocaleLowerCase().includes(lookup)) return false;
+    const searchable = `${appointment.patientName} ${appointment.doctorName ?? ''} ${PURPOSE[appointment.purpose]}`.toLocaleLowerCase();
+    if (!lookup.every((word) => searchable.includes(word))) return false;
     if (filter === 'unrecorded') return appointment.status === 'booked' && appointment.day < me.today;
     if (filter === 'change') return appointment.status === 'booked' && appointment.patientReply === 'change' && appointment.day >= me.today;
     if (filter === 'today') return appointment.status === 'booked' && appointment.day === me.today;
@@ -104,16 +113,64 @@ export function Appointments() {
   const days = [...new Set(rows.map((a) => a.day))];
   const scopedName = patients.data?.find((p) => p.id === patientScope)?.name;
 
-  function begin(appointment?: Appointment, date = me.today) {
+  function begin(appointment?: Appointment, date = me.today, time = freeOn(date)[0] ?? '10:00') {
+    const next = {
+      id: appointment?.patientId ?? patientScope ?? '', day: appointment?.day ?? date, slot: appointment?.slot ?? time,
+      minutes: appointment?.minutes ?? USUAL_MINUTES, doctor: appointment?.doctorId ?? '', purpose: appointment?.purpose ?? 'follow_up',
+    };
     action.clear();
     setEditing(appointment ?? null);
-    setId(appointment?.patientId ?? patientScope ?? '');
-    setDay(appointment?.day ?? date);
-    setSlot(appointment?.slot ?? '10:00');
-    setMinutes(appointment?.minutes ?? USUAL_MINUTES);
-    setDoctor(appointment?.doctorId ?? '');
-    setPurpose(appointment?.purpose ?? 'follow_up');
+    setId(next.id);
+    setDay(next.day);
+    setSlot(next.slot);
+    setMinutes(next.minutes);
+    setDoctor(next.doctor);
+    setPurpose(next.purpose);
+    setOpened(JSON.stringify([next.id, next.day, next.slot, next.minutes, next.doctor, next.purpose]));
     setOpen(true);
+  }
+
+  /** Free half hours of one day for a visit of the usual length, without looking at one patient or doctor. */
+  const freeOn = (date: string) => {
+    if (!ready || !schedule.data || date < me.today) return [];
+    const taken = { blocked: blocked.filter((b) => b.day === date).map((b) => b.slot), booked: appointments.filter((a) => a.status === 'booked' && a.day === date), doctors: doctors.data?.doctors.length ?? 0 };
+    return HALF_HOURS.filter((time) => {
+      const visit = { slot: time, minutes: USUAL_MINUTES };
+      return !hoursProblem(schedule.data!, { day: date, ...visit }) && (hours || (minuteOf(time) >= 9 * 60 && minuteOf(time) + USUAL_MINUTES <= 19 * 60))
+        && (date > me.today || time > timeNow()) && !slotProblem({ patientId: '', doctorId: null, ...visit }, taken);
+    });
+  };
+
+  // A link opens the form before the visits have loaded. Untouched, it then moves on from a time that is over.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!open || editing || placed.current || !ready || !schedule.data) return;
+    placed.current = true;
+    const free = freeOn(day)[0];
+    if (typed !== opened || !passed(slot) || !free) return;
+    setSlot(free);
+    setOpened(JSON.stringify([id, day, free, minutes, doctor, purpose]));
+  });
+
+  // One stop for the Tab key in the whole calendar. The arrow keys go from day to day, also into the next week or month.
+  const grid = useRef<HTMLDivElement>(null);
+  const [stop, setStop] = useState(me.today);
+  const goTo = useRef('');
+  const inView = (date: string) => date >= first && date < addDays(first, length);
+  const tabStop = [stop, selected, me.today].find((date) => date && inView(date)) ?? first;
+  useEffect(() => {
+    if (!goTo.current) return;
+    grid.current?.querySelector<HTMLElement>(`[data-day="${goTo.current}"]`)?.focus();
+    goTo.current = '';
+  });
+  function arrows(event: KeyboardEvent, date: string) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    const to = step ? addDays(date, step) : event.key === 'Home' ? weekStart(date) : event.key === 'End' ? addDays(weekStart(date), 6) : null;
+    if (!to || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    goTo.current = to;
+    setStop(to);
+    if (!inView(to)) chooseWeek(to);
   }
 
   function chooseWeek(start: string) {
@@ -128,14 +185,10 @@ export function Appointments() {
 
   return <>
     <div className="clinic-page-heading"><div><h1>Appointments</h1><p>Manage clinic visits in India Standard Time.</p></div><div className="flex flex-wrap gap-2"><button className="btn" disabled={!schedule.data} onClick={() => setEditHours(true)}>Clinic hours</button><button className="btn btn-pen" onClick={() => begin()}><Icon name="plus" /> Book appointment</button></div></div>
-    {load.error && <ErrorNote error={load.error} onRetry={() => void load.reload()} />}
-    {patients.error && <ErrorNote error={patients.error} onRetry={() => void patients.reload()} />}
-    {doctors.error && <ErrorNote error={doctors.error} onRetry={() => void doctors.reload()} />}
-    {blocks.error && <ErrorNote error={blocks.error} onRetry={() => void blocks.reload()} />}
-    {schedule.error && <ErrorNote error={schedule.error} onRetry={() => void schedule.reload()} />}
+    {failed.length > 0 && <LoadError error={failed[0]!.error!} what={failed.includes(load) ? 'load the appointments' : 'load everything needed for booking'} old={!!load.data} onRetry={async () => { await Promise.all(failed.map((part) => part.reload())); }} />}
     {editHours && schedule.data && <ClinicHours schedule={schedule.data} onClose={() => setEditHours(false)} onSaved={() => { setEditHours(false); say('Clinic hours saved.'); void schedule.reload(); }} />}
     {action.error && !open && !closing && <ErrorNote error={action.error} />}
-    {open && <Sheet title={editing ? 'Reschedule appointment' : 'Book appointment'} onClose={() => setOpen(false)}>
+    {open && <FormSheet title={editing ? 'Reschedule appointment' : 'Book appointment'} dirty={typed !== opened} onClose={() => setOpen(false)}>
       <form onSubmit={(event) => {
         event.preventDefault();
         void action.run(async () => {
@@ -148,6 +201,7 @@ export function Appointments() {
           setWeek(day);
           say(`${editing ? 'Appointment rescheduled.' : 'Appointment booked.'} ${longDate(day)}, ${slot} IST.`);
           await load.reload();
+          keepPlace('visit-list');
         }).then((ok) => { if (!ok) { void load.reload(); void blocks.reload(); } });
       }}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -160,7 +214,7 @@ export function Appointments() {
             {editing?.doctorId && !doctors.data?.doctors.some(item => item.id === editing.doctorId) && <option value={editing.doctorId}>{editing.doctorName ?? 'Assigned doctor'}</option>}
             {doctors.data?.doctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
-          <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has already passed today.' : 'This time is free.'}</p>
+          <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has already passed today. You can still book it, for example for someone who walked in.' : 'This time is free.'}</p>
         </div>
         <div aria-live="polite">{(closedOrLate || sameDay) && <div className="mt-3 rounded-lg bg-marigold-wash p-3 text-marigold-ink">
           {closedOrLate && <p className="m-0">{HOURS[closedOrLate]} You can still book it.</p>}
@@ -168,9 +222,9 @@ export function Appointments() {
         </div>}</div>
         {suggestions.length > 0 && <fieldset className="m-0 mt-3 border-0 p-0"><legend className="p-0 font-semibold">Free times on {longDate(day)}</legend><div className="mt-1 flex flex-wrap gap-2">{suggestions.map((time) => <button key={time} type="button" className={`btn min-h-11 ${time === slot ? 'btn-pen' : ''}`} aria-pressed={time === slot} onClick={() => { setSlot(time); action.clear(); }}>{time}</button>)}</div></fieldset>}
         {action.error && <ErrorNote error={action.error} />}
-        <div className="mt-4 flex flex-wrap gap-3"><button className="btn btn-pen" disabled={action.busy || !id}>{editing ? 'Save changes' : 'Confirm booking'}</button><button className="btn" type="button" onClick={() => setOpen(false)}>Close</button></div>
+        <div className="mt-4 flex flex-wrap gap-3"><button className="btn btn-pen" disabled={action.busy || !id}>{action.busy ? 'Saving…' : editing ? 'Save changes' : 'Confirm booking'}</button><button className="btn" type="button" onClick={() => setOpen(false)}>Close</button></div>
       </form>
-    </Sheet>}
+    </FormSheet>}
     {scopedName && <div className="banner mb-3"><div><p>Showing visits for <strong>{scopedName}</strong>.</p></div><button className="btn" onClick={() => go('/clinic/appointments', true)}>Show all patients</button></div>}
     {unrecorded.length > 0 && filter !== 'unrecorded' && <section className="banner mb-3" data-tone="late"><Icon name="calendar" size={23} /><div><h2>{unrecorded.length} past {unrecorded.length === 1 ? 'visit has' : 'visits have'} no outcome</h2><p>Mark each one completed, no-show or cancelled. Nothing is recorded automatically.</p></div><button className="btn" onClick={() => { setSelected(''); setSearch(''); setFilter('unrecorded'); }}>Review past visits</button></section>}
     <div className="segmented mb-3" role="group" aria-label="Calendar view">{(Object.keys(VIEW) as View[]).map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { setMode(view); setSelected(''); }}>{VIEW[view]}</button>)}</div>
@@ -178,15 +232,20 @@ export function Appointments() {
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="schedule-week" className="m-0 text-lg">{mode === 'week' ? `Week of ${longDate(first)}` : `${month(week)} ${parts(week).y}`}</h2><div className="flex flex-wrap gap-2">
         <button className="btn" aria-label={`Previous ${mode}`} onClick={() => chooseWeek(mode === 'week' ? addDays(week, -7) : monthStart(week, -1))}><Icon name="back" /></button><button className="btn" onClick={() => chooseWeek(me.today)}>Today</button><button className="btn" aria-label={`Next ${mode}`} onClick={() => chooseWeek(mode === 'week' ? addDays(week, 7) : monthStart(week, 1))}><Icon name="next" /></button></div></div>
       {mode === 'month' && <div aria-hidden="true" className="clinic-month-heads">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => <span key={name}>{name}</span>)}</div>}
-      <div className={mode === 'week' ? 'mt-3 grid grid-cols-2 gap-2 md:grid-cols-7' : 'clinic-month'}>{mode === 'month' && Array.from({ length: dayDiff(first, weekStart(first)) }, (_, index) => <span key={index} />)}{Array.from({ length }, (_, index) => addDays(first, index)).map((date) => {
-        const count = appointments.filter((appointment) => appointment.day === date && appointment.status === 'booked').length;
+      <div ref={grid} role="group" aria-label="Days. The arrow keys move from day to day." className={mode === 'week' ? 'mt-3 grid grid-cols-2 gap-2 md:grid-cols-7' : 'clinic-month'}>{mode === 'month' && Array.from({ length: dayDiff(first, weekStart(first)) }, (_, index) => <span key={index} />)}{Array.from({ length }, (_, index) => addDays(first, index)).map((date) => {
+        const visits = appointments.filter((appointment) => appointment.day === date && appointment.status === 'booked').sort((a, b) => a.slot.localeCompare(b.slot));
+        const count = visits.length;
         const closed = schedule.data && (schedule.data.closedDays.includes(date) || (hours && !hours.days.includes(parts(date).week)));
-        return <button key={date} data-closed={closed || undefined} aria-pressed={selected === date} data-today={date === me.today} className={`btn clinic-visit-day ${selected === date ? 'btn-pen' : ''}`} onClick={() => { setSelected(selected === date ? '' : date); setFilter('all'); }}>{mode === 'week' ? <span className="text-sm">{date === me.today ? 'Today' : weekday(date).slice(0, 3)}<span className="sr-only">{date === me.today ? `, ${weekday(date)}` : weekday(date).slice(3)}, </span></span> : <span className="sr-only">{weekday(date)}, </span>}<strong>{parts(date).d} {mode==='week' ? month(date).slice(0, 3) : <span className="sr-only">{month(date)}</span>}</strong><span className="sr-only">, </span>{mode === 'month' && <span aria-hidden="true" className="clinic-month-dots">{Array.from({ length: Math.min(3, count) }, (_, index) => <i key={index} />)}</span>}<span className={`text-sm ${mode === 'month' ? 'hidden md:block' : ''}`}>{!load.data ? '—' : count || !closed ? `${count} booked` : 'Closed'}</span></button>;
+        return <button key={date} data-closed={closed || undefined} aria-pressed={selected === date} data-today={date === me.today} data-day={date} aria-current={date === me.today ? 'date' : undefined} tabIndex={date === tabStop ? 0 : -1} onFocus={() => setStop(date)} onKeyDown={(event) => arrows(event, date)} className={`btn clinic-visit-day ${selected === date ? 'btn-pen' : ''}`} onClick={() => { setSelected(selected === date ? '' : date); setFilter('all'); }}>{mode === 'week' ? <span className="text-sm">{date === me.today ? 'Today' : weekday(date).slice(0, 3)}<span className="sr-only">{date === me.today ? `, ${weekday(date)}` : weekday(date).slice(3)}, </span></span> : <span className="sr-only">{weekday(date)}, </span>}<strong>{parts(date).d} {mode==='week' ? month(date).slice(0, 3) : <span className="sr-only">{month(date)}</span>}</strong><span className="sr-only">, </span>{mode === 'month' && <span aria-hidden="true" className="clinic-month-dots">{Array.from({ length: Math.min(3, count) }, (_, index) => <i key={index} />)}</span>}<span className={`text-sm ${mode === 'month' ? 'hidden md:block' : ''}`}>{!load.data ? '—' : count || !closed ? `${count} booked` : 'Closed'}</span>{mode === 'week' && count > 0 && <span aria-hidden="true" className="clinic-visit-peek">{visits.slice(0, 2).map((visit) => <span key={visit.id}>{visit.slot} {visit.patientName}</span>)}{count > 2 && <span>{count - 2} more</span>}</span>}</button>;
       })}</div>
-      {selected && <div className="mt-3 flex flex-wrap gap-3"><button className="btn" onClick={() => setSelected('')}>Clear date filter</button>{selected >= me.today && <>
-        <button className="btn btn-pen" onClick={() => begin(undefined, selected)}>Book this date</button>
+      {selected && <section aria-labelledby="day-title" className="clinic-day">
+        <h3 id="day-title">{weekday(selected)}, {longDate(selected)}</h3>
+        {selected >= me.today && <FreeTimes times={freeOn(selected)} known={!!ready && !!schedule.data} closed={!!schedule.data && ['closed_date', 'closed_weekday'].includes(hoursProblem(schedule.data, { day: selected, slot: '12:00', minutes: 10 }) ?? '')} onChoose={(time) => begin(undefined, selected, time)} />}
+      </section>}
+      {selected && <div className="mt-3 flex flex-wrap gap-3">{selected >= me.today && <>
+        <button className="btn" onClick={() => begin(undefined, selected)}>Book this date</button>
         <button className="btn" onClick={() => {action.clear();setBlocking(true);}}>Block a time</button>
-      </>}</div>}
+      </>}<button className="btn btn-plain" onClick={() => setSelected('')}>Clear date filter</button></div>}
       {selected && blocked.some(block => block.day===selected) && <ul className="mt-4 grid list-none gap-2 p-0" aria-label="Blocked times">{blocked.filter(block => block.day===selected).map(block =>
         <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2"><p className="m-0">{block.slot} IST · Blocked</p><button className="btn" disabled={action.busy} onClick={() => void action.run(async () => {await api.unblockAppointmentSlot(block.id);await blocks.reload();say('Time available again.');})}>Unblock {block.slot}</button></li>
       )}</ul>}
@@ -199,7 +258,7 @@ export function Appointments() {
       </form>
     </Sheet>}
     <section className="clinic-tools" aria-labelledby="visit-list">
-      <div className="clinic-tools-title"><h2 id="visit-list">Visit list{selected && ` · ${longDate(selected)}`}</h2>{load.data && <p role="status">{rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}</p>}</div>
+      <div className="clinic-tools-title"><h2 id="visit-list" tabIndex={-1}>Visit list{selected && ` · ${longDate(selected)}`}</h2>{load.data && <p role="status">{rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}</p>}</div>
       <div className="clinic-tools-form clinic-tools-short">
         <label className="clinic-search"><span className="sr-only">Search appointments</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient or visit type" onChange={(event) => setSearch(event.target.value)} /></span></label>
         <label><span>Show</span><select className="field" value={filter} onChange={(event) => setFilter(event.target.value as AppointmentFilter)}><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="change">Asked to change</option><option value="unrecorded">Outcome not recorded</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="no_show">No-shows</option><option value="all">All appointments</option></select></label>
@@ -224,7 +283,21 @@ export function Appointments() {
         say(CONFIRM[closing.status].notice);
         setClosing(null);
         await load.reload();
+        keepPlace('visit-list');
       }).then((ok) => { if (!ok) void load.reload(); })}>{CONFIRM[closing.status].action}</button><button className="btn" onClick={() => setClosing(null)}>Go back</button></div>
     </Sheet>}
   </>;
+}
+
+/** The empty half hours of a day. Each one opens the booking form with that time filled in. */
+function FreeTimes({ times, known, closed, onChoose }: { times: string[]; known: boolean; closed: boolean; onChoose: (time: string) => void }) {
+  const [all, setAll] = useState(false);
+  if (!known) return <p className="text-soft">Looking for free times…</p>;
+  if (!times.length) return <p>{closed ? 'The clinic is closed on this day.' : 'No free half hour is left on this day.'} You can still book another time.</p>;
+  const shown = all ? times : times.slice(0, 8);
+  return <div role="group" aria-label="Free times" className="clinic-free">
+    <p>{times.length} free {times.length === 1 ? 'half hour' : 'half hours'}. Choose one to book it.</p>
+    {shown.map((time) => <button key={time} className="btn" aria-label={`Book at ${time}`} onClick={() => onChoose(time)}>{time}</button>)}
+    {times.length > shown.length && <button className="btn btn-plain" onClick={() => setAll(true)}>{times.length - shown.length} more times</button>}
+  </div>;
 }

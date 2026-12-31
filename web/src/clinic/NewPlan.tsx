@@ -11,6 +11,7 @@ import { ErrorNote, Leaf } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { LinkMaker } from './PatientPage.tsx';
 import { EditTaskSheet } from './TaskSheets.tsx';
 import { DRAFT_WARNING, FLAG, KIND, MUST_DECIDE, WHY_LEFT } from './words.ts';
@@ -92,7 +93,7 @@ export function NewPlan({ id }: { id: string }) {
     </>
   );
 
-  if (detail.error && !detail.data) return <ErrorNote error={detail.error} onRetry={() => void detail.reload()} title="This patient could not load" />;
+  if (detail.error && !detail.data) return <LoadError error={detail.error} onRetry={detail.reload} what="load this patient" />;
 
   // A link to a draft waits for that draft. Without this, the form for a new plan would show first.
   if (draftId && !detail.data) return <Loading label="Loading the plan…" />;
@@ -173,6 +174,9 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
   const removed = items.filter((s) => choice[s.taskId] === 'remove');
   const open = items.filter((s) => !choice[s.taskId]);
   const undecided = open.length;
+  /** Nobody has said yes or no to anything yet: everything stands as it was drafted. */
+  const untouched = undecided === 0 && items.every((s) => choice[s.taskId] === usual(s));
+  const undated = kept.filter((s) => !s.dueOn);
   const twinOf = (s: Item) => s.templateKey === 'custom' ? undefined : openTasks.find((t) => t.templateKey === s.templateKey);
   const doubles = items.filter((s) => choice[s.taskId] !== 'remove' && twinOf(s));
   const [wide] = useState(isWide);
@@ -266,12 +270,14 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
 
       {/* On a phone the bar has no room for this sentence. */}
       {role === 'doctor' && <p className="mb-0 text-soft sm:hidden">{APPROVING}</p>}
-      {act.error && <ErrorNote error={act.error} title="The plan was not approved" />}
+      {act.error && <ErrorNote error={act.error} title={act.error.status === 409 ? 'This plan has changed' : 'The plan was not approved'} />}
+      {act.error?.status === 409 && <Link to={`/clinic/patients/${id}`} className="btn mb-3">Open {name}’s page</Link>}
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t-2 border-pen bg-white px-4 py-2.5 lg:py-3">
-        {(undecided > 0 || doubles.length > 0) && (
+        {(undecided > 0 || doubles.length > 0 || (role === 'doctor' && undated.length > 0)) && (
           <div className="mb-1 flex flex-wrap items-center gap-x-4">
             {undecided > 0 && <button className="btn" onClick={() => focusNext(open)}>Next undecided<Icon name="next" size={16} /></button>}
             {doubles.length > 0 && <button className="btn btn-plain min-w-0 flex-1 justify-start px-0 text-left underline" onClick={() => focusNext(doubles)}>{doubles.length} {doubles.length === 1 ? 'is' : 'are'} already open for this patient</button>}
+            {role === 'doctor' && undated.length > 0 && <button className="btn btn-plain px-0 text-left underline" onClick={() => setEditing(undated[0]!)}>{undated.length} {undated.length === 1 ? 'task has' : 'tasks have'} no date. Set {undated.length === 1 ? 'it' : 'one'}</button>}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -280,7 +286,7 @@ function Review({ id, name, draft, items, openTasks, choice, setChoice, head, ad
               <button className="btn btn-done min-h-12 px-5 text-lg sm:px-6" disabled={act.busy || kept.length === 0 || undecided > 0} onClick={approve}>
                 {act.busy ? 'Approving…' : `Approve ${kept.length} ${kept.length === 1 ? 'task' : 'tasks'}${removed.length ? `, remove ${removed.length}` : ''}`}
               </button>
-              <p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{items.length - undecided} of {items.length} decided</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
+              <p className="m-0 min-w-0 flex-1 sm:basis-56">{items.length > 0 && <strong role="status">{untouched ? `${items.length} ${items.length === 1 ? 'task' : 'tasks'} included as drafted` : `${items.length - undecided} of ${items.length} decided`}</strong>}<span className="max-sm:hidden">. {undecided > 0 ? `${undecided} ${undecided === 1 ? 'task needs' : 'tasks need'} a yes or no from you first.` : APPROVING}</span></p>
             </>
           ) : <p className="m-0 flex-1"><strong>Saved as a draft.</strong> Only the doctor can approve. It is on the doctor’s list now.</p>}
           <Link to={`/clinic/patients/${id}`} className="btn ml-auto hidden md:inline-flex">Leave as draft</Link>

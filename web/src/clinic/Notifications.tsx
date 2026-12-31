@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { stamp } from '../lib/dates.ts';
 import { Link } from '../lib/router.tsx';
 import { useLoad } from '../lib/useLoad.ts';
-import { Empty, ErrorNote } from '../ui/common.tsx';
+import { Empty } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
+import { LoadError } from './LoadError.tsx';
 import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
 import { GROUPS, groupOf, needsAttention } from './words.ts';
 
@@ -19,7 +20,7 @@ export function Notifications() {
 
   return <>
     <div className="clinic-page-heading"><div><h1>Notifications</h1><p>Open an alert to handle it in the follow-up list.</p></div><Link to="/clinic" className="btn">See all follow-ups</Link></div>
-    {queue.error && <ErrorNote error={queue.error} onRetry={() => void queue.reload()} />}
+    {queue.error && <LoadError error={queue.error} onRetry={queue.reload} what="load the notifications" old={!!queue.data} />}
     <JoinRequestNotice pending={joining} />
     <section aria-labelledby="care-alerts">
       <h2 id="care-alerts" className="mt-0 mb-2 text-xl">Needs attention{queue.data && ` (${alerts.length})`}</h2>

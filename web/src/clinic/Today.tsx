@@ -7,7 +7,6 @@ import { cameBack, go, Link, useSearch } from '../lib/router.tsx';
 import { useAction, useLoad } from '../lib/useLoad.ts';
 import { Empty, ErrorNote, Leaf, Sheet } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { JoinRequestNotice, useJoinRequests } from './JoinRequestNotice.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, type TaskRef } from './TaskSheets.tsx';
@@ -15,6 +14,10 @@ import { CancelledNotice } from './CancelledNotice.tsx';
 import { NoReceivers, Responsible } from './Alerts.tsx';
 import { FamilyLine } from './FamilyLine.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
+import { FormSheet } from './FormSheet.tsx';
+import { keepPlace } from './focus.ts';
+import { LoadError } from './LoadError.tsx';
+import { More } from './More.tsx';
 import { MissedSheet, StepSheet } from './WorkSheets.tsx';
 import { GROUPS, groupOf, HELP, LANG_EN, LIVES, OUTCOME, travelText, type Group } from './words.ts';
 
@@ -55,8 +58,16 @@ type FollowUpFilter = 'all' | 'assistance' | 'overdue' | 'callbacks' | Group;
 /** The same items that the server counts as overdue: an open task whose date has passed, in whatever group it stands. */
 const isOverdue = (i: WorklistItem) => i.daysOverdue > 0 && ['approved', 'understood', 'arranged', 'needs_help'].includes(i.state ?? '');
 
+/** The priority order is the clinic's own. The other two only help to find someone, and urgent messages stay on top in all three. */
+type Sort = 'priority' | 'due' | 'name';
+const SORTED: Record<Exclude<Sort, 'priority'>, { title: string; hint: string }> = {
+  due: { title: 'By due date', hint: 'The oldest date first, whatever the priority.' },
+  name: { title: 'By name', hint: 'From A to Z, whatever the priority.' },
+};
+const LISTS: Record<'doctor' | 'coordinator', string> = { doctor: 'Doctor’s list', coordinator: 'Coordinator’s list' };
+
 /** How this person left the list. Back from a patient brings it as it was; a link to the Overview starts fresh. */
-interface Left { filter: FollowUpFilter; whose: string; search: string; unfolded: Group[]; opened: string[] }
+interface Left { filter: FollowUpFilter; whose: string; sort: Sort; search: string; unfolded: Group[]; opened: string[] }
 /** Someone waits for an answer or a decision, so these always stand open on a patient's card. */
 const ALWAYS_OPEN: Group[] = ['urgent', 'help', 'doctor'];
 
@@ -80,6 +91,7 @@ export function Today() {
   const [left] = useState(() => (cameBack() && !requested && !linkedItem ? recall<Left>(api, 'overview') : null));
   const [filter, setFilter] = useState<FollowUpFilter>(left?.filter ?? linkedFilter);
   const [whose, setWhose] = useState(left?.whose ?? 'all');
+  const [sort, setSort] = useState<Sort>(left?.sort ?? 'priority');
   const [search, setSearch] = useState(left?.search ?? '');
   const lastLinked = useRef(linkedFilter);
   useEffect(() => { if (lastLinked.current !== linkedFilter) { lastLinked.current = linkedFilter; setFilter(linkedFilter); } }, [linkedFilter]);
@@ -90,7 +102,7 @@ export function Today() {
   const [unfolded, setUnfolded] = useState<Group[]>(left?.unfolded ?? []);
   /** Patients whose other follow-ups someone opened. */
   const [opened, setOpened] = useState<string[]>(left?.opened ?? []);
-  useEffect(() => keep(api, 'overview', { filter, whose, search, unfolded, opened } satisfies Left), [api, filter, whose, search, unfolded, opened]);
+  useEffect(() => keep(api, 'overview', { filter, whose, sort, search, unfolded, opened } satisfies Left), [api, filter, whose, sort, search, unfolded, opened]);
   const [narrowing, setNarrowing] = useState(false);
 
   // Searching or filtering means they want the list again, not the one item a link opened.
@@ -103,7 +115,7 @@ export function Today() {
   const barShows = !!data?.items.some((item) => groupOf(item) === 'urgent' && !item.accepted);
   /** One number of the summary. Pressing it shows those items, and pressing it again shows everything. */
   const figure = (value: number | undefined, words: string, to: FollowUpFilter) => (
-    <button aria-pressed={!linkedItem && filter === to} disabled={value === undefined} onClick={() => { leaveItem(); setWhose('all'); setSearch(''); setFilter(filter === to ? 'all' : to); }}><Figure value={value}>{words}</Figure></button>
+    <button aria-pressed={!linkedItem && filter === to} disabled={value === undefined} onClick={() => { leaveItem(); setWhose('all'); setSearch(''); setFilter(filter === to ? 'all' : to); }}><Figure value={value}>{words}</Figure>{!linkedItem && filter === to && <Icon name="close" size={16} />}</button>
   );
   const head = (
     <>
@@ -115,19 +127,19 @@ export function Today() {
         <div className="flex flex-wrap gap-2"><Link to="/clinic/appointments?book=1" className="btn"><Icon name="calendar"/> Book appointment</Link><Link to="/clinic/patients?add=1" className="btn btn-pen"><Icon name="plus"/> Add patient</Link></div>
       </div>
       <div role="group" aria-label="Today in numbers" className="clinic-figures">
-        {figure(inGroup('urgent', 'help'), 'need help', 'assistance')}<Dot />
-        {figure(data?.counts.overdue, 'overdue', 'overdue')}<Dot />
-        {figure(data?.counts.callbacks, data?.counts.callbacks === 1 ? 'callback' : 'callbacks', 'callbacks')}<Dot />
-        {figure(inGroup('doctor'), 'for the doctor', 'doctor')}<Dot />
-        <Link to="/clinic/appointments"><Figure value={booked}>{booked === 1 ? 'visit today' : 'visits today'}</Figure></Link>
+        {figure(inGroup('urgent', 'help'), 'need help', 'assistance')}
+        {figure(data?.counts.overdue, 'overdue', 'overdue')}
+        {figure(data?.counts.callbacks, data?.counts.callbacks === 1 ? 'callback' : 'callbacks', 'callbacks')}
+        {figure(inGroup('doctor'), 'for the doctor', 'doctor')}
+        <Link to="/clinic/appointments?show=today"><Figure value={booked}>{booked === 1 ? 'visit today' : 'visits today'}</Figure><Icon name="next" size={16} /></Link>
       </div>
     </>
   );
 
   // The list from a moment ago may not have the item yet that a notification is about.
-  if (!data || (linkedItem && !linkedFound && loading)) return <>{head}{error ? <ErrorNote error={error} onRetry={() => void reload()} title="The list could not load" /> : <Loading label="Loading today’s list…" rows={5} />}</>;
+  if (!data || (linkedItem && !linkedFound && loading)) return <>{head}{error ? <LoadError error={error} onRetry={reload} what="load the follow-ups" /> : <ListLoading />}</>;
 
-  const done = (m: string) => { setOpen(null); say(m); void reload(); };
+  const done = (m: string) => { setOpen(null); say(m); void reload().then(() => keepPlace('clinic-followups')); };
   const searchWords = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const items = data.items
     .filter((item) => {
@@ -154,6 +166,12 @@ export function Today() {
   const byPatient = new Map<string, WorklistItem[]>();
   for (const item of items) byPatient.set(item.patientId, [...(byPatient.get(item.patientId) ?? []), item]);
   const patients = [...byPatient.values()].map((rows) => ({ first: rows[0]!, rows, group: groupOf(rows[0]!) }));
+  const oldest = (rows: WorklistItem[]) => rows.reduce((day, i) => (i.dueOn && i.dueOn < day ? i.dueOn : day), '9999-12-31');
+  const byGroup = GROUPS.map((g) => ({ id: g.id as Group | 'sorted', title: g.title, hint: g.hint, cards: patients.filter((card) => card.group === g.id) }));
+  const sections = (sort === 'priority' ? byGroup : [
+    byGroup[0]!,
+    { id: 'sorted' as const, ...SORTED[sort], cards: patients.filter((card) => card.group !== 'urgent').sort((a, b) => (sort === 'due' ? oldest(a.rows).localeCompare(oldest(b.rows)) : a.first.patientName.localeCompare(b.first.patientName))) },
+  ]).filter((section) => section.cards.length > 0);
   const owners = [...new Map(data.items.flatMap((item) => (item.owner ? [[item.owner.id, item.owner.name] as const] : [])))];
   const isFiltered = linkedItem !== null || filter !== 'all' || whose !== 'all' || searchWords.length > 0;
   const clearFilters = () => { setFilter('all'); setWhose('all'); setSearch(''); if (query.toString()) go('/clinic', true); };
@@ -186,46 +204,58 @@ export function Today() {
 
   const takesAcceptance = (i: WorklistItem) => i.type === 'message' && i.reason === 'red_flag_message';
 
-  /** One follow-up on a patient's card: a single main button, the rest under "More". Only the first one on a card (`lead`) has a filled button. */
-  const workItem = (i: WorklistItem, urgentCard: boolean, shared: boolean, lead: boolean) => {
+  /** The other tasks of this patient can be asked about in the same call. */
+  const callOnce = (i: WorklistItem, lead: boolean) => <button className={`btn ${lead ? 'btn-pen' : ''}`} onClick={() => go(`/clinic/patients/${i.patientId}/call`)}><Icon name="phone" size={18} />Call once about all tasks</button>;
+
+  /**
+   * One follow-up of a patient: task, due date, reason, who has it, and a single main button. The rest is under "More".
+   * On a wide screen these are columns. Only the first one of a patient (`lead`) has a filled button. `call` is the one button for several calls:
+   * 'here' puts it on this row, 'elsewhere' means another row has it.
+   */
+  const workItem = (i: WorklistItem, urgentCard: boolean, call: 'own' | 'here' | 'elsewhere', lead: boolean) => {
     const action = actionOf(i);
     const about = `${i.patientName}, ${i.title}`;
+    const late = i.daysOverdue > 0;
+    // The date already says how late it is.
+    const reason = (i.reason === 'overdue' || i.reason === 'overdue_long') && /^\d+ days? late\.$/.test(i.reasonText) ? 'The date has passed. Not confirmed.' : i.reasonText;
     return (
-      <div key={i.key} className="clinic-work-item" data-shared={shared || undefined}>
-        {i.type !== 'task' ? <span className={`grid h-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${urgentCard ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={urgentCard ? 'alert' : i.type === 'plan' ? 'list' : i.type === 'callback' ? 'phone' : i.type === 'visit' ? 'calendar' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={i.daysOverdue > 0 ? 'late' : 'plain'} />}
-        <div className="min-w-0">
-          <p className="m-0 font-semibold">{i.title}{i.dueOn && i.type === 'task' && groupOf(i) !== 'late' && <span className="font-normal"> ({relDays(i.dueOn, data.today)})</span>}</p>
-          <p className="mt-1 mb-0">{i.reasonText}</p>
-          {i.callback && <p className="m-0">{i.type !== 'callback' && <><strong>Call back wanted.</strong> {i.callback.reasonText} </>}<span className="text-[0.95rem] text-soft">{stamp(i.callback.at)}</span></p>}
-          {i.helpNote && <p className="m-0">“{i.helpNote}”</p>}
-          {i.travel && <p className="m-0"><strong>{travelText(i.travel)}</strong></p>}
-          {takesAcceptance(i) && <Responsible item={i} about={about} onChanged={reload} />}
-          {!takesAcceptance(i) && i.owner && (
-            <p className="clinic-work-owner"><Icon name="people" size={16} /><span>
-              Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <span className="tag ml-2" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span>}
-            </span></p>
-          )}
-          {i.lastContactAt && <p className="m-0 text-[0.95rem] text-soft">Last contact {stamp(i.lastContactAt)}{i.lastContactOutcome ? `: ${OUTCOME[i.lastContactOutcome].toLowerCase()}` : ''}.</p>}
+      <div key={i.key} className="clinic-work-item" data-shared={call === 'elsewhere' || undefined}>
+        <span className="clinic-work-mark">{i.type !== 'task' ? <span className={`grid size-[58px] place-items-center rounded-lg border-[1.5px] bg-white ${urgentCard ? 'border-alarm text-alarm' : 'border-pen text-pen'}`}><Icon name={urgentCard ? 'alert' : i.type === 'plan' ? 'list' : i.type === 'callback' ? 'phone' : i.type === 'visit' ? 'calendar' : 'help'} size={28} /></span> : <Leaf date={i.dueOn} tone={late ? 'late' : 'plain'} />}</span>
+        <div className="clinic-work-words">
+          <p className="clinic-work-task">{i.title}</p>
+          <p className="clinic-work-due">{i.type === 'task' && (i.dueOn
+            ? <><span>{longDate(i.dueOn)}</span> <span className={late ? 'tag' : 'text-soft'} data-tone={late ? 'late' : undefined}>{relDays(i.dueOn, data.today)}</span></>
+            : <span className="text-soft">No date yet</span>)}</p>
+          <div className="clinic-work-reason">
+            <p>{reason}</p>
+            {i.callback && <p>{i.type !== 'callback' && <><strong>Call back wanted.</strong> {i.callback.reasonText} </>}<span className="text-soft">{stamp(i.callback.at)}</span></p>}
+            {i.helpNote && <p>“{i.helpNote}”</p>}
+            {i.travel && <p><strong>{travelText(i.travel)}</strong></p>}
+            {takesAcceptance(i) && <Responsible item={i} about={about} onChanged={reload} />}
+            {i.lastContactAt && <p className="text-soft">Last contact {stamp(i.lastContactAt)}{i.lastContactOutcome ? `: ${OUTCOME[i.lastContactOutcome].toLowerCase()}` : ''}.</p>}
+          </div>
+          <p className="clinic-work-owner"><Icon name="people" size={16} /><span>
+            {takesAcceptance(i) && i.accepted ? <strong>{i.accepted.by.name}</strong>
+              : i.owner && !takesAcceptance(i) ? <>Next step: <strong>{i.owner.name}</strong>, {longDate(i.owner.nextOn)}{i.owner.nextOn < data.today && <> <span className="tag" data-tone="late">{relDays(i.owner.nextOn, data.today)}</span></>}</>
+              : LISTS[i.assignee]}
+          </span></p>
         </div>
         <div className="clinic-work-actions">
-          {DOCTOR_ONLY.includes(action) && role !== 'doctor' ? (
+          {call === 'here' ? callOnce(i, lead) : call === 'elsewhere' ? null : DOCTOR_ONLY.includes(action) && role !== 'doctor' ? (
             <p className="clinic-work-wait">Waiting for the doctor</p>
-          ) : !shared && (
+          ) : (
             <button className={`btn ${takesAcceptance(i) ? (i.accepted?.by.id === me.user?.id ? 'btn-urgent' : '') : i.nextAction === 'call_now' ? 'btn-urgent' : !lead ? '' : action === 'confirm' || action === 'close' ? 'btn-done' : 'btn-pen'}`} onClick={() => next(i)}>
               {['call', 'call_now', 'return_call', 'arrange', 'answer', 'try_other_time'].includes(i.nextAction) && !(action === 'arrange' && wantsTravel(i)) && <Icon name="phone" size={18} />}{action === 'arrange' && wantsTravel(i) ? 'Arrange travel' : NEXT[action]}
             </button>
           )}
-          <details className="clinic-more">
-            <summary className="btn btn-plain" aria-label={`More for ${about}`}>More</summary>
-            <div>
+          <More about={about}>
               {i.callback && i.type !== 'callback' && <button className="btn" onClick={() => setOpen({ kind: 'callback', item: i })}>Callback only</button>}
               {i.taskId && i.type === 'task' && <>
                 {(i.nextAction !== 'arrange' || wantsTravel(i)) && <button className="btn" onClick={() => setOpen({ kind: 'call', item: i })}>Log contact</button>}
                 <button className="btn" onClick={() => setOpen({ kind: 'message', item: i })}>WhatsApp</button>
               </>}
               <button className="btn" aria-label={`${i.accepted ? 'Hand over' : i.owner ? 'Change owner' : 'Name an owner'}: ${about}`} onClick={() => setOpen({ kind: 'step', item: i })}>{i.accepted ? 'Hand over' : i.owner ? 'Change owner' : 'Name an owner'}</button>
-            </div>
-          </details>
+          </More>
         </div>
       </div>
     );
@@ -240,13 +270,14 @@ export function Today() {
       <CancelledNotice tasks={data.cancelled} onSeen={done} />
       <section className="clinic-tools" aria-labelledby="clinic-followups">
         <div className="clinic-tools-title"><h2 id="clinic-followups" tabIndex={-1}>Follow-ups</h2><p role="status">{items.length} of {data.items.length} follow-ups</p>{isFiltered && <button className="btn btn-plain" onClick={clearFilters}>Clear filters</button>}<button className="btn btn-plain clinic-narrow" aria-expanded={narrowing} onClick={() => setNarrowing(!narrowing)}>{narrowing ? 'Hide filters' : 'Filters'}</button></div>
-        <div className="clinic-tools-form" data-narrowing={narrowing || filter !== 'all' || whose !== 'all' || undefined}>
+        <div className="clinic-tools-form" data-narrowing={narrowing || filter !== 'all' || whose !== 'all' || sort !== 'priority' || undefined}>
           <label className="clinic-search"><span className="sr-only">Search follow-ups</span><span className="clinic-search-field"><Icon name="search" size={18} /><input className="field" type="search" value={search} placeholder="Patient name or task" onChange={(event) => { leaveItem(); setSearch(event.target.value); }} /></span></label>
           <label><span>Filter</span><select className="field" value={filter} onChange={(event) => { leaveItem(); setFilter(event.target.value as FollowUpFilter); }}><option value="all">All priorities</option><option value="assistance">All assistance</option><option value="overdue">All overdue</option><option value="callbacks">Callbacks</option>{GROUPS.map((group) => <option key={group.id} value={group.id}>{group.title}</option>)}</select></label>
           <label><span>Show</span><select className="field" value={whose} onChange={(event) => { leaveItem(); setWhose(event.target.value); }}><option value="all">everyone’s list</option><option value="doctor">doctor’s list</option><option value="coordinator">coordinator’s list</option><option value="nobody">no owner yet</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label><span>Sort</span><select className="field" value={sort} onChange={(event) => setSort(event.target.value as Sort)}><option value="priority">by priority</option><option value="due">by due date</option><option value="name">by name</option></select></label>
         </div>
       </section>
-      {error && <ErrorNote error={error} onRetry={() => void reload()} title="The list may be out of date" />}
+      {error && <LoadError error={error} onRetry={reload} what="update the follow-ups" old />}
 
       {items.length === 0 && (
         <Empty
@@ -258,46 +289,51 @@ export function Today() {
         </Empty>
       )}
 
-      <div aria-busy={loading}>
-        {GROUPS.map((g) => {
-          const cards = patients.filter((card) => card.group === g.id);
-          if (!cards.length) return null;
-          // Urgent work is never folded, and neither is a list someone searched or filtered.
-          const folded = g.id !== 'urgent' && !isFiltered && cards.length > FOLD && !unfolded.includes(g.id);
+      <div aria-busy={loading} className="clinic-queue">
+        {sections.length > 0 && <div aria-hidden="true" className="clinic-queue-columns"><span>Patient</span><div><span>Task</span><span>Due date</span><span>Reason</span><span>Owner</span><span>Action</span></div></div>}
+        {sections.map((g) => {
+          // Urgent work is never folded, and neither is a list someone searched, filtered or sorted.
+          const folded = g.id !== 'urgent' && sort === 'priority' && !isFiltered && g.cards.length > FOLD && !unfolded.includes(g.id as Group);
           return (
             <section key={g.id} aria-labelledby={`g-${g.id}`} className="clinic-queue-group" data-priority={g.id}>
               <div className="clinic-queue-group-heading">
-                <h2 id={`g-${g.id}`} className="m-0 flex items-center gap-2 text-lg">{g.id === 'urgent' && <Icon name="alert" size={22} />}{g.title} ({cards.length})</h2>
+                <h2 id={`g-${g.id}`} className="m-0 flex items-center gap-2 text-lg">{g.id === 'urgent' && <Icon name="alert" size={22} />}{g.title} ({g.cards.length})</h2>
                 <p className="m-0 text-[0.95rem]" data-hint>{g.hint}</p>
               </div>
               <ul className="m-0 list-none bg-white p-0">
-                {(folded ? cards.slice(0, FOLD) : cards).map(({ first, rows }) => {
-                  // Several calls to the same person become one button.
-                  const oneCall = rows.filter((i) => callPage(i, actionOf(i))).length > 1;
+                {(folded ? g.cards.slice(0, FOLD) : g.cards).map(({ first, rows, group }) => {
                   const linked = rows.some((i) => i.key === linkedItem);
                   // One follow-up per patient in full. The others wait in one line that names them.
                   const waits = isFiltered || opened.includes(first.patientId) ? [] : rows.slice(1).filter((i) => !ALWAYS_OPEN.includes(groupOf(i)) && !i.callback);
+                  const shown = rows.filter((i) => !waits.includes(i));
+                  // Several calls to the same person become one button, on the first row that needs a call.
+                  const sameCall = rows.filter((i) => callPage(i, actionOf(i)));
+                  const host = sameCall.length > 1 ? shown.find((i) => sameCall.includes(i)) : undefined;
+                  const callOf = (i: WorklistItem) => (sameCall.length < 2 || !sameCall.includes(i) ? 'own' : i === host ? 'here' : 'elsewhere');
                   return (
                     <li key={first.patientId} data-testid="work-row" {...(linked ? { ref: linkedRow, tabIndex: -1 } : {})} className="clinic-work-row">
                       <div className="clinic-work-person">
-                        <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-                          <Link to={`/clinic/patients/${first.patientId}`} className="text-lg font-bold">{first.patientName}</Link>
-                          <span className="text-[0.95rem] text-soft">{first.age} years, {LANG_EN[first.language]}, {LIVES[first.livesWith].toLowerCase()}</span>
+                        <Link to={`/clinic/patients/${first.patientId}`} className="text-lg font-bold">{first.patientName}</Link>
+                        <span className="text-[0.95rem] text-soft">{first.age} years, {LANG_EN[first.language]}, {LIVES[first.livesWith].toLowerCase()}</span>
+                        {(g.id === 'sorted' || (rows.length > 1 && waits.length === 0)) && <span className="flex flex-wrap gap-1">
+                          {g.id === 'sorted' && <span className="tag" data-tone={group === 'help' || group === 'late' ? 'late' : undefined}>{GROUPS.find((x) => x.id === group)!.title}</span>}
                           {rows.length > 1 && waits.length === 0 && <span className="tag">{rows.length} follow-ups</span>}
-                        </p>
-                        {oneCall && <button className="btn btn-pen" onClick={() => go(`/clinic/patients/${first.patientId}/call`)}><Icon name="phone" size={18} />Call once about all tasks</button>}
+                        </span>}
                       </div>
-                      {rows.map((i, index) => !waits.includes(i) && workItem(i, g.id === 'urgent' && groupOf(i) === 'urgent', oneCall && callPage(i, actionOf(i)), index === 0))}
-                      {waits.length > 0 && (
-                        <button className="clinic-work-rest" onClick={(event) => { const row = event.currentTarget.closest('li'); setOpened([...opened, first.patientId]); if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); } }}>
-                          <span><strong>{waits.length} more:</strong> {waits.map((i) => `${i.title}${i.dueOn && i.type === 'task' ? `, ${relDays(i.dueOn, data.today)}` : ''}`).join('; ')}<span className="sr-only"> for {first.patientName}. Show</span></span><Icon name="next" size={18} />
-                        </button>
-                      )}
+                      <div className="min-w-0">
+                        {shown.map((i) => workItem(i, g.id === 'urgent' && groupOf(i) === 'urgent', callOf(i), i === first))}
+                        {waits.length > 0 && (
+                          <button className="clinic-work-rest" onClick={(event) => { const row = event.currentTarget.closest('li'); setOpened([...opened, first.patientId]); if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); } }}>
+                            <span><strong>{waits.length} more:</strong> {waits.map((i) => `${i.title}${i.dueOn && i.type === 'task' ? `, ${relDays(i.dueOn, data.today)}` : ''}`).join('; ')}<span className="sr-only"> for {first.patientName}. Show</span></span><Icon name="next" size={18} />
+                          </button>
+                        )}
+                        {sameCall.length > 1 && !host && <div className="mt-2 flex justify-end">{callOnce(first, false)}</div>}
+                      </div>
                     </li>
                   );
                 })}
               </ul>
-              {folded && <button className="btn btn-plain min-h-12 w-full" onClick={() => setUnfolded([...unfolded, g.id])}>Show {cards.length - FOLD} more<span className="sr-only"> in {g.title}</span></button>}
+              {folded && <button className="btn btn-plain min-h-12 w-full" onClick={() => setUnfolded([...unfolded, g.id as Group])}>Show {g.cards.length - FOLD} more<span className="sr-only"> in {g.title}</span></button>}
             </section>
           );
         })}
@@ -347,7 +383,7 @@ function AnswerSheet({ item, onChanged, onClose, onDone }: { item: WorklistItem;
   const [note, setNote] = useState('');
   const act = useAction();
   return (
-    <Sheet title={`${item.reason === 'red_flag_message' ? 'Call' : 'Answer'} ${item.patientName}`} onClose={onClose}>
+    <FormSheet dirty={note.trim() !== ''} title={`${item.reason === 'red_flag_message' ? 'Call' : 'Answer'} ${item.patientName}`} onClose={onClose}>
       <p className="mt-0">{item.reasonText}</p>
       {item.reason === 'red_flag_message' && <Responsible item={item} about={item.patientName} onChanged={onChanged} />}
       {item.helpReason && <p>{HELP[item.helpReason]}</p>}
@@ -360,7 +396,7 @@ function AnswerSheet({ item, onChanged, onClose, onDone }: { item: WorklistItem;
         <button className="btn btn-done min-h-11 px-5" disabled={act.busy} onClick={() => void act.run(async () => { await api.resolveMessage(item.messageId!, note.trim() || undefined); onDone('Closed.'); })}>I spoke to them, close it</button>
         <button className="btn min-h-11" onClick={onClose}>Not yet</button>
       </div>
-    </Sheet>
+    </FormSheet>
   );
 }
 
@@ -368,4 +404,23 @@ function AnswerSheet({ item, onChanged, onClose, onDone }: { item: WorklistItem;
 function Figure({ value, children }: { value: number | undefined; children: ReactNode }) {
   return <><strong>{value ?? '–'}</strong> {children}</>;
 }
-const Dot = () => <span aria-hidden="true">{' · '}</span>;
+
+/** Grey lines where the search, the filters and the first rows will stand. */
+function ListLoading() {
+  return (
+    <div aria-busy="true">
+      <p role="status" className="sr-only">Loading today’s list…</p>
+      <div aria-hidden="true">
+        <span className="bone mt-6 h-6 w-40" />
+        <span className="bone mt-4 h-11 w-full" />
+        <div className="sheet mt-7 overflow-hidden">
+          <span className="bone h-11 w-full rounded-none" />
+          {[0, 1, 2, 3].map((n) => <div key={n} className="flex items-start gap-4 border-t border-line p-4 first:border-t-0">
+            <span className="min-w-0 flex-1"><span className="bone h-5 w-2/5" /><span className="bone mt-2 h-4 w-3/4" /><span className="bone mt-2 h-4 w-1/2" /></span>
+            <span className="bone h-11 w-32 flex-none" />
+          </div>)}
+        </div>
+      </div>
+    </div>
+  );
+}
