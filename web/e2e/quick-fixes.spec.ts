@@ -43,6 +43,8 @@ test('a typed note and report text wait while staff look at another page', async
   await page.goBack();
   await expect(report).toHaveValue('');
   await page.getByRole('link', { name: other!.name }).first().click();
+  // The page first shows what it had a moment ago. The new draft is there once the fresh answer has come.
+  await expect(page.locator('a[href*="report?report="]')).toHaveCount(2);
   await page.locator('a[href*="report?report="]').first().click();
   await expect(doctorNote).toHaveValue('Fictional remark');
   await expect(page.getByLabel(/I have checked the values/)).not.toBeChecked();
