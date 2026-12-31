@@ -802,6 +802,17 @@
   }
 
   /* Large words need the whole width of a small phone. The date is also in words. */
+  /* The largest text on the narrowest phones: the date goes above the words, which get the whole width. */
+  @media (max-width: 375px) {
+    html[data-size='xlarge'] .patient-row:has(> .patient-leaf) {
+      flex-wrap: wrap;
+    }
+
+    html[data-size='xlarge'] .patient-row > .patient-leaf + span {
+      flex: 1 1 calc(100% - 3rem);
+    }
+  }
+
   @media (max-width: 420px) {
     html[data-size='xlarge'] .patient-next-head > .patient-leaf {
       display: none;
@@ -934,8 +945,8 @@
     margin-top: 0.75rem;
   }
 
-  /* As high as a visit, so that nothing below moves when it arrives. */
-  .patient-visit-card {
+  /* While it loads, as high as a visit, so that nothing below moves when one arrives. */
+  .patient-visit-card:has([role='status']) {
     min-height: calc(6.4rem + 34px);
   }
 
