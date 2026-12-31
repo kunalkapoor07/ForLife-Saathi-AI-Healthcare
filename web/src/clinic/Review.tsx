@@ -12,7 +12,7 @@ import { WeekTable } from './WeekTable.tsx';
 /** Once a week: what came in, what is stuck, what nobody owns, what was cleared. */
 export function Review() {
   const { api, tick, say } = useClinic();
-  const { data, error, reload } = useLoad(() => api.review(), [api, tick]);
+  const { data, error, reload } = useLoad(() => api.review(), [api, tick], [api, 'review']);
   const [step, setStep] = useState<ReviewItem | null>(null);
   if (!data) return error ? <ErrorNote error={error} onRetry={() => void reload()} title="The review could not load" /> : <Loading label="Loading the review…" />;
   const week = data.weeks[0] as ClinicWeek;

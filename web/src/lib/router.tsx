@@ -2,7 +2,14 @@ import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-window.addEventListener('popstate', emit);
+/** How this page was opened. Back brings a list as it was left; a link starts it fresh. */
+let back = false;
+let before: string | null = null;
+let here = window.location.pathname;
+export const cameBack = () => back;
+/** The path of the page this one was opened from by a link in the app, or null. */
+export const openedFrom = () => before;
+window.addEventListener('popstate', () => { back = true; before = null; here = window.location.pathname; emit(); });
 
 function subscribe(l: () => void) {
   listeners.add(l);
@@ -20,6 +27,9 @@ export function useSearch(): string {
 
 export function go(to: string, replace = false) {
   window.history[replace ? 'replaceState' : 'pushState']({}, '', to);
+  back = false;
+  if (!replace) before = here;
+  here = window.location.pathname;
   window.scrollTo(0, 0);
   emit();
 }

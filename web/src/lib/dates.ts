@@ -19,6 +19,12 @@ export function addDays(iso: string, n: number) {
   const p = parts(iso);
   return new Date(Date.UTC(p.y, p.m - 1, p.d + n)).toISOString().slice(0, 10);
 }
+/** The same day some months later, or the last day of a shorter month: 31 August and 6 months is 28 February. */
+export function addMonths(iso: string, n: number) {
+  const p = parts(iso);
+  const last = new Date(Date.UTC(p.y, p.m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(p.y, p.m - 1 + n, Math.min(p.d, last))).toISOString().slice(0, 10);
+}
 export function dayDiff(a: string, b: string) {
   const x = parts(a);
   const y = parts(b);
