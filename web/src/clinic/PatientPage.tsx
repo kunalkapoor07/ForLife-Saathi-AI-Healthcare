@@ -9,6 +9,7 @@ import { Icon } from '../ui/icons.tsx';
 import { Loading } from '../ui/skeletons.tsx';
 import { useClinic } from './ctx.tsx';
 import { LoadError } from './LoadError.tsx';
+import { More } from './More.tsx';
 import { CallSheet, EditTaskSheet, MessageSheet, MoveSheet, NextCheckSheet, type TaskRef } from './TaskSheets.tsx';
 import { ResultsOverTime } from './Results.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
@@ -171,9 +172,7 @@ function TaskRow({ task: t, today, role, onOpen, lead, planned }: { task: Clinic
           {arrange && !travels && !calls && <button className={mainButton} onClick={() => onOpen({ kind: 'move', task: t, option: arrange })}>{MOVE.arranged}</button>}
           {t.state === 'confirmed' && t.kind !== 'vaccine' && (planned ? <p className="clinic-work-wait">Next one is planned</p> : <button className="btn" aria-label={`Plan the next one: ${t.title}`} onClick={() => onOpen({ kind: 'next', task: t })}><Icon name="calendar" size={16} />Plan the next one</button>)}
           {(others.length > 0 || !closed) && (
-            <details className="clinic-more">
-              <summary className="btn btn-plain" aria-label={`More for ${t.title}`}>More</summary>
-              <div>
+            <More about={t.title}>
                 {t.phoneAnswers.length > 0 && !calls && <Link className="btn" to={`/clinic/patients/${t.patientId}/call?task=${t.id}`}>Call</Link>}
                 {arrange && (travels || calls) && <button className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: arrange })}>{MOVE.arranged}</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'call', task: t })}>Log a contact</button>}
@@ -181,8 +180,7 @@ function TaskRow({ task: t, today, role, onOpen, lead, planned }: { task: Clinic
                 {others.map((o) => <button key={o.to} className="btn" onClick={() => onOpen({ kind: 'move', task: t, option: o })}>{MOVE[o.to]}</button>)}
                 {role === 'doctor' && !closed && <button className="btn" onClick={() => onOpen({ kind: 'edit', task: t })}>Change task or date</button>}
                 {!closed && <button className="btn" onClick={() => onOpen({ kind: 'step', task: t })}>{t.owner ? 'Change owner' : 'Name an owner'}</button>}
-              </div>
-            </details>
+            </More>
           )}
       </div>
     </li>

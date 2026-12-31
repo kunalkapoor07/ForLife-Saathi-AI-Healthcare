@@ -17,6 +17,7 @@ import { TravelSheet } from './TravelSheet.tsx';
 import { FormSheet } from './FormSheet.tsx';
 import { keepPlace } from './focus.ts';
 import { LoadError } from './LoadError.tsx';
+import { More } from './More.tsx';
 import { MissedSheet, StepSheet } from './WorkSheets.tsx';
 import { GROUPS, groupOf, HELP, LANG_EN, LIVES, OUTCOME, travelText, type Group } from './words.ts';
 
@@ -247,17 +248,14 @@ export function Today() {
               {['call', 'call_now', 'return_call', 'arrange', 'answer', 'try_other_time'].includes(i.nextAction) && !(action === 'arrange' && wantsTravel(i)) && <Icon name="phone" size={18} />}{action === 'arrange' && wantsTravel(i) ? 'Arrange travel' : NEXT[action]}
             </button>
           )}
-          <details className="clinic-more">
-            <summary className="btn btn-plain" aria-label={`More for ${about}`}>More</summary>
-            <div>
+          <More about={about}>
               {i.callback && i.type !== 'callback' && <button className="btn" onClick={() => setOpen({ kind: 'callback', item: i })}>Callback only</button>}
               {i.taskId && i.type === 'task' && <>
                 {(i.nextAction !== 'arrange' || wantsTravel(i)) && <button className="btn" onClick={() => setOpen({ kind: 'call', item: i })}>Log contact</button>}
                 <button className="btn" onClick={() => setOpen({ kind: 'message', item: i })}>WhatsApp</button>
               </>}
               <button className="btn" aria-label={`${i.accepted ? 'Hand over' : i.owner ? 'Change owner' : 'Name an owner'}: ${about}`} onClick={() => setOpen({ kind: 'step', item: i })}>{i.accepted ? 'Hand over' : i.owner ? 'Change owner' : 'Name an owner'}</button>
-            </div>
-          </details>
+          </More>
         </div>
       </div>
     );

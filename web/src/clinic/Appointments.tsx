@@ -97,11 +97,12 @@ export function Appointments() {
   const closedOrLate = schedule.data && slot && !unchanged ? hoursProblem(schedule.data, { day, slot, minutes }) : null;
   const sameDay = id ? appointments.find((a) => a.id !== editing?.id && a.status === 'booked' && a.patientId === id && a.day === day && problem !== 'patient_busy') : undefined;
   const unrecorded = appointments.filter((a) => a.status === 'booked' && a.day < me.today && (!patientScope || a.patientId === patientScope));
-  const lookup = search.trim().toLocaleLowerCase();
+  const lookup = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const rows = appointments.filter((appointment) => {
     if (patientScope && appointment.patientId !== patientScope) return false;
     if (selected && appointment.day !== selected) return false;
-    if (!`${appointment.patientName} ${appointment.doctorName ?? ''} ${PURPOSE[appointment.purpose]}`.toLocaleLowerCase().includes(lookup)) return false;
+    const searchable = `${appointment.patientName} ${appointment.doctorName ?? ''} ${PURPOSE[appointment.purpose]}`.toLocaleLowerCase();
+    if (!lookup.every((word) => searchable.includes(word))) return false;
     if (filter === 'unrecorded') return appointment.status === 'booked' && appointment.day < me.today;
     if (filter === 'change') return appointment.status === 'booked' && appointment.patientReply === 'change' && appointment.day >= me.today;
     if (filter === 'today') return appointment.status === 'booked' && appointment.day === me.today;
@@ -112,7 +113,7 @@ export function Appointments() {
   const days = [...new Set(rows.map((a) => a.day))];
   const scopedName = patients.data?.find((p) => p.id === patientScope)?.name;
 
-  function begin(appointment?: Appointment, date = me.today, time = '10:00') {
+  function begin(appointment?: Appointment, date = me.today, time = freeOn(date)[0] ?? '10:00') {
     const next = {
       id: appointment?.patientId ?? patientScope ?? '', day: appointment?.day ?? date, slot: appointment?.slot ?? time,
       minutes: appointment?.minutes ?? USUAL_MINUTES, doctor: appointment?.doctorId ?? '', purpose: appointment?.purpose ?? 'follow_up',
@@ -139,6 +140,17 @@ export function Appointments() {
         && (date > me.today || time > timeNow()) && !slotProblem({ patientId: '', doctorId: null, ...visit }, taken);
     });
   };
+
+  // A link opens the form before the visits have loaded. Untouched, it then moves on from a time that is over.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!open || editing || placed.current || !ready || !schedule.data) return;
+    placed.current = true;
+    const free = freeOn(day)[0];
+    if (typed !== opened || !passed(slot) || !free) return;
+    setSlot(free);
+    setOpened(JSON.stringify([id, day, free, minutes, doctor, purpose]));
+  });
 
   // One stop for the Tab key in the whole calendar. The arrow keys go from day to day, also into the next week or month.
   const grid = useRef<HTMLDivElement>(null);
@@ -202,7 +214,7 @@ export function Appointments() {
             {editing?.doctorId && !doctors.data?.doctors.some(item => item.id === editing.doctorId) && <option value={editing.doctorId}>{editing.doctorName ?? 'Assigned doctor'}</option>}
             {doctors.data?.doctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
-          <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has already passed today.' : 'This time is free.'}</p>
+          <p className="m-0 self-end" role="status">{!ready || !slot ? 'Checking the time…' : problem ? `${SLOT_PROBLEM[problem]} Choose another time.` : passed(slot) ? 'This time has already passed today. You can still book it, for example for someone who walked in.' : 'This time is free.'}</p>
         </div>
         <div aria-live="polite">{(closedOrLate || sameDay) && <div className="mt-3 rounded-lg bg-marigold-wash p-3 text-marigold-ink">
           {closedOrLate && <p className="m-0">{HOURS[closedOrLate]} You can still book it.</p>}

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PatientSummary } from '../../../shared/types.ts';
 import { indiaDialCode } from '../../../shared/patientPhone.ts';
-import { call } from '../lib/http.ts';
+import { ApiFailure, call } from '../lib/http.ts';
 import { useAction,useLoad } from '../lib/useLoad.ts';
 import { keepUnsent, staffKey, unsent } from '../lib/unsent.ts';
 import { ErrorNote } from '../ui/common.tsx';
@@ -14,7 +14,7 @@ export function PatientRegistration(props:{patient?:PatientSummary;onSaved:()=>v
 }
 interface Typed {name:string;age:number;language:PatientSummary['language'];livesWith:PatientSummary['livesWith'];textSize:PatientSummary['textSize'];about:string;phone:string;permission:boolean;birthDate:string;gender:string;address:string;emergencyName:string;emergencyPhone:string;assignedDoctorId:string}
 function Fields({patient,onSaved,onStartAgain}:{patient?:PatientSummary;onSaved:()=>void;onStartAgain:()=>void}){
-  const {demo,role,me,say}=useClinic(), token=demo.sessions[role], base='/api/clinic/operations/patients';
+  const {api,demo,role,me,say}=useClinic(), token=demo.sessions[role], base='/api/clinic/operations/patients';
   const key=staffKey('patient-form',me.clinic.id,patient?.id??'new');
   const [kept,setKept]=useState(()=>unsent<Typed>(key));
   const [name,setName]=useState(kept?.name??patient?.name??'');
@@ -40,8 +40,15 @@ function Fields({patient,onSaved,onStartAgain}:{patient?:PatientSummary;onSaved:
   const dirty=!!kept||(patient?JSON.stringify(typed)!==start:!!(name.trim()||about.trim()||birthDate||address.trim()||emergencyName.trim()||emergencyPhone.trim()||(phone.trim()&&phone!==indiaDialCode)));
   useEffect(()=>{keepUnsent(key,dirty?typed:null);});
   const action=useAction();
+  // The connection broke during the last try, so nobody knows whether it was saved.
+  const unsure=useRef(false);
   return <form className="rounded-xl border border-line bg-white p-4 my-4" onSubmit={e=>{e.preventDefault();void action.run(async()=>{
-    const d=await call<{patientLink?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})});
+    if(unsure.current&&!patient){
+      const twin=(await api.patients()).some(p=>p.name.trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase()&&p.age===age);
+      unsure.current=false;
+      if(twin){onSaved();throw new ApiFailure('exists',`${name}, ${age} years, is already on the list, so the last try may have been saved. Press again only if this is another person.`,409);}
+    }
+    const d=await call<{patientLink?:string}>(patient?'PUT':'POST',patient?base+'/'+patient.id:base,token,{name,age,language,livesWith,textSize,about,...(demo.persistent?{phone,contactPermission:permission,birthDate:birthDate||null,gender,address,emergencyName,emergencyPhone,assignedDoctorId:assignedDoctorId||null}:{})}).catch(error=>{unsure.current=error instanceof ApiFailure&&error.offline;throw error;});
     keepUnsent(key,null);setKept(undefined);setStart(JSON.stringify(typed));
     setLink(d.patientLink??'');say(patient?`Changes to ${name} saved.`:`${name} is registered.`);
     onSaved();if(!patient){setName('');setAbout('');setPhone(indiaDialCode);setPermission(false);setBirthDate('');setGender('');setAddress('');setEmergencyName('');setEmergencyPhone('');setAssignedDoctorId('');}

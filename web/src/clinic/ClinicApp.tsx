@@ -150,7 +150,10 @@ function Shell() {
   useEffect(() => { setMessage(''); setMenu(false); }, [path]);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenu(false);
+      if (event.key === 'Escape') {
+        if (document.getElementById('clinic-navigation')?.contains(document.activeElement)) document.querySelector<HTMLElement>('[aria-controls="clinic-navigation"]')?.focus();
+        setMenu(false);
+      }
       if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) setFinding(true);
@@ -189,10 +192,12 @@ function Shell() {
     return () => navigator.serviceWorker?.removeEventListener('message', show);
   }, []);
 
+  // The answer comes so fast that the second half of a double click would move the clock again.
   const move = (days: number) => void clock.run(async () => {
     const r = await api.advance(days);
     setTick((n) => n + 1);
     setMessage(`Demo clock is now ${longDate(r.today)}.`);
+    await new Promise((resolve) => setTimeout(resolve, 400));
   });
 
   const adminToken=demo.persistent?sessionStorage.getItem(ADMIN_KEY):null;
@@ -222,7 +227,7 @@ function Shell() {
   const showDemo = !demo.persistent && !!me.data;
   const patientDemo = !demo.authenticated && englishPatient;
   const roleSwitch = !demo.authenticated && <div role="group" aria-label="Demo: who are you?" className="segmented">{(['doctor','coordinator'] as StaffRole[]).map(r=><button key={r} aria-pressed={role===r} onClick={()=>setRole(r)}>{r==='doctor'?'Doctor':'Coordinator'}</button>)}</div>;
-  const roleName = role==='doctor'?'Doctor':'Coordinator';
+  const roleName = adminToken?'Clinic admin':role==='doctor'?'Doctor':'Coordinator';
   const clinicName = me.data?.clinic.name??'Clinic';
   // One link for the bar of a phone and one for the bar of a desktop. Only one of them is ever shown.
   const notifications = (short: boolean) => (

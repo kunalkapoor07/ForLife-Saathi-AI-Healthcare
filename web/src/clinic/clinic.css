@@ -1,7 +1,8 @@
 .clinic-shell { background: var(--color-canvas); }
 
 /* The shell: one bar on a phone, a sidebar with the demo tools at its foot on a desktop. */
-.clinic-main { max-width: 1440px; }
+.clinic-main { max-width: 1440px; overflow-wrap: break-word; }
+.clinic-main :is(h1, h2), .clinic-visit a { overflow-wrap: anywhere; }
 .clinic-main:not([data-wide]) > * { max-width: 1124px; }
 .clinic-topbar { min-height: 60px; }
 /* A long clinic name takes a second line. The role stands under it. */

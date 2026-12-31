@@ -142,3 +142,50 @@ test('analytics tells a lost connection from a fault in Saathi, and tries again'
   await expect(page.getByRole('heading', { name: 'Do we know what happened?' })).toBeVisible();
   await expect(notice).toHaveCount(0);
 });
+
+test('More closes with Escape and when another one opens, and gives the focus back after a dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await startDemo(page);
+  await page.goto('/clinic');
+  const opened = page.locator('.clinic-more[open]');
+  const more = page.locator('.clinic-more > summary');
+  await more.nth(0).click();
+  await more.nth(1).click();
+  await expect(opened).toHaveCount(1);
+  const owner = opened.getByRole('button', { name: /^Name an owner/ });
+  await owner.click();
+  await page.keyboard.press('Escape');
+  await expect(owner).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(opened).toHaveCount(0);
+  await expect(more.nth(1)).toBeFocused();
+});
+
+test('when the answer to a new patient is lost, trying again does not add the patient twice', async ({ page }) => {
+  const demo = await startDemo(page);
+  await page.goto('/clinic/patients?add=1');
+  let lost = false;
+  await page.route('**/api/clinic/operations/patients', async (route) => { if (lost) return route.continue(); lost = true; await route.fetch(); await route.abort(); });
+  await page.getByLabel('Name', { exact: true }).fill('Fictional Twin');
+  const save = page.getByRole('button', { name: 'Register patient' });
+  await save.click();
+  await expect(page.getByText('What you typed is still here.')).toBeVisible();
+  await save.click();
+  await expect(page.getByText(/^Fictional Twin, 70 years, is already on the list/)).toBeVisible();
+  const list: Array<{ name: string }> = await (await page.request.get('/api/clinic/patients', { headers: auth(demo.sessions.doctor) })).json().then((r) => r.patients ?? r);
+  expect(list.filter((p) => p.name === 'Fictional Twin')).toHaveLength(1);
+});
+
+test('the plan bar does not call untouched tasks decided, and names a task without a date', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await startDemo(page);
+  await page.goto('/clinic');
+  await page.getByRole('button', { name: 'Check and approve plan' }).click();
+  await expect(page.getByText(/^\d+ tasks included as drafted$/)).toBeVisible();
+  await page.getByRole('button', { name: /has no date\. Set it$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Change this task' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await expect(page.getByText(/^\d+ of \d+ decided$/)).toBeVisible();
+  await expectNoOverflow(page);
+});

@@ -43,7 +43,7 @@ export function Numbers() {
     <>
       {heading}
       <PeriodBar range={m.window} today={me.today} loading={loading} onApply={setRange} onExport={() => downloadCsv(m, demo.persistent ? 'saathi-clinic-metrics.csv' : 'saathi-aggregate-demo-metrics.csv')} />
-      {error && <LoadError error={error} onRetry={reload} what="count the numbers again" old />}
+      {error && <LoadError error={error} onRetry={reload} what="count the numbers for the dates you chose" old={spanText(m.window)} />}
       <nav aria-label="On this page" className="num-nav sticky">
         {SECTIONS.map((s) => <a key={s.id} href={`#${s.id}`}>{s.nav}</a>)}
       </nav>
