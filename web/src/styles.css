@@ -22,6 +22,10 @@
   src: url('@fontsource-variable/noto-sans-kannada/files/noto-sans-kannada-kannada-wght-normal.woff2') format('woff2');
   unicode-range: U+0C80-0CFF, U+1CD0, U+1CD2-1CD3, U+1CDA, U+1CF2, U+1CF4;
 }
+/* Only the words हिन्दी and ಕನ್ನಡ, 10 KB together, for the language buttons. They would otherwise pull in both script fonts (210 KB) on every
+   English page. Made by scripts/language-names-font.sh. A letter that is not in it comes from 'Saathi'. */
+@font-face { font-family: 'Saathi names'; font-weight: 100 900; font-display: swap; src: url('./fonts/name-hi.woff2') format('woff2'); unicode-range: U+0900-097F; }
+@font-face { font-family: 'Saathi names'; font-weight: 100 900; font-display: swap; src: url('./fonts/name-kn.woff2') format('woff2'); unicode-range: U+0C80-0CFF; }
 
 @theme {
   --font-sans: 'Saathi', system-ui, sans-serif;
@@ -141,6 +145,7 @@
   /* A choice of a few, side by side: role, calendar view, language. Buttons inside carry aria-pressed. */
   .segmented { display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-paper); }
   .segmented > button { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--color-soft); font-weight: 580; }
+  .segmented > button[lang] { font-family: 'Saathi names', var(--font-sans); }
   .segmented > button:hover { color: var(--color-pen); }
   .segmented > button[aria-pressed='true'] { background: var(--color-pen); color: #fff; }
 

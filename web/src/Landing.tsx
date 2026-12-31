@@ -5,6 +5,7 @@ import { longDate, month, parts, weekday } from './lib/dates.ts';
 import { Link } from './lib/router.tsx';
 import { useSpeaker } from './lib/speech.ts';
 import { PrototypeLabel, Wordmark } from './ui/common.tsx';
+import { DEMO } from './patient/demoWords.ts';
 import { Icon, type IconName } from './ui/icons.tsx';
 import { ShowcaseLauncher } from './ui/ShowcaseLauncher.tsx';
 import './saathi-marketing.css';
@@ -99,7 +100,7 @@ function Thread() {
             {answer === 'arranged' && <p className="sm-answer-state" data-tone="plain">{t('travelArranged', { date: longDate(TRAVEL_DAY, lang) })} {t('travel_clinic')}</p>}
             {(answer === 'waiting' || answer === 'arranged') && <button type="button" className="btn btn-done" onClick={() => move('done', 'The patient says it is done. The clinic has not confirmed it yet.', clinic)}><Icon name="check" size={22} />{t('iHaveDone')}</button>}
             {answer === 'waiting' && <button type="button" className="btn btn-help" onClick={() => move('help', 'The patient cannot travel. The clinic has been asked for help.', help)}><Icon name="help" size={22} />{t('iNeedHelp')}</button>}
-            {answer === 'help' && <p className="sm-answer-state" data-tone="help"><Icon name="help" size={22} />{t('state_needs_help')}</p>}
+            {answer === 'help' && <p className="sm-answer-state" data-tone="help"><Icon name="help" size={22} />{DEMO[lang].state_needs_help}</p>}
             {answer === 'done' && <p className="sm-answer-state" data-tone="help"><Icon name="later" size={22} />{t('state_done_reported')}</p>}
             {answer === 'confirmed' && <p className="sm-answer-state" data-tone="done"><Icon name="check" size={22} />{t('state_confirmed')}</p>}
           </div>
@@ -201,16 +202,8 @@ const reach: [icon: IconName, title: string, detail: string][] = [
 
 export function Landing() {
   useEffect(() => { document.title = 'ForLife Saathi | Care that stays with you'; }, []);
-  // The Hindi and Kannada letters are five times the size of the photo and sit below the first screen, so they come after it.
-  const [settled, setSettled] = useState(document.readyState === 'complete');
-  useEffect(() => {
-    const done = () => setSettled(true);
-    if (document.readyState === 'complete') { done(); return; }
-    window.addEventListener('load', done);
-    return () => window.removeEventListener('load', done);
-  }, []);
   return (
-    <div className="saathi-marketing" data-settled={settled || undefined}>
+    <div className="saathi-marketing">
       <MarketingHeader />
       <main>
         <section className="sm-hero" aria-labelledby="landing-title">

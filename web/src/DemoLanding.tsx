@@ -6,6 +6,7 @@ import { HELP, KIND, STATE, TRAVEL, travelText, WHY_LEFT } from './clinic/words.
 import { longDate, month, parts, weekday } from './lib/dates.ts';
 import { Link } from './lib/router.tsx';
 import { MarketingFooter, MarketingHeader } from './Landing.tsx';
+import { DEMO } from './patient/demoWords.ts';
 import { Leaf } from './ui/common.tsx';
 import { Icon, type IconName } from './ui/icons.tsx';
 import { ShowcaseLauncher } from './ui/ShowcaseLauncher.tsx';
@@ -76,6 +77,7 @@ export function DemoLanding() {
   const [round, setRound] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const tour = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   const current = steps[step]!;
 
@@ -83,7 +85,9 @@ export function DemoLanding() {
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
-    heading.current?.focus();
+    // The step bar comes to the top, so that the step and the button it asks for are on the screen together.
+    heading.current?.focus({ preventScroll: true });
+    tour.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [step, round]);
 
   const did = didStep(story);
@@ -136,9 +140,9 @@ export function DemoLanding() {
       <MarketingHeader demo />
       <main className="sm-container sm-demo">
         <h1>Follow one task from note to result</h1>
-        <p className="sm-lead">Five short steps, about 90 seconds. You play every part. A step counts as completed only when you do it. The patient is invented and nothing is sent.</p>
+        <p className="sm-lead">Five short steps, about 90 seconds. You play every part. The patient is invented and nothing is sent.</p>
 
-        <div className="sm-tour">
+        <div className="sm-tour" ref={tour}>
           <nav aria-label="Demo steps">
             <ol className="sm-tour-steps">
               {steps.map(({ actor }, index) => {
@@ -162,7 +166,7 @@ export function DemoLanding() {
               <div className="banner sm-preview">
                 <Icon name="eye" />
                 <div>
-                  <p><strong>{incomplete ? 'The story is not finished.' : 'This is a preview.'}</strong> {MISSING[turn]} {trial && 'The earlier stages are filled in so that you can look around. What you press here is not counted.'}</p>
+                  <p><strong>{incomplete ? 'The story is not finished.' : 'This is a preview.'}</strong> {MISSING[turn]} {trial && 'What you press here is not counted.'}</p>
                 </div>
                 <button type="button" className="btn" onClick={() => goTo(turn)}>Go to {steps[turn]!.actor}</button>
               </div>
@@ -221,7 +225,7 @@ function DoctorStep({ story, setStory, act }: { story: Story; setStory: (change:
   const removed = drafts.length - kept;
   return (
     <div className="sm-draft">
-      <div>
+      <div className="sm-draft-note">
         <h3>Your note</h3>
         <p className="sm-note"><span className="note-left">{MEDICINE}</span>. <mark>{EYE.quote}<sup>1</sup></mark>. <mark>{REVIEW.quote}<sup>2</sup></mark>.</p>
         <h3>Not turned into tasks (1)</h3>
@@ -266,20 +270,20 @@ function Phone({ lang, setLang, size, setSize, children }: PatientView & { child
   const t = (key: UiKey, vars?: Record<string, string>) => ui(lang, key, vars);
   return (
     <div className="sm-phone" lang={lang} data-size={size}>
-      <div className="sm-phone-tools">
-        <div className="segmented" role="group" aria-label={t('changeLanguage')}>
-          {UI_LANGS.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}
-        </div>
-        <div className="segmented" role="group" aria-label={t('textSize')}>
-          {sizes.map(({ key, sign }, i) => <button key={key} type="button" aria-pressed={i === size} onClick={() => setSize(i)}><span aria-hidden="true">{sign}</span><span className="sr-only">{t(key)}</span></button>)}
-        </div>
-      </div>
       <div className="page-leaf">
         <p className="page-leaf-strip">{t('next')}</p>
         <div className="sm-phone-body">
           <p className="sm-phone-date"><span>{parts(EYE.due).d}</span> {month(EYE.due, lang)}, {weekday(EYE.due, lang)}</p>
           <h3>{EYE.task.title[lang]}</h3>
           {children}
+        </div>
+      </div>
+      <div className="sm-phone-tools">
+        <div className="segmented" role="group" aria-label={t('changeLanguage')}>
+          {UI_LANGS.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}
+        </div>
+        <div className="segmented" role="group" aria-label={t('textSize')}>
+          {sizes.map(({ key, sign }, i) => <button key={key} type="button" aria-pressed={i === size} onClick={() => setSize(i)}><span aria-hidden="true">{sign}</span><span className="sr-only">{t(key)}</span></button>)}
         </div>
       </div>
     </div>
@@ -298,7 +302,7 @@ function PatientStep({ story, act, say, ...view }: PatientView & { story: Story;
     <div className="sm-patient">
       <Phone {...view}>
         {story.helped ? <>
-          <p className="sm-phone-state" data-tone="help"><Icon name="help" size="1.4em" />{t('state_needs_help')}</p>
+          <p className="sm-phone-state" data-tone="help"><Icon name="help" size="1.4em" />{DEMO[lang].state_needs_help}</p>
         </> : choosing ? <>
           <h4 ref={question} tabIndex={-1}>{t('helpTitle')}</h4>
           <div className="sm-phone-actions">
