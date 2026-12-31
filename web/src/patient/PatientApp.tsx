@@ -18,7 +18,7 @@ import { Ask, clearChat } from './Ask.tsx';
 import { CareTimeline, PortalGuide } from './CareTimeline.tsx';
 import { Family } from './Family.tsx';
 import { FamilyRights, Home, openTasks, PatientTools, speakable, TravelLine, waitingTasks } from './Home.tsx';
-import { DayLeaf, LanguageFirst, ListenButton, PageControls, PatientError, PatientTop, visitDate, VisitTime } from './parts.tsx';
+import { DayLeaf, LanguageBack, LanguageFirst, ListenButton, PageControls, PatientError, PatientTop, visitDate, VisitTime } from './parts.tsx';
 import { TaskFlow, type Flow, type Notice } from './TaskActions.tsx';
 import { isDeadLink, usePatient, useToken, type PatientCtx } from './usePatient.ts';
 import './patient-portal.css';
@@ -119,7 +119,7 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
     );
   }
   if (!p.chosen || pickLang) {
-    return <LanguageFirst current={lang} onPick={(l) => { needsFocus.current = true; p.setLang(l); setPickLang(false); window.scrollTo(0, 0); }} />;
+    return <LanguageFirst current={lang} onPick={(l) => { needsFocus.current = true; setNotice(null); p.setLang(l); setPickLang(false); window.scrollTo(0, 0); }} />;
   }
   if (!load.data) {
     return (
@@ -128,6 +128,7 @@ function PatientInner({ token, login, clinicSelector, refreshClinic }: {
         <main className="patient-plain-page mx-auto w-full max-w-[560px] px-4 py-6">
           <h1 className="sr-only">ForLife Saathi</h1>
           {load.error ? <PatientError error={load.error} t={t} onRetry={() => void reload()} /> : <Loading label={`${t('loading')}…`} shape="task" />}
+          {p.previousLang && <LanguageBack lang={p.previousLang} label={t('changeLanguage')} onPick={p.setLang} />}
         </main>
       </>
     );
@@ -211,7 +212,7 @@ function Reports({ reports, ctx }: { reports: PatientReport[]; ctx: PatientCtx }
       {reports.length === 0 && <Empty icon="file" title={t('reportNone')}>{t('nothingNowSub')}</Empty>}
       {reports.map((r) => (
         <article key={r.id} id={`patient-record-${r.id}`} tabIndex={-1} className="patient-card patient-appointment mb-4">
-          <h2 className="mt-0 mb-1 text-[1.15rem]"><time dateTime={r.releasedAt}>{new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(r.releasedAt))}</time></h2>
+          <h2 className="mt-0 mb-1 text-[1.15rem]"><time dateTime={r.releasedAt}>{new Intl.DateTimeFormat(`${lang}-IN`, { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(r.releasedAt))}</time></h2>
           <p className="mt-0 flex items-start gap-2 font-semibold text-leaf"><Icon name="check" size="1.4em" />{t('reportFromDoctor')}</p>
           <p className="text-[1.15rem] whitespace-pre-line">{r.explanation}</p>
           {r.note && <>

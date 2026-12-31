@@ -5,7 +5,7 @@ import type { ClinicOpenHours } from '../../../shared/types.ts';
 import { longDate, weekday } from '../lib/dates.ts';
 import { Mark, PrototypeLabel } from '../ui/common.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { EmergencyBar, PatientError, PatientTop, slotTime } from './parts.tsx';
+import { EmergencyBar, LanguageBack, PatientError, PatientTop, slotTime } from './parts.tsx';
 import './patient-portal.css';
 import { isDeadLink, usePatient, useToken } from './usePatient.ts';
 import { PATIENT_KEY, patientLoginToken } from '../lib/account.ts';
@@ -46,6 +46,8 @@ function PrintCardInner({token,account}:{token:string;account:boolean}) {
       <><PatientTop lang={lang} /><main className="mx-auto max-w-[560px] px-4 py-10">
         <h1 className="text-[1.5rem]">{isDeadLink(load.error) || !token ? t('linkBadTitle') : t('printTitle')}</h1>
         {load.error && !isDeadLink(load.error) && <PatientError error={load.error} t={t} onRetry={() => void load.reload()} />}
+        {p.previousLang && <LanguageBack lang={p.previousLang} label={t('changeLanguage')} onPick={p.setLang} />}
+        {!load.error && <p role="status">{t('loading')}…</p>}
         {isDeadLink(load.error) && <p>{t('linkBadSub')}</p>}
       </main></>
     );
